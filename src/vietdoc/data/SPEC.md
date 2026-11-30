@@ -39,8 +39,9 @@ Unknown legacy lineage stays null. No final asset access, independence certifica
 per-person access authentication or final-open authority.
 
 `pilot_packet.py`: bounded non-final D22 inputs with unchanged canonical manifest
-and `training-records.v1`, exact render verification, decoded-pixel hashes, pending
-duplicate review and safe fresh-root archive receiver. Explicit family selection
+and `training-records.v1`, exact producer rerender, pending duplicate review and
+fresh-root receiver with transfer pin, population, quad and PNG/PDF raster checks.
+Explicit family selection
 in D22 config is optional; omitted means the original 20-family generation.
 Packet contains quarantined inputs for OCR/QA work and never grants training
 clearance or human/Lead approval. See [pilot packet commands](PILOT-PACKET.md).

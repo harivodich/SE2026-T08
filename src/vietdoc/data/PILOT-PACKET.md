@@ -19,8 +19,11 @@ inputs for development, never as approved training examples.
 
 Use the `transfer.json` SHA-256 received separately from the packet as
 `TRANSFER_SHA256`. This pin binds the archive digest, manifest and member
-inventory. The receiver verifies archive and member bounds, portable paths,
-regular file types and member digests before running the snapshot checks.
+inventory. The receiver checks archive byte/member bounds, links and portable
+paths, recomputes grouped membership and exclusions, and uses the records
+adapter to check schema, labels, PNG dimensions and transcript order. It also
+checks renderer-local quads and compares the lossless raster embedded in each
+single-page D22 PDF with the corresponding RGB PNG.
 
 `verify` returns JSON on stdout. Exit 0 publishes the fresh root and reports
 `verified: true`. Exit 1 reports `verified: false` and an error, with staged
