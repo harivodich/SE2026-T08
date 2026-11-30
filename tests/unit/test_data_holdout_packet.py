@@ -3,6 +3,7 @@ from pathlib import Path
 import shutil
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from vietdoc.data import holdout_packet as packet
 from vietdoc.data.generator import d22, integration
@@ -58,6 +59,28 @@ class HoldoutPacketTest(unittest.TestCase):
             self.assertEqual(sha(output / packet.MANIFEST), sha(self.root / packet.MANIFEST))
             self.assertFalse((output / 'generator-config.json').exists())
         self.assertFalse((self.base / 'holdout').exists())
+
+    def test_verify_keeps_manifest_names_when_staging_root_resolves_differently(self):
+        produced = packet.pack(self.root, self.packet, purpose='rehearsal')
+        canonical = self.base / 'canonical-stage'
+        resolve = Path.resolve
+
+        def resolve_stage(path, *args, **kwargs):
+            # Emulate Windows expanding the temporary root's short name while
+            # asset_path resolves both the asset and its containment root.
+            stage = next((p for p in (path, *path.parents)
+                          if p.parent == self.base and p.name.startswith('holdout-receive-')), None)
+            if stage is not None:
+                if not canonical.exists():
+                    shutil.copytree(stage, canonical)
+                path = canonical / path.relative_to(stage)
+            return resolve(path, *args, **kwargs)
+
+        output = self.base / 'received-under-alias'
+        with patch.object(Path, 'resolve', resolve_stage):
+            result = packet.verify(self.packet, output, transfer_sha256=produced['transfer_sha256'])
+        self.assertTrue(result['verified'])
+        self.assertEqual(sha(output / packet.MANIFEST), sha(self.root / packet.MANIFEST))
 
     def test_holdout_requires_original_ledger_set_before_packaging(self):
         with self.assertRaisesRegex(ValueError, 'four pinned exposure ledgers'):
