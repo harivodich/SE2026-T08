@@ -374,10 +374,13 @@ def _unique_transfer_keys(pairs):
     return result
 
 
-def _extract_archive(path, expected_sha256, files, stage):
+def _extract_archive(path, expected_sha256, files, stage, *,
+                     max_archive_bytes=None, max_members=None):
+    max_archive_bytes = MAX_ARCHIVE_BYTES if max_archive_bytes is None else max_archive_bytes
+    max_members = MAX_MEMBERS if max_members is None else max_members
     require(path.is_file(), "missing/nonregular archive")
     with path.open("rb") as stream:
-        require(stream.seek(0, 2) <= MAX_ARCHIVE_BYTES, "archive byte bound")
+        require(stream.seek(0, 2) <= max_archive_bytes, "archive byte bound")
         stream.seek(0)
         require(
             hashlib.file_digest(stream, "sha256").hexdigest() == expected_sha256,
@@ -385,7 +388,7 @@ def _extract_archive(path, expected_sha256, files, stage):
         )
         with zipfile.ZipFile(stream) as archive:
             infos = archive.infolist()
-            require(len(infos) <= MAX_MEMBERS, "archive member count bound")
+            require(len(infos) <= max_members, "archive member count bound")
             _safe_names([i.orig_filename for i in infos])
             require(
                 len(infos) == len(files) and {i.filename for i in infos} == set(files),
@@ -400,15 +403,14 @@ def _extract_archive(path, expected_sha256, files, stage):
                     and info.file_size == record["size"],
                     "nonregular/encrypted/size mismatch member",
                 )
-                content = archive.read(info)
-                require(
-                    hashlib.sha256(content).hexdigest() == record["sha256"],
-                    "member checksum mismatch",
-                )
                 target = stage / info.filename
                 target.parent.mkdir(parents=True, exist_ok=True)
-                with target.open("xb") as member:
-                    member.write(content)
+                digest = hashlib.sha256()
+                with archive.open(info) as source, target.open("xb") as member:
+                    for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                        digest.update(chunk)
+                        member.write(chunk)
+                require(digest.hexdigest() == record["sha256"], "member checksum mismatch")
 
 
 def build(root, output, config_path, font, seed=20261126, base_limit=40):
