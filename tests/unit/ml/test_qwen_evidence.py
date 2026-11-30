@@ -1,6 +1,7 @@
 """Conservative evidence checks use fictional OCR only, never model weights."""
 import json
 import time
+import pytest
 
 from vietdoc.contracts.ocr import ImageInfo, OcrBlock, OcrPage, PreparedPage
 from test_compute_extractor import extractor_with_raw, payload
@@ -32,6 +33,32 @@ def test_sparse_hallucination_abstains_and_retains_raw_candidate():
     ComputeContracts().validate(BUSINESS_SCHEMA, result.payload)
     assert "Cửa hàng A" not in json.dumps(result.field_metadata, ensure_ascii=False)
     assert "Cửa hàng A" not in json.dumps(result.issues, ensure_ascii=False)
+
+
+@pytest.mark.parametrize("key,value,label", [
+    ("transaction_date", "2026-02-31", "Ngày"),
+    ("transaction_time", "25:99", "Giờ"),
+    ("merchant_name", "N/A", "Cửa hàng"),
+    ("merchant_name", "???", "Cửa hàng"),
+])
+def test_exact_ocr_text_does_not_bypass_semantic_validation(key, value, label):
+    result = run(dict(payload(), **{key: value}), page((f"{label}: {value}", .05, .1)))
+    assert result.payload[key] is None
+    assert result.field_states[f"/{key}"] == "unknown"
+    metadata = next(m for m in result.field_metadata if m["path"] == f"/{key}")
+    assert metadata["source_regions"] == []
+    assert "FIELD_NOT_LOCATED" in metadata["review_flags"]
+    assert result.raw_candidates["model_output"][key] == value
+
+
+@pytest.mark.parametrize("key,value,label,raw", [
+    ("transaction_date", "2026-02-28", "Ngày", "28/02/2026"),
+    ("transaction_time", "23:59", "Giờ", "23:59"),
+    ("merchant_name", "Cửa hàng A", "Cửa hàng", "Cửa hàng A"),
+])
+def test_valid_semantic_values_keep_the_model_canonical_value(key, value, label, raw):
+    result = run(dict(payload(), **{key: value}), page((f"{label}: {raw}", .05, .1)))
+    assert result.payload[key] == value
 
 
 def test_real_row_keeps_description_and_supported_cells_with_swapped_or_missing_cells():

@@ -24,8 +24,6 @@ def _role(text):
 
 
 def _equal(key, predicted, raw):
-    if key not in NUMERIC and norm(predicted) == norm(raw):
-        return True
     value, state, _ = _normalize(key, raw)
     if state != "present" or value is None:
         return False
