@@ -45,6 +45,7 @@ class Engine:
     failure = None
     entered = None
     gate = None
+    fixture_blocks = None
     def load(self): self.ready = True
     def close(self): self.ready = False
     def recognize(self, loaded, *, remaining_budget_ms):
@@ -54,7 +55,7 @@ class Engine:
             assert self.gate.wait(5)
         if self.failure:
             raise self.failure
-        blocks = (OcrBlock("total", "Tổng tiền: 80.000", QUAD, .9, None),)
+        blocks = self.fixture_blocks or (OcrBlock("total", "Tổng tiền: 80.000", QUAD, .9, None),)
         unreadable = (UnreadableRegion("u1", QUAD, 0, None),)
         if self.mode in ("unreadable", "empty"):
             blocks = ()
@@ -217,6 +218,12 @@ def test_strict_raw_model_over_http_preserves_canonical_decimals(tmp_path, monke
         generate=generate, close=lambda: calls.append("close"))
     monkeypatch.setattr(extractor, "load", lambda: setattr(extractor, "loader", loader))
     engine = Engine()
+    def block(name, text, x, y):
+        return OcrBlock(name, text, ((x, y), (x+.08, y), (x+.08, y+.04), (x, y+.04)), .9, None)
+    engine.fixture_blocks = tuple(block(str(i), text, x, y) for i, (text, x, y) in enumerate([
+        ("Tên hàng", .05, .1), ("SL", .25, .1), ("Đơn giá", .45, .1), ("Thành tiền", .7, .1),
+        ("Decimal quantity", .05, .2), ("2", .25, .2), ("0,617", .45, .2), ("1,2340", .7, .2),
+        ("Tổng tiền", .05, .4), ("1,2340", .4, .4)]))
     profile = dict(composition.PROFILE, profile_version=2, ocr_artifact_version=2,
                    extractor_version=VERSION, normalizer_version=NORMALIZER_VERSION)
     with client_at(tmp_path, monkeypatch, engine, profile=profile, extractor=extractor) as (client, _, __):

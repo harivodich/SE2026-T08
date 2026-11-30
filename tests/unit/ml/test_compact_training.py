@@ -27,6 +27,32 @@ def compact_config(config_data):
     return QwenConfig.from_mapping(config_data, ROOT)
 
 
+def test_candidate_prompt_preserves_compact_ocr_and_instructs_evidence(config_data, compact_config, ocr, prepared, provenance):
+    config_data['input']['ocr_context']['serialization_version'] = 'vietdoc_ocr_context_v3'
+    candidate = QwenConfig.from_mapping(config_data, ROOT)
+    old = build_prompt(ocr, prepared, provenance, 'invoice', compact_config, Tokenizer())
+    new = build_prompt(ocr, prepared, provenance, 'invoice', candidate, Tokenizer())
+    assert json.loads(new.messages[1]['content']) == json.loads(old.messages[1]['content'])
+    assert new.provenance['ocr_serialization_sha256'] == old.provenance['ocr_serialization_sha256']
+    assert new.provenance['original_ocr_sha256'] == old.provenance['original_ocr_sha256']
+    assert new.provenance['prompt_version'] != old.provenance['prompt_version']
+    instruction = new.messages[0]['content']
+    for phrase in ('header', 'quantity', 'unit_price', 'line_total', 'tender',
+                   'null', 'YYYY-MM-DD', 'decimal', 'calculate', 'row', 'column'):
+        assert phrase in instruction
+
+
+def test_schema_output_prompt_is_opt_in_and_preserves_compact_projection(config_data, ocr, prepared, provenance):
+    config_data['input']['ocr_context']['serialization_version'] = 'vietdoc_ocr_context_v4'
+    config = QwenConfig.from_mapping(config_data, ROOT)
+    prompt = build_prompt(ocr, prepared, provenance, 'receipt', config, Tokenizer())
+    assert prompt.provenance['prompt_version'] == 'qwen3-business-json.v5'
+    instruction = prompt.messages[0]['content']
+    for phrase in ('exactly once', 'YYYY-MM-DD', '2026-11-30', '1234.50', 'null', 'stop'):
+        assert phrase in instruction
+    assert isinstance(json.loads(prompt.messages[1]['content'])['ocr']['blocks'][0], list)
+
+
 def test_compact_roundtrip_order_layout_all_rows_and_source_hash(compact_config, ocr, prepared, provenance):
     ocr['blocks'][0]['quad'] = [[.100123, .100123], [.800123, .100123], [.800123, .200123], [.100123, .200123]]
     ocr['blocks'] += [dict(ocr['blocks'][0], block_id=f'row{i}', text=f'Dòng {i}\nUnicode ☕') for i in range(2, 32)]
@@ -116,6 +142,14 @@ def test_training_inference_exact_parity_mask_and_version_invalidation(tmp_path,
     assert dataset.prompt_version != old.prompt_version
     with pytest.raises(MLFailure, match='ARTIFACT_PIN_MISMATCH'):
         validate_artifact_pins(_pins_for(old), dataset=dataset)
+    candidate = replace(compact_config, serialization_version='vietdoc_ocr_context_v3')
+    new = _dataset(tmp_path / 'candidate', candidate)
+    with pytest.raises(MLFailure, match='ARTIFACT_PIN_MISMATCH'):
+        validate_artifact_pins(_pins_for(dataset), dataset=new)
+    candidate_prompt, _, _ = TrainingCollator(candidate, tok).encode_example(new.examples[0])
+    example = new.examples[0]
+    assert candidate_prompt == build_prompt(example.ocr, example.prepared, example.provenance,
+                                            example.document_type, candidate, tok)
 
 
 def test_preflight_measures_all_24_or_reports_every_failure(tmp_path, compact_config, monkeypatch):
