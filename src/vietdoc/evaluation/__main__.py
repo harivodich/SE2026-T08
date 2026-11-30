@@ -17,6 +17,10 @@ def main():
                         help='D3.2 mode; repeat for B0/M0/M1 or fixture; cannot combine --predictions')
     parser.add_argument('--diagnostics', action='append', default=[], metavar='NAME=PATH',
                         help='optional AI2 OCR companion for a matching --candidate; retained as diagnostics only')
+    parser.add_argument('--manifest-sha256', help='expected SHA-256 of the original dev manifest')
+    parser.add_argument('--prediction-sha256', action='append', default=[], metavar='NAME=SHA256',
+                        help='expected SHA-256 of each named --candidate')
+    parser.add_argument('--dev-only', action='store_true', help='score only dev IDs in pinned candidate mode')
     parser.add_argument('--output', type=Path, required=True, help='new output directory; never overwritten')
     args = parser.parse_args()
     if args.candidate:
@@ -36,13 +40,22 @@ def main():
             if not sep or name not in candidates or name in diagnostics:
                 parser.error('diagnostics must be unique NAME=PATH for an existing candidate')
             diagnostics[name] = Path(path)
+        prediction_pins = {}
+        for value in args.prediction_sha256:
+            name, sep, digest = value.partition('=')
+            if not sep or name not in candidates or name in prediction_pins:
+                parser.error('prediction SHA-256 must be unique NAME=SHA256 for an existing candidate')
+            prediction_pins[name] = digest
         write_bundle(extended_files(args.root, args.manifest, candidates, gold_mode=args.gold_mode,
-                                    diagnostics_paths=diagnostics), args.output)
+                                    diagnostics_paths=diagnostics, manifest_sha256=args.manifest_sha256,
+                                    prediction_sha256=prediction_pins or None, dev_only=args.dev_only), args.output)
         return
     if args.predictions is None:
         parser.error('--predictions or --candidate required')
     if args.diagnostics:
         parser.error('--diagnostics requires --candidate')
+    if args.manifest_sha256 is not None or args.prediction_sha256 or args.dev_only:
+        parser.error('development provenance options require --candidate')
     report = evaluate_files(args.root, args.manifest, args.predictions, gold_mode=args.gold_mode)
     args.output.mkdir(parents=True, exist_ok=False)
     (args.output / 'report.json').write_text(json.dumps(report, ensure_ascii=False, indent=2,

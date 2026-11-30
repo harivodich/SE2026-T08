@@ -2,11 +2,12 @@
 from collections import Counter
 import json
 
-from vietdoc.data.manifest import read_json, require, sample_id, sha
+from vietdoc.data.manifest import require, sample_id
+from .scalar_ocr import json_snapshot
 
 
 def load(path, artifact, prediction_hash, gold_ids):
-    data = read_json(path)
+    data, digest = json_snapshot(path)
     json.dumps(data, allow_nan=False)
     require(isinstance(data, dict) and data.get('artifact_version') == 'vietdoc.ocr-diagnostics.v1',
             'unsupported OCR diagnostics format')
@@ -59,7 +60,7 @@ def load(path, artifact, prediction_hash, gold_ids):
                 statuses[expected] += 1
                 snapshots[entry['status']] += 1
     require(seen == set(predicted), 'missing diagnostics IDs')
-    return dict(companion_sha256=sha(path), predictions_sha256=prediction_hash,
+    return dict(companion_sha256=digest, predictions_sha256=prediction_hash,
                 artifact_version=data['artifact_version'], samples=data['samples'],
                 known_id_recognition_status_counts=dict(statuses), known_id_snapshot_outcomes=dict(snapshots),
                 unassociated_duplicate_prediction_ids=sorted(duplicates),
