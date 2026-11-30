@@ -170,6 +170,19 @@ def test_truncated_output_never_accepted(config,ocr,prepared,provenance):
     assert out.error=='TRUNCATED_JSON' and out.payload is None
 
 
+@pytest.mark.parametrize('raw,finish,error', [
+    ('{"merchant_name":null,"merchant_name":null,"items":[]}', 'stop', 'MALFORMED_JSON'),
+    (json.dumps(receipt() | {'transaction_date': '30/11/2026'}), 'stop', 'RAW_SCHEMA_INVALID'),
+    (json.dumps(receipt() | {'total_amount': '1,234'}), 'stop', 'RAW_SCHEMA_INVALID'),
+    (json.dumps(receipt()) + json.dumps(receipt()), 'stop', 'MALFORMED_JSON'),
+    ('{"merchant_name":null', 'length', 'TRUNCATED_JSON'),
+])
+def test_malformed_or_noncanonical_raw_output_is_never_repaired(config,ocr,prepared,provenance,raw,finish,error):
+    loader=SimpleNamespace(config=config,generate=lambda *a,**k:Generation(raw,finish,3,10,.01,{}))
+    out=QwenInference(loader).run(ocr,prepared,provenance,'receipt',deadline=time.monotonic()+10)
+    assert out.error == error and out.payload is None
+
+
 def test_unverified_weights_fail_before_runtime_import(config,tmp_path,monkeypatch):
     factory=Mock(side_effect=AssertionError('must not import frameworks'))
     loader=QwenLoader(config,tmp_path/provision.REVISION,runtime_factory=factory)
@@ -308,6 +321,27 @@ def test_invoice_payload_and_wrong_selected_type(config,ocr,prepared,provenance)
     assert result.error is None and result.payload==invoice
     wrong=adapter.run(ocr,prepared,provenance,'receipt',deadline=time.monotonic()+10)
     assert wrong.error=='INVALID_SCHEMA' and wrong.payload is None
+
+
+@pytest.mark.parametrize('value', ['null', ' null '])
+def test_literal_null_string_fails_closed_with_diagnostics(config,ocr,prepared,provenance,value):
+    invoice={'invoice_number':'HD-1','issue_date':None,'seller_name':'Mẫu','buyer_name':value,
+             'subtotal':None,'tax_amount':None,'discount_amount':None,'total_amount':'4.25','items':[]}
+    raw=json.dumps(invoice)
+    loader=SimpleNamespace(config=config,generate=lambda *a,**k:Generation(raw,'stop',3,10,.01,{}))
+    result=QwenInference(loader).run(ocr,prepared,provenance,'invoice',deadline=time.monotonic()+10)
+    assert result.error=='LITERAL_NULL_STRING' and result.payload is None
+    assert result.raw_output==raw and result.raw_json_valid and result.raw_schema_valid
+    assert result.normalized_schema_valid and result.parsed_payload is not None
+
+
+def test_canonical_date_decimal_and_non_placeholder_text_survive(config,ocr,prepared,provenance):
+    invoice={'invoice_number':'HD-1','issue_date':'2026-04-29','seller_name':'null shop','buyer_name':None,
+             'subtotal':'4.25','tax_amount':None,'discount_amount':None,'total_amount':'4.25','items':[]}
+    raw=json.dumps(invoice)
+    loader=SimpleNamespace(config=config,generate=lambda *a,**k:Generation(raw,'stop',3,10,.01,{}))
+    result=QwenInference(loader).run(ocr,prepared,provenance,'invoice',deadline=time.monotonic()+10)
+    assert result.error is None and result.raw_schema_valid and json.loads(result.raw_output)==invoice
 
 
 def test_all_unreadable_and_malformed_provenance_are_explicit(config,ocr,prepared,provenance):
