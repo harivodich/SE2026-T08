@@ -37,6 +37,12 @@ membership acceptance, asset archive/QA and actual consumer ACK before training.
 metadata-only holdout preflight rejects known exposure even after ID renaming.
 Unknown legacy lineage stays null. No final asset access, independence certification,
 per-person access authentication or final-open authority.
+Optional `check --layouts` binds each family profile to source and document type
+and rejects exact structural reuse from exposed D12/D22 families. Supply one
+`--ledger-sha256` for each `--ledger`, in the same order. Profiles are a JSON
+object keyed by candidate family ID, with `document_type`, `source_group`,
+`header`, `totals` and ordered business `columns`. Manual source and structural
+review remains necessary for near matches and unprofiled families.
 
 `pilot_packet.py`: bounded non-final D22 inputs with unchanged canonical manifest
 and `training-records.v1`, exact producer rerender, pending duplicate review and

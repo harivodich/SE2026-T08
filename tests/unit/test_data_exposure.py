@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 from vietdoc.data import exposure
-from vietdoc.data.manifest import encoded, read_json
+from vietdoc.data.manifest import encoded, read_json, sha
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / 'tests/fixtures/d12/manifest.json'
@@ -67,6 +67,53 @@ class ExposureTest(unittest.TestCase):
         sample['assets']['png']['sha256'] = 'not-a-hash'
         with self.assertRaisesRegex(ValueError, 'invalid exposure hash'):
             exposure.check([self.ledger], [sample])
+
+    def test_layout_copies_rejected_even_with_new_lineage_and_cosmetics(self):
+        sample = dict(self.candidate(), document_type='receipt')
+        layout = dict(document_type='receipt', source_group=sample['source_group'],
+                      header=' Stacked ', totals='BELOW  TABLE',
+                      columns=['description', 'quantity', 'unit', 'unit_price', 'line_total'],
+                      font='new font')
+        profiles = {sample['family_id']: layout}
+        self.assertEqual(exposure.check([self.ledger], [sample])['status'], 'no_known_exposure_overlap')
+        ledgers = [self.ledger, read_json(ROOT / 'datasets/manifests/d22-exposure-20261123.json')]
+        with self.assertRaisesRegex(ValueError, 'exposed layout structure.*receipt-f00.*receipt-layout-0'):
+            exposure.check(ledgers, [sample], layouts=profiles)
+
+        layout['totals'] = 'beside item table'
+        result = exposure.check(ledgers, [sample], layouts=profiles)
+        self.assertEqual(result['layout_check']['candidate_families'], 1)
+        self.assertEqual(result['layout_check']['profiled_exposed_families'], 22)
+        self.assertEqual(result['layout_check']['unprofiled_exposed_families'], [])
+        layout['source_group'] = 'unrelated-group'
+        with self.assertRaisesRegex(ValueError, 'layout lineage mismatch'):
+            exposure.check(ledgers, [sample], layouts=profiles)
+        with self.assertRaisesRegex(ValueError, 'cover exactly the candidate families'):
+            exposure.check(ledgers, [sample], layouts={})
+
+    def test_cli_layout_audit_requires_matching_ledger_pins(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            sample = dict(self.candidate(), document_type='receipt')
+            profiles = {sample['family_id']: dict(
+                document_type='receipt', source_group=sample['source_group'], header='left-right blocks',
+                totals='beside item table', columns=['description', 'quantity', 'unit', 'unit_price', 'line_total'])}
+            ledger, manifest, layouts = (base / name for name in ('ledger.json', 'manifest.json', 'layouts.json'))
+            ledger.write_bytes(encoded(self.ledger))
+            manifest.write_bytes(encoded({'samples': [sample]}))
+            layouts.write_bytes(encoded(profiles))
+            command = [sys.executable, '-B', '-m', 'vietdoc.data.exposure', 'check', '--ledger', str(ledger),
+                       '--manifest', str(manifest), '--layouts', str(layouts), '--output', str(base / 'report.json')]
+            for arguments, message in (([], b'pin for every exposure ledger'),
+                                       (['--ledger-sha256', '0' * 64], b'ledger SHA-256 pins mismatch')):
+                run = subprocess.run(command + arguments, capture_output=True)
+                self.assertNotEqual(run.returncode, 0)
+                self.assertIn(message, run.stderr)
+                self.assertFalse((base / 'report.json').exists())
+            subprocess.run(command + ['--ledger-sha256', sha(ledger)], capture_output=True, check=True)
+            result = read_json(base / 'report.json')['layout_check']
+            self.assertEqual(result['profiled_exposed_families'], 2)
+            self.assertEqual(result['unprofiled_exposed_families'], [])
 
     def test_normal_optimized_cli_rejects_exposed_without_output_and_no_overwrite(self):
         with tempfile.TemporaryDirectory() as tmp:
