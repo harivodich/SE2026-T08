@@ -52,6 +52,29 @@ in D22 config is optional; omitted means the original 20-family generation.
 Packet contains quarantined inputs for OCR/QA work and never grants training
 clearance or human/Lead approval. See [pilot packet commands](PILOT-PACKET.md).
 
+`holdout_packet.py` prepares a local #102 custody bundle from a rendered snapshot.
+Stage `dataset/manifest.json` with its six assets per sample, the business schema
+at `specs/contracts/business.schema.json`, `layouts.json` in the exposure profile
+format, and `review.json` with `sample_ids`, `source_reference` and `ledgers`
+(relative paths mapped to their expected SHA-256 hashes). The manifest carries
+the producer's renderer, environment and font metadata. Keep the source and output
+under the storage access granted by the custodian.
+
+```sh
+PYTHONPATH=src python -m vietdoc.data.holdout_packet pack \
+  --root STAGED_SNAPSHOT --purpose rehearsal --output NEW_PACKET
+PYTHONPATH=src python -m vietdoc.data.holdout_packet verify \
+  --bundle NEW_PACKET --transfer-sha256 TRANSFER_PIN --output NEW_RECEIVER
+```
+
+Use `rehearsal` for dev fixtures. `holdout` requires a final-only manifest
+and all four exact exposure-ledger pins from #102. Packet creation reruns
+QA against the archived bytes before publishing. The receiver checks the
+separately supplied transfer pin, archive and member hashes, then reruns
+membership, exposure, label/schema, geometry and raster QA in a fresh root.
+The ZIP is plaintext. Visual layout/content review, source approval, access
+control and the final-open decision remain with the custodian and Lead.
+
 ## Ranh giới và dữ liệu
 
 Không predictions làm gold hoặc random variant splits qua tập Scope chung: receipt/invoice tiếng Việt, chữ in một trang; prediction/revision bất biến, human approve trước export. File đích chưa có logic là task cần implement, không tự thêm fake implementation.
