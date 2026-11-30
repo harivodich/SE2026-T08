@@ -1,0 +1,30 @@
+{
+  "issue": "https://github.com/harivodich/SE2026-T08/issues/102",
+  "scope": "Local custody rehearsal using fictional dev fixtures and the D12 exposure ledger. No holdout assets were prepared or opened.",
+  "packet": {
+    "purpose": "rehearsal",
+    "samples": 2,
+    "bases_by_type": {"receipt": 1, "invoice": 1},
+    "archive_members": 17,
+    "archive_sha256": "4c0e173fc0e6a52ed9b693bf5b4723881e30dc17c5e716393c8079678fe72b50",
+    "transfer_sha256": "85d049083d1591ad15d9672ae346de5e2f4ec27dce4c9820a89ffd4d3a2495c0",
+    "fresh_root_verified": true,
+    "delivered": false
+  },
+  "checks": {
+    "test_data_holdout_packet_normal": {"passed": 7},
+    "test_data_holdout_packet_optimized": {"passed": 7},
+    "test_data_pilot_packet_normal": {"passed": 24},
+    "test_data_pilot_packet_optimized": {"passed": 24},
+    "test_data_exposure_normal": {"passed": 6}
+  },
+  "real_holdout": {
+    "status": "awaiting_inputs",
+    "required_pilot_ledger_sha256": "a774410ab0e151fe062c5530cf94b2528be030bcd97064c48d0b90b451cafd8a",
+    "remaining": [
+      "Original pilot exposure ledger at the issue pin",
+      "Independently reviewed layout designs and rendered snapshot with approved source lineage",
+      "Lead decision on membership and private custody destination"
+    ]
+  }
+}

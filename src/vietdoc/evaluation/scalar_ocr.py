@@ -34,12 +34,40 @@ def dataset_version(manifest):
     return manifest.get('dataset_version', manifest['version'])
 
 
-def load_bundle(root, manifest_path, *, gold_mode='renderer'):
-    manifest_hash = sha(manifest_path)
-    manifest = read_json(manifest_path)
+def json_snapshot(path, expected_sha256=None):
+    """Bind the reported digest and parsed JSON to one byte snapshot."""
+    raw = Path(path).read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    if expected_sha256 is not None:
+        require(digest == expected_sha256, f'input SHA-256 pin mismatch: {path}')
+
+    def unique(pairs):
+        values = {}
+        for key, value in pairs:
+            require(key not in values, f'duplicate JSON key: {key}')
+            values[key] = value
+        return values
+
+    return json.loads(raw.decode('utf-8'), object_pairs_hook=unique), digest
+
+
+def load_bundle(root, manifest_path, *, gold_mode='renderer', manifest_sha256=None, dev_only=False):
+    manifest, manifest_hash = json_snapshot(manifest_path, manifest_sha256)
     require(isinstance(manifest, dict), 'manifest must be an object')
     require(isinstance(manifest.get('version'), str) and manifest['version'], 'manifest version required')
     require(isinstance(manifest.get('samples'), list), 'manifest samples must be an array')
+    if manifest_sha256 is not None:
+        entries = manifest['samples']
+        require(all(isinstance(entry, dict) for entry in entries), 'manifest sample must be an object')
+        all_ids = [sample_id(entry.get('sample_id')) for entry in entries]
+        require(len(set(all_ids)) == len(all_ids), 'duplicate gold IDs')
+        if dev_only:
+            entries = [entry for entry in entries if entry.get('split') == 'dev']
+        else:
+            require(all(entry.get('split') in (None, 'train', 'dev') for entry in entries),
+                    'pinned development evaluation requires --dev-only when other splits are present')
+        require(entries, 'empty evaluation population')
+        manifest = dict(manifest, samples=entries)
     # Historical producers have explicit, known path conventions; never guess by existence.
     base = Path(manifest_path).parent if manifest['version'] in {'d2.1.v1', 'd2.2.v1'} else Path(root)
     samples, pins, ids = [], [], set()
@@ -147,12 +175,17 @@ def evaluate(samples, artifact):
         validate_labels(sample)
         candidates = records.get(sid, [])
         pred = candidates[0] if len(candidates) == 1 else {}
+        reason = pred.get('error')
         if not candidates:
             outcome = 'missing'
         elif len(candidates) > 1:
             outcome = 'duplicate'
         elif pred.get('status') == 'failed':
             outcome = 'failed'
+        elif (pred.get('document_type', kind) != kind
+              or pred.get('schema_version', f'{kind}.v1') != f'{kind}.v1'):
+            outcome = 'invalid'
+            reason = 'declared prediction document type or schema version mismatch'
         elif (pred.get('status') != 'ok' or not isinstance(pred.get('payload', {}), dict)
               or any(k not in (*FIELDS[kind], 'items') for k in pred.get('payload', {}))
               or ('ocr_text' in pred and not isinstance(pred['ocr_text'], (str, type(None))))):
@@ -161,7 +194,7 @@ def evaluate(samples, artifact):
             outcome = 'ok'
         payload = pred.get('payload', {}) if outcome == 'ok' else {}
         outcomes.append(dict(sample_id=sid, document_type=kind, outcome=outcome,
-                             reason=pred.get('error'), records=len(candidates),
+                             reason=reason, records=len(candidates),
                              transcript_scope=sample.get('transcript_scope'), transcript_order=sample.get('transcript_order')))
         if outcome != 'ok':
             issues.append(dict(sample_id=sid, category=outcome + '_prediction', records=len(candidates)))
@@ -273,6 +306,11 @@ def evaluate_files(root, manifest_path, predictions_path, *, gold_mode='renderer
     return report
 
 
+def _format_metric(result):
+    value = 'N/A' if result['value'] is None else result['value']
+    return f"{value} ({result['numerator']}/{result['denominator']})"
+
+
 def markdown(report):
     """Include complete machine data as fenced JSON so no failure/support is hidden."""
     lines = ['# VietDoc D3.1 offline evaluation', '',
@@ -280,20 +318,16 @@ def markdown(report):
              '| Group | EM | Precision | Recall | F1 |',
              '| --- | --- | --- | --- | --- |']
     for group, result in report['scalar'].items():
-        cells = []
-        for name in ('normalized_exact_match', 'precision', 'recall', 'f1'):
-            m = result[name]
-            cells.append(f"{m['value']} ({m['numerator']}/{m['denominator']})")
+        cells = [_format_metric(result[name]) for name in ('normalized_exact_match', 'precision', 'recall', 'f1')]
         lines.append('| ' + group + ' | ' + ' | '.join(cells) + ' |')
     lines += ['', 'CER/WER are corpus micro rates; see counts, support, exclusions and errors below.',
-              'Zero denominator = null. Absent adds no true positives. Missing/failed inputs remain in E2E.', '',
+              'Zero denominators display as N/A and are null in JSON. Missing/failed inputs remain in E2E.', '',
               'E2E outcomes: ' + json.dumps(report['accounting'], ensure_ascii=False), '',
               '| OCR group | CER (edits/reference chars) | WER (edits/reference words) | Eligible samples | Excluded |',
               '| --- | --- | --- | --- | --- |']
     for group, result in report['ocr'].items():
         cer, wer = result['cer'], result['wer']
-        lines.append(f"| {group} | {cer['value']} ({cer['numerator']}/{cer['denominator']}) | "
-                     f"{wer['value']} ({wer['numerator']}/{wer['denominator']}) | "
+        lines.append(f"| {group} | {_format_metric(cer)} | {_format_metric(wer)} | "
                      f"{cer['support']} | {cer['exclusions']} |")
     lines += ['',
               '## Full accounting, OCR, provenance and sample errors', '', '```json',

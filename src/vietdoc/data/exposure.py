@@ -44,7 +44,46 @@ def record(root, manifest, reference):
                 entries=[identity(r['sample']) for r in packet['records']])
 
 
-def check(ledgers, samples):
+def _layout_signature(layout):
+    from .generator.templates.families import ORDERS
+
+    require(isinstance(layout, dict), 'layout profile must be an object')
+    header, totals, columns = (layout.get(key) for key in ('header', 'totals', 'columns'))
+    require(all(isinstance(value, str) and value.strip() for value in (header, totals)),
+            'layout profile requires header and totals placement')
+    require(isinstance(columns, list) and all(isinstance(column, str) for column in columns)
+            and sorted(columns) == sorted(ORDERS[0]), 'layout profile requires each business column once')
+    return (' '.join(header.casefold().split()), ' '.join(totals.casefold().split()), tuple(columns))
+
+
+def _check_layouts(exposed_families, samples, layouts):
+    from .generator.templates import columns
+    from .generator.templates.families import catalog
+
+    known = {layout['family_id']: layout for layout in catalog()}
+    for kind in ('receipt', 'invoice'):
+        for layout in (0, 1):
+            known[f'{kind}-layout-{layout}'] = dict(
+                header='stacked', totals='below table', columns=[column[0] for column in columns(layout)])
+    families = {sample['family_id'] for sample in samples}
+    require(isinstance(layouts, dict) and layouts.keys() == families,
+            'layout inventory must cover exactly the candidate families')
+    signatures = {fid: _layout_signature(known[fid]) for fid in exposed_families if fid in known}
+    for fid, layout in layouts.items():
+        signature = _layout_signature(layout)
+        expected = (layout.get('document_type'), layout.get('source_group'))
+        require(expected[0] in ('receipt', 'invoice') and isinstance(expected[1], str) and expected[1].strip(),
+                f'{fid}: layout requires document type and source group')
+        require(all((s.get('document_type'), s.get('source_group')) == expected
+                    for s in samples if s['family_id'] == fid), f'{fid}: layout lineage mismatch')
+        matches = sorted(key for key, value in signatures.items() if value == signature)
+        require(not matches, f'{fid}: exposed layout structure: {matches}')
+    return dict(candidate_families=len(layouts), profiled_exposed_families=len(signatures),
+                unprofiled_exposed_families=sorted(exposed_families - signatures.keys()),
+                scope='exact declared header/totals/column structure; manual source and visual review still required')
+
+
+def check(ledgers, samples, *, layouts=None):
     """Only compare metadata; no final image/gold/model IO or acceptance authority."""
     require(isinstance(ledgers, list) and ledgers, 'at least one exposure ledger required')
     index = {key: set() for key in IDENTITIES + HASHES}
@@ -72,8 +111,11 @@ def check(ledgers, samples):
         if overlaps:
             conflicts.append(dict(sample_id=sid, overlapping_keys=overlaps))
     require(not conflicts, 'exposed candidate metadata: ' + repr(conflicts))
-    return dict(status='no_known_exposure_overlap', samples=len(samples),
-                scope='metadata-only preflight; not asset validation, structural independence, split approval or final-open permission')
+    result = dict(status='no_known_exposure_overlap', samples=len(samples),
+                  scope='metadata-only preflight; not asset validation, structural independence, split approval or final-open permission')
+    if layouts is not None:
+        result['layout_check'] = _check_layouts(index['family_id'], samples, layouts)
+    return result
 
 
 def publish(output, result):
@@ -94,17 +136,29 @@ def main():
     capture.add_argument('--reference', required=True)
     preflight = commands.add_parser('check')
     preflight.add_argument('--ledger', type=Path, action='append', required=True)
+    preflight.add_argument('--ledger-sha256', action='append', help='one expected digest per ledger, in the same order')
+    preflight.add_argument('--layouts', type=Path, help='JSON object keyed by candidate family ID')
     for command in (capture, preflight):
         command.add_argument('--manifest', type=Path, required=True)
         command.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     require(not args.output.exists(), 'output already exists')
+    layouts_path = getattr(args, 'layouts', None)
     inputs = [args.manifest, *getattr(args, 'ledger', [])]
     hashes = [sha(p) for p in inputs]
     if args.command == 'record':
         result = record(args.root, args.manifest, args.reference)
     else:
-        result = check([read_json(p) for p in args.ledger], read_json(args.manifest)['samples'])
+        if args.ledger_sha256 is not None:
+            require(args.ledger_sha256 == hashes[1:], 'exposure ledger SHA-256 pins mismatch')
+        layouts = None
+        if layouts_path is not None:
+            require(args.ledger_sha256 is not None, 'layout check requires a pin for every exposure ledger')
+            inputs.append(layouts_path)
+            hashes.append(sha(layouts_path))
+            layouts = read_json(layouts_path)
+            require(isinstance(layouts, dict), 'layout inventory must be an object')
+        result = check([read_json(p) for p in args.ledger], read_json(args.manifest)['samples'], layouts=layouts)
     require(all(sha(p) == h for p, h in zip(inputs, hashes)), 'exposure inputs changed')
     publish(args.output, result)
     print(encoded(dict(status=result.get('status', 'recorded_exposed_integration'),

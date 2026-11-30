@@ -89,6 +89,7 @@ python -m venv .venv
 .venv/bin/python -m scripts.ci.checks tests data
 # Hoặc cùng cách chia suite với CI; PDF tools phải có ở môi trường chạy lệnh thứ hai:
 .venv/bin/python -m scripts.ci.checks tests data --separate-pdf
+.venv/bin/python -m scripts.ci.checks tests evaluation
 .venv/bin/python -m scripts.ci.checks tests pdf
 .venv/bin/python -m scripts.ci.checks integration
 .venv/bin/python -m scripts.ci.checks package

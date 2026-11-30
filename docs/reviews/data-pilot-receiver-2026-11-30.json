@@ -1,0 +1,55 @@
+{
+  "verified_on": "2026-11-30",
+  "source_commit": "49267e08317a3a795462090659d9209f7f6c2971",
+  "dataset_version": "v0.2-pilot-20261126",
+  "input_pins": {
+    "source": "docs/team/role-unblock-acceptance-2026-11-26.md",
+    "transfer_sha256": "bb28e3c4070350af9a297cc58fbfbbb71b3f2d0285790ba12cd9d292711126d9",
+    "archive_sha256": "284fb0604d8df15eb2b70e1cad12eb2fa23e29be7be02223469bd41acb1b03c1",
+    "manifest_sha256": "99a66a13f555892b61abb93272b582a042d26947bd0af45210ee50ad2319619d",
+    "reviewed_dispositions_sha256": "186406c9189ac22a60f353ce1adb86493bf906577910aad288458ae1e226589e",
+    "reviewed_plan_sha256": "9002af7035677ec3e9e36a2bae5ed45cf374a8ccc47d1efb348000ab67f31b14"
+  },
+  "commands": [
+    "sha256sum GUI_DATA/du_lieu/transfer.json GUI_DATA/du_lieu/pilot-inputs.zip",
+    "PYTHONPATH=src python3 -B -m vietdoc.data.pilot_packet verify --bundle GUI_DATA/du_lieu --output NEW_RECEIVER",
+    "PYTHONPATH=src python3 -B -m vietdoc.data.pilot_readiness --root NEW_RECEIVER --manifest NEW_RECEIVER/dataset/manifest.json --report NEW_RECEIVER/dataset/report.json --review datasets/manifests/pilot-20261126-reviewed-dispositions.json --plan datasets/manifests/pilot-20261126-reviewed-plan.json --asset-manifest GUI_DATA/bang_chung/pilot-reviewed-asset-manifest.json --archive GUI_DATA/du_lieu/pilot-inputs.zip --output NEW_REPORT"
+  ],
+  "receiver": {
+    "exit_code": 0,
+    "verified": true,
+    "archive_members": 968,
+    "sample_ids": 160,
+    "base_documents": 40,
+    "sample_assets": 960,
+    "producer_exclusions": 0,
+    "samples_by_split_and_type": {
+      "train": {"receipt": 40, "invoice": 40},
+      "dev": {"receipt": 40, "invoice": 40}
+    },
+    "label_statuses": {"present": 5678, "absent": 88, "obscured": 2634, "unlabeled": 0},
+    "records_metadata_matches_manifest": true
+  },
+  "reviewed_supplement": {
+    "exit_code": 0,
+    "state": "ready_for_consumer_ack",
+    "verified_assets": 960,
+    "membership_matches_manifest_by_id_and_split": true,
+    "producer_pending_pairs": 410,
+    "producer_quarantined_samples": 160,
+    "reviewed_unresolved_pairs": 0,
+    "reviewed_excluded_samples": 0,
+    "lead_acceptance_scope": "development train/dev",
+    "lead_acceptance": "https://github.com/harivodich/SE2026-T08/issues/53",
+    "source_merge": "https://github.com/harivodich/SE2026-T08/pull/93"
+  },
+  "environment": {
+    "receiver_python": "3.14.4",
+    "receiver_pillow": "12.1.1",
+    "receiver_jsonschema": "4.19.2",
+    "producer_platform": "win32",
+    "producer_pillow": "12.0.0",
+    "producer_font_sha256": "edfbd22a3d088fc2f5d7c79b8c9c732df6dc878a60f0a80be0f92a3c7a634404"
+  },
+  "scope": "Fresh-root verification and reviewed-plan replay for the pinned train/dev archive. Canonical rerender was not rerun. Original approval and training clearance fields were preserved."
+}
