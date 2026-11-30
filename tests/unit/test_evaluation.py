@@ -211,6 +211,72 @@ class EvaluationTest(unittest.TestCase):
         self.assertEqual(result['ocr']['all']['cer']['value'], 1/4)
         self.assertEqual(result['ocr']['all']['wer']['value'], 1/3)
 
+    def test_mixed_receipt_invoice_scalar_and_reading_order_oracle(self):
+        receipt = sample('r', values={
+            'merchant_name': 'Cửa Hàng', 'transaction_date': '2026-11-26',
+            'total_amount': '1.234',
+        }, statuses={'transaction_time': 'obscured'}, transcript='A\nB\nC')
+        invoice = sample('i', 'invoice', {
+            'invoice_number': 'HƯ-CẤU-1', 'issue_date': '2026-11-26',
+            'total_amount': '45000',
+        }, statuses={'buyer_name': 'unlabeled'}, transcript='Đỏ\ncam')
+        receipt['transcript_order'] = invoice['transcript_order'] = 'renderer-draw-call-v1'
+        receipt_prediction = prediction(receipt, ocr_text='A\nC\nB')
+        receipt_prediction['payload'].update(
+            merchant_name=unicodedata.normalize('NFD', ' Cửa\nHàng '),
+            transaction_date=None, total_amount='1234',
+            merchant_address='Địa chỉ hư cấu', transaction_time='10:05',
+        )
+        invoice_prediction = prediction(invoice, ocr_text=unicodedata.normalize('NFD', ' Đỏ cam '))
+        invoice_prediction['payload']['total_amount'] = '45000.00'
+        result = evaluate([receipt, invoice], artifact(invoice_prediction, receipt_prediction))
+
+        # Receipt contributes one correct field, one wrong total, one null
+        # present date and one false fill. All three present invoice fields match.
+        scalar = result['scalar']['all']
+        expected_counts = dict(present=6, absent=5, obscured=1, unlabeled=1,
+                               tp=4, fp=2, fn=2, false_fill=1, present_null=1,
+                               wrong_value=1, obscured_filled=1)
+        self.assertEqual({key: scalar['counts'][key] for key in expected_counts}, expected_counts)
+        for name, numerator, denominator in (
+                ('normalized_exact_match', 4, 6), ('precision', 4, 6),
+                ('recall', 4, 6), ('f1', 8, 12)):
+            metric = scalar[name]
+            self.assertEqual((metric['numerator'], metric['denominator'], metric['support']),
+                             (numerator, denominator, 6))
+            self.assertEqual(metric['exclusions'], {'obscured': 1, 'unlabeled': 1})
+        for group, correct, present in (('receipt', 1, 3), ('invoice', 3, 3),
+                                        ('critical/total', 1, 2), ('critical/date', 1, 2)):
+            metric = result['scalar'][group]['normalized_exact_match']
+            self.assertEqual((metric['numerator'], metric['denominator']), (correct, present))
+
+        # Swapping B and C costs two edits on both axes. The receipt supplies
+        # 5 chars/3 words and the matching invoice supplies 6 chars/2 words.
+        for group, ce, chars, we, words in (
+                ('receipt', 2, 5, 2, 3), ('invoice', 0, 6, 0, 2), ('all', 2, 11, 2, 5)):
+            ocr = result['ocr'][group]
+            self.assertEqual((ocr['cer']['numerator'], ocr['cer']['denominator']), (ce, chars))
+            self.assertEqual((ocr['wer']['numerator'], ocr['wer']['denominator']), (we, words))
+        self.assertEqual(result['samples'][0]['transcript_order'], 'renderer-draw-call-v1')
+
+    def test_wrong_declared_type_or_schema_cannot_score_shared_fields(self):
+        s = sample(values={'total_amount': '45000'})
+        for metadata in ({}, {'document_type': 'receipt', 'schema_version': 'receipt.v1'}):
+            with self.subTest(metadata=metadata):
+                result = evaluate([s], artifact(prediction(s, **metadata)))
+                self.assertEqual(result['scalar']['critical/total']['normalized_exact_match']['value'], 1)
+        for metadata in ({'document_type': 'invoice'}, {'schema_version': 'invoice.v1'},
+                         {'schema_version': 'receipt.v2'}):
+            with self.subTest(metadata=metadata):
+                result = evaluate([s], artifact(prediction(s, **metadata)))
+                self.assertEqual(result['accounting']['outcomes'], {'invalid': 1})
+                total = result['scalar']['critical/total']['normalized_exact_match']
+                self.assertEqual((total['numerator'], total['denominator']), (0, 1))
+                cer = result['ocr']['all']['cer']
+                self.assertEqual((cer['numerator'], cer['denominator']), (3, 3))
+                self.assertEqual(result['samples'][0]['reason'],
+                                 'declared prediction document type or schema version mismatch')
+
     def test_empty_transcript_scope_and_unicode(self):
         for predicted, numerator in (('', 0), ('x', 1)):
             s = sample(transcript='')
@@ -238,6 +304,16 @@ class EvaluationTest(unittest.TestCase):
         s['labels']['/merchant_name']['status'] = 'absent'
         with self.assertRaisesRegex(ValueError, 'inconsistent gold'):
             evaluate([s], artifact())
+
+    def test_markdown_shows_na_while_json_retains_null_and_counts(self):
+        s = sample(values={'total_amount': None}, transcript='')
+        result = evaluate([s], artifact(prediction(s, ocr_text='x')))
+        self.assertIsNone(result['scalar']['all']['normalized_exact_match']['value'])
+        self.assertIsNone(result['ocr']['all']['cer']['value'])
+        self.assertEqual(result['ocr']['all']['cer']['numerator'], 1)
+        report = markdown(result)
+        self.assertIn('| all | N/A (0/0) | N/A (0/0) | N/A (0/0) | N/A (0/0) |', report)
+        self.assertIn('| all | N/A (1/0) | N/A (1/0) | 1 |', report)
 
     def test_d12_artifact_pins_cli_and_tampering(self):
         manifest = ROOT / 'tests/fixtures/d12/manifest.json'

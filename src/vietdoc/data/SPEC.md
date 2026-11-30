@@ -37,13 +37,43 @@ membership acceptance, asset archive/QA and actual consumer ACK before training.
 metadata-only holdout preflight rejects known exposure even after ID renaming.
 Unknown legacy lineage stays null. No final asset access, independence certification,
 per-person access authentication or final-open authority.
+Optional `check --layouts` binds each family profile to source and document type
+and rejects exact structural reuse from exposed D12/D22 families. Supply one
+`--ledger-sha256` for each `--ledger`, in the same order. Profiles are a JSON
+object keyed by candidate family ID, with `document_type`, `source_group`,
+`header`, `totals` and ordered business `columns`. Manual source and structural
+review remains necessary for near matches and unprofiled families.
 
 `pilot_packet.py`: bounded non-final D22 inputs with unchanged canonical manifest
-and `training-records.v1`, exact render verification, decoded-pixel hashes, pending
-duplicate review and safe fresh-root archive receiver. Explicit family selection
+and `training-records.v1`, exact producer rerender, pending duplicate review and
+fresh-root receiver with transfer pin, population, quad and PNG/PDF raster checks.
+Explicit family selection
 in D22 config is optional; omitted means the original 20-family generation.
 Packet contains quarantined inputs for OCR/QA work and never grants training
 clearance or human/Lead approval. See [pilot packet commands](PILOT-PACKET.md).
+
+`holdout_packet.py` prepares a local #102 custody bundle from a rendered snapshot.
+Stage `dataset/manifest.json` with its six assets per sample, the business schema
+at `specs/contracts/business.schema.json`, `layouts.json` in the exposure profile
+format, and `review.json` with `sample_ids`, `source_reference` and `ledgers`
+(relative paths mapped to their expected SHA-256 hashes). The manifest carries
+the producer's renderer, environment and font metadata. Keep the source and output
+under the storage access granted by the custodian.
+
+```sh
+PYTHONPATH=src python -m vietdoc.data.holdout_packet pack \
+  --root STAGED_SNAPSHOT --purpose rehearsal --output NEW_PACKET
+PYTHONPATH=src python -m vietdoc.data.holdout_packet verify \
+  --bundle NEW_PACKET --transfer-sha256 TRANSFER_PIN --output NEW_RECEIVER
+```
+
+Use `rehearsal` for dev fixtures. `holdout` requires a final-only manifest
+and all four exact exposure-ledger pins from #102. Packet creation reruns
+QA against the archived bytes before publishing. The receiver checks the
+separately supplied transfer pin, archive and member hashes, then reruns
+membership, exposure, label/schema, geometry and raster QA in a fresh root.
+The ZIP is plaintext. Visual layout/content review, source approval, access
+control and the final-open decision remain with the custodian and Lead.
 
 ## Ranh giới và dữ liệu
 

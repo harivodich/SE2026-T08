@@ -1,0 +1,142 @@
+{
+  "issue": "https://github.com/harivodich/SE2026-T08/issues/102",
+  "status": "source_and_layout_audit_pending_original_pilot_ledger_and_independent_design_review",
+  "exposure_coverage": {
+    "tracked_ledgers": {
+      "datasets/manifests/d12-exposure-20261123.json": {
+        "sha256": "a96bc9082e474ece901b470a7bf2eb4b5a65773d9947cbe6bb8151ed9d9cc8a5",
+        "entries": 20
+      },
+      "datasets/manifests/d12-fixture-exposure-20261123.json": {
+        "sha256": "02c4173da3d534627590ec6e9a5256107089806f9baa4bd4adff88139b2dc9cb",
+        "entries": 2
+      },
+      "datasets/manifests/d22-exposure-20261123.json": {
+        "sha256": "c13fa94ae39e7f4d3a940b5bd1366620ca81747adacc5ae2a42449211c46b340",
+        "entries": 80
+      }
+    },
+    "pilot": {
+      "verified_source_manifest_sha256": "99a66a13f555892b61abb93272b582a042d26947bd0af45210ee50ad2319619d",
+      "source_reference": "docs/team/role-unblock-acceptance-2026-11-26.md",
+      "entries_locally_derived": 160,
+      "locally_derived_ledger_sha256": "b907068c5939c1d6bcfe18a2e76f6be8b80ed9454957c932c22ae8eb0c671752",
+      "issue_ledger_sha256": "a774410ab0e151fe062c5530cf94b2528be030bcd97064c48d0b90b451cafd8a",
+      "issue_ledger_status": "original bytes not located; derived ledger rejected under this pin"
+    },
+    "known_source_groups": 20,
+    "exposed_families": {
+      "D12": 4,
+      "D22": 20,
+      "pilot_additional": 0
+    },
+    "structural_axes": [
+      "header placement",
+      "totals placement",
+      "ordered business columns"
+    ],
+    "catalog_sources": [
+      "src/vietdoc/data/generator/rendering.py",
+      "src/vietdoc/data/generator/templates/families.py",
+      "datasets/manifests/d22-smoke-v01.json"
+    ],
+    "limitations": [
+      "Legacy D12 source and assignment groups can be unknown.",
+      "D22 historical families 08 and 09 already appear in the exposure inventory.",
+      "Variant count and duplicate entries across ledgers are not independent document counts.",
+      "An exact profile check does not detect near clones or verify design authorship."
+    ]
+  },
+  "holdout_source_proposal": {
+    "source": "New fictional Vietnamese printed one-page documents with independent layout sketches and synthetic values.",
+    "draft_layout_profiles": {
+      "draft-receipt-side-summary": {
+        "document_type": "receipt",
+        "source_group": "draft-synthetic-receipt-side-summary",
+        "header": "merchant block with transaction details in a separate side panel",
+        "totals": "beside item table",
+        "columns": [
+          "description",
+          "unit",
+          "quantity",
+          "line_total",
+          "unit_price"
+        ]
+      },
+      "draft-receipt-footer-metadata": {
+        "document_type": "receipt",
+        "source_group": "draft-synthetic-receipt-footer-metadata",
+        "header": "merchant banner with transaction metadata in footer",
+        "totals": "separate bottom-left box",
+        "columns": [
+          "description",
+          "quantity",
+          "line_total",
+          "unit",
+          "unit_price"
+        ]
+      },
+      "draft-invoice-buyer-seller": {
+        "document_type": "invoice",
+        "source_group": "draft-synthetic-invoice-buyer-seller",
+        "header": "separate seller and buyer cards with invoice metadata below",
+        "totals": "right-side table rail",
+        "columns": [
+          "description",
+          "unit",
+          "quantity",
+          "line_total",
+          "unit_price"
+        ]
+      },
+      "draft-invoice-parties-sidebar": {
+        "document_type": "invoice",
+        "source_group": "draft-synthetic-invoice-parties-sidebar",
+        "header": "party identities in vertical sidebar beside invoice metadata and table",
+        "totals": "detached payment block with tax breakdown",
+        "columns": [
+          "quantity",
+          "unit",
+          "description",
+          "line_total",
+          "unit_price"
+        ]
+      }
+    },
+    "support": {
+      "receipt_draft_families": 2,
+      "invoice_draft_families": 2,
+      "reviewed_independent_families": 0,
+      "rendered_holdout_base_documents": 0
+    },
+    "pending": [
+      "Obtain original pilot exposure ledger at the issue pin.",
+      "Have an independent designer produce or review structural sketches. Record source ownership and compare actual layout and content against D12, D22 and pilot before approving membership.",
+      "Lead confirms independent family and base counts; plan coverage by type, quality and 0/1/3/12/30 rows, with all exclusions recorded during generation and QA."
+    ]
+  },
+  "checks": {
+    "relabelled_identity_and_hash_controls_rejected": 262,
+    "renamed_structural_controls_rejected": 24,
+    "draft_metadata_fixture_result": {
+      "status": "no_known_exposure_overlap",
+      "samples": 4,
+      "scope": "metadata-only preflight; not asset validation, structural independence, split approval or final-open permission",
+      "layout_check": {
+        "candidate_families": 4,
+        "profiled_exposed_families": 24,
+        "unprofiled_exposed_families": [],
+        "scope": "exact declared header/totals/column structure; manual source and visual review still required"
+      }
+    },
+    "official_pin_control": "Incorrect derived ledger rejected, report directory not created.",
+    "commands": [
+      "PYTHONPATH=src python3 -B -m unittest discover -s tests/unit -p test_data_exposure.py",
+      "PYTHONOPTIMIZE=1 PYTHONPATH=src python3 -B -m unittest discover -s tests/unit -p test_data_exposure.py",
+      "PYTHONPATH=src python3 -B -m unittest discover -s tests/unit -p 'test_data_pilot*.py'",
+      "PYTHONPATH=src python3 -B -m vietdoc.data.exposure record --root VERIFIED_PILOT_ROOT --manifest VERIFIED_PILOT_ROOT/dataset/manifest.json --reference docs/team/role-unblock-acceptance-2026-11-26.md --output NEW_DERIVED_LEDGER"
+    ],
+    "exposure_tests_passed_normal_and_optimized": 6,
+    "pilot_tests_passed": 51
+  }
+}
