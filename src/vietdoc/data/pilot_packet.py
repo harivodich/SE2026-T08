@@ -2,12 +2,15 @@
 
 import argparse
 import hashlib
+import json
+import re
 import shutil
 import stat
 import tempfile
 import zipfile
+import zlib
 from collections import Counter
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from PIL import Image
 
@@ -25,24 +28,31 @@ ARCHIVE = "pilot-inputs.zip"
 SCHEMA = "specs/contracts/business.schema.json"
 MAX_BYTES = 1024 * 1024 * 1024
 MAX_MEMBER_BYTES = 50 * 1024 * 1024
+MAX_MEMBERS = 1300
+MAX_ARCHIVE_BYTES = MAX_BYTES + 16 * 1024 * 1024  # ZIP/DEFLATE overhead
 
 
 def _safe_names(names):
-    folded = set()
-    reserved = {"CON", "PRN", "AUX", "NUL"} | {
-        f"{p}{i}" for p in ("COM", "LPT") for i in range(1, 10)
+    files, directories = set(), {}
+    reserved = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"} | {
+        f"{prefix}{suffix}" for prefix in ("COM", "LPT") for suffix in "123456789¹²³"
     }
     for name in names:
         member_name(name)
         require(not any(c in name for c in '<>"|?*\x7f'), "unsafe portable bundle path")
-        require(name.casefold() not in folded, "duplicate/casefold bundle path")
+        folded = name.casefold()
+        require(folded not in files and folded not in directories, "duplicate/casefold bundle path")
         for part in name.split("/"):
             require(
                 not part.endswith((" ", "."))
-                and part.split(".")[0].upper() not in reserved,
+                and part.split(".")[0].rstrip(" ").upper() not in reserved,
                 "unsafe Windows bundle path",
             )
-        folded.add(name.casefold())
+        for parent in PurePosixPath(name).parents[:-1]:
+            path = parent.as_posix()
+            key = path.casefold()
+            require(key not in files and directories.setdefault(key, path) == path, "aliased bundle directory")
+        files.add(folded)
 
 
 def _no_links(path):
@@ -51,7 +61,7 @@ def _no_links(path):
             info = item.lstat()
             require(
                 not stat.S_ISLNK(info.st_mode)
-                and not getattr(info, "st_file_attributes", 0) & 0x400,
+                and not getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT,
                 "linked packet path",
             )
 
@@ -137,11 +147,12 @@ def pack(snapshot, output):
     _safe_names(names)
     files = {}
     for name in names:
+        _no_links(snapshot.absolute() / name)
         path = asset_path(snapshot, name)
-        _no_links(path)
         files[name] = {"sha256": sha(path), "size": path.stat().st_size}
     require(
-        all(f["size"] <= MAX_MEMBER_BYTES for f in files.values())
+        len(files) <= MAX_MEMBERS
+        and all(f["size"] <= MAX_MEMBER_BYTES for f in files.values())
         and sum(f["size"] for f in files.values()) <= MAX_BYTES,
         "packet byte bound",
     )
@@ -175,29 +186,42 @@ def pack(snapshot, output):
     return transfer
 
 
-def verify(bundle, output):
+def verify(bundle, output, *, transfer_sha256=None):
     """Check all members before extraction and rejoin records in a fresh root."""
     bundle, output = Path(bundle).absolute(), Path(output).absolute()
     _no_links(bundle)
-    _no_links(bundle / "transfer.json")
+    transfer = bundle / "transfer.json"
+    _no_links(transfer)
+    _no_links(bundle / ARCHIVE)
     _no_links(output)
     require(not output.exists(), "output already exists")
-    data = read_json(bundle / "transfer.json")
+    raw_transfer = transfer.read_bytes()
+    if transfer_sha256 is not None:
+        require(re.fullmatch("[0-9a-f]{64}", transfer_sha256), "invalid transfer SHA-256 pin")
+        require(
+            hashlib.sha256(raw_transfer).hexdigest() == transfer_sha256,
+            "transfer SHA-256 pin mismatch",
+        )
+    data = json.loads(raw_transfer.decode("utf-8"), object_pairs_hook=_unique_transfer_keys)
     require(
-        data.get("artifact_version") == VERSION and data.get("archive") == ARCHIVE,
+        isinstance(data, dict)
+        and data.get("artifact_version") == VERSION and data.get("archive") == ARCHIVE,
         "unsupported packet",
     )
-    archive_path = asset_path(bundle, ARCHIVE)
-    require(sha(archive_path) == data["archive_sha256"], "archive checksum mismatch")
+    require(
+        data.get("approval") == "not_granted" and data.get("training_clearance") is False,
+        "transfer cannot assert approval",
+    )
     files = data["files"]
-    require(isinstance(files, dict) and 1 <= len(files) <= 1300, "member count bound")
+    require(isinstance(files, dict) and 1 <= len(files) <= MAX_MEMBERS, "member count bound")
     _safe_names(files)
     for record in files.values():
         require(
-            type(record["size"]) is int
+            isinstance(record, dict)
+            and type(record.get("size")) is int
             and 0 <= record["size"] <= MAX_MEMBER_BYTES
-            and isinstance(record["sha256"], str)
-            and len(record["sha256"]) == 64,
+            and isinstance(record.get("sha256"), str)
+            and re.fullmatch("[0-9a-f]{64}", record["sha256"]),
             "invalid member inventory",
         )
     require(sum(r["size"] for r in files.values()) <= MAX_BYTES, "packet byte bound")
@@ -206,9 +230,44 @@ def verify(bundle, output):
         prefix="pilot-receiver-", dir=output.parent
     ) as temporary:
         stage = Path(temporary)
-        with zipfile.ZipFile(archive_path) as archive:
+        _extract_archive(bundle / ARCHIVE, data["archive_sha256"], files, stage)
+        packet = _validate_records(stage)
+        require(
+            packet["counts"] == data["counts"]
+            and packet["manifest"] == data["manifest"],
+            "transfer count/manifest drift",
+        )
+        _no_links(output)
+        require(not output.exists(), "output already exists")
+        stage.rename(output)
+    return {
+        "verified": True,
+        "members": len(files),
+        "counts": packet["counts"],
+        "approval": "not_granted",
+        "training_clearance": False,
+    }
+
+
+def _unique_transfer_keys(pairs):
+    result = dict(pairs)
+    require(len(result) == len(pairs), "duplicate JSON key in transfer")
+    return result
+
+
+def _extract_archive(path, expected_sha256, files, stage):
+    require(path.is_file(), "missing/nonregular archive")
+    with path.open("rb") as stream:
+        require(stream.seek(0, 2) <= MAX_ARCHIVE_BYTES, "archive byte bound")
+        stream.seek(0)
+        require(
+            hashlib.file_digest(stream, "sha256").hexdigest() == expected_sha256,
+            "archive checksum mismatch",
+        )
+        with zipfile.ZipFile(stream) as archive:
             infos = archive.infolist()
-            _safe_names([i.filename for i in infos])
+            require(len(infos) <= MAX_MEMBERS, "archive member count bound")
+            _safe_names([i.orig_filename for i in infos])
             require(
                 len(infos) == len(files) and {i.filename for i in infos} == set(files),
                 "missing/unknown archive member",
@@ -217,6 +276,7 @@ def verify(bundle, output):
                 record = files[info.filename]
                 require(
                     stat.S_ISREG(info.external_attr >> 16)
+                    and not info.external_attr & stat.FILE_ATTRIBUTE_REPARSE_POINT
                     and not info.flag_bits & 1
                     and info.file_size == record["size"],
                     "nonregular/encrypted/size mismatch member",
@@ -226,23 +286,10 @@ def verify(bundle, output):
                     hashlib.sha256(content).hexdigest() == record["sha256"],
                     "member checksum mismatch",
                 )
-                path = stage / info.filename
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(content)
-        packet = _validate_records(stage)
-        require(
-            packet["counts"] == data["counts"]
-            and packet["manifest"] == data["manifest"],
-            "transfer count/manifest drift",
-        )
-        stage.rename(output)
-    return {
-        "verified": True,
-        "members": len(files),
-        "counts": packet["counts"],
-        "approval": "not_granted",
-        "training_clearance": False,
-    }
+                target = stage / info.filename
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with target.open("xb") as member:
+                    member.write(content)
 
 
 def build(root, output, config_path, font, seed=20261126, base_limit=40):
@@ -355,6 +402,7 @@ def main():
     receiver = sub.add_parser("verify")
     receiver.add_argument("--bundle", type=Path, required=True)
     receiver.add_argument("--output", type=Path, required=True)
+    receiver.add_argument("--transfer-sha256", help="SHA-256 received separately from the bundle")
     args = parser.parse_args()
     if args.action == "build":
         result = build(
@@ -362,9 +410,15 @@ def main():
         )
         result = {k: v for k, v in result.items() if k != "files"}
     else:
-        result = verify(args.bundle, args.output)
+        try:
+            result = verify(args.bundle, args.output, transfer_sha256=args.transfer_sha256)
+        except (ValueError, OSError, KeyError, TypeError, AttributeError, NotImplementedError,
+                zipfile.BadZipFile, zlib.error, Image.DecompressionBombError) as error:
+            print(encoded({"verified": False, "error": str(error)}).decode(), end="")
+            return 1
     print(encoded(result).decode(), end="")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

@@ -1,11 +1,18 @@
 """Fresh-root receiver, provenance and fail-closed negative controls."""
 
 import hashlib
+import json
+import os
 import shutil
+import stat
+import subprocess
+import sys
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from vietdoc.data import pilot_packet as packet
 from vietdoc.data.generator import d22, integration
@@ -105,6 +112,92 @@ class ReceiverTest(unittest.TestCase):
         transfer["archive_sha256"] = sha(archive)
         (self.bundle / "transfer.json").write_bytes(encoded(transfer))
 
+    def assert_rejected(self, error, **kwargs):
+        with self.assertRaisesRegex(ValueError, error):
+            packet.verify(self.bundle, self.work / "received", **kwargs)
+        self.assertFalse((self.work / "received").exists())
+        self.assertFalse(list(self.work.glob("pilot-receiver-*")))
+
+    def test_cli_json_and_external_transfer_pin(self):
+        output = self.work / "received"
+        command = [
+            sys.executable, "-B", "-m", "vietdoc.data.pilot_packet", "verify",
+            "--bundle", str(self.bundle), "--output", str(output), "--transfer-sha256",
+        ]
+        env = dict(os.environ, PYTHONPATH=str(ROOT / "src"))
+        # Use a valid bundle with a different pin, so internal hashes cannot
+        # accidentally satisfy the external check.
+        failed = subprocess.run(
+            command + ["0" * 64], cwd=ROOT, env=env, capture_output=True, text=True,
+        )
+        self.assertEqual(failed.returncode, 1, failed.stderr)
+        self.assertEqual(json.loads(failed.stdout), {"verified": False, "error": "transfer SHA-256 pin mismatch"})
+        self.assertFalse(output.exists())
+        passed = subprocess.run(
+            command + [sha(self.bundle / "transfer.json")],
+            cwd=ROOT, env=env, capture_output=True, text=True,
+        )
+        self.assertEqual(passed.returncode, 0, passed.stderr)
+        self.assertEqual(json.loads(passed.stdout)["members"], 32)
+        self.assertTrue(output.is_dir())
+
+    def test_members_and_bytes_caps_before_extraction(self):
+        for limit, message in (
+            ("MAX_MEMBERS", "member count bound"),
+            ("MAX_MEMBER_BYTES", "invalid member inventory"),
+            ("MAX_BYTES", "packet byte bound"),
+            ("MAX_ARCHIVE_BYTES", "archive byte bound"),
+        ):
+            with self.subTest(limit=limit), patch.object(packet, limit, 1):
+                self.assert_rejected(message)
+
+    def test_unsafe_file_types_in_zip_are_rejected(self):
+        for external_attr in (
+            (stat.S_IFLNK | 0o777) << 16,
+            ((stat.S_IFREG | 0o644) << 16) | stat.FILE_ATTRIBUTE_REPARSE_POINT,
+        ):
+            with self.subTest(external_attr=external_attr):
+                def change(rows):
+                    rows[-1][0].external_attr = external_attr
+                    return rows
+
+                self.rewrite(change)
+                self.assert_rejected("nonregular/encrypted/size mismatch member")
+
+    def test_archive_symlink_inside_bundle_is_rejected(self):
+        archive = self.bundle / packet.ARCHIVE
+        if sys.platform == "win32":
+            # Windows CI may lack native symlink privileges. Exercise the
+            # reparse attribute on the actual archive path without elevation.
+            lstat = Path.lstat
+
+            def reparse_archive(path):
+                if path == archive:
+                    return SimpleNamespace(st_mode=stat.S_IFREG, st_file_attributes=stat.FILE_ATTRIBUTE_REPARSE_POINT)
+                return lstat(path)
+
+            with patch.object(Path, "lstat", reparse_archive):
+                self.assert_rejected("linked packet path")
+            return
+
+        target = archive.rename(self.bundle / "copy.zip")
+        archive.symlink_to(target.name)
+        self.assert_rejected("linked packet path")
+
+    def test_existing_empty_root_is_not_replaced(self):
+        output = self.work / "received"
+        output.mkdir()
+        before = output.stat()
+        with self.assertRaisesRegex(ValueError, "output already exists"):
+            packet.verify(self.bundle, output)
+        self.assertEqual(list(output.iterdir()), [])
+        self.assertEqual(output.stat().st_ino, before.st_ino)
+
+    def test_duplicate_archive_member_is_rejected(self):
+        with self.assertWarnsRegex(UserWarning, "Duplicate name"):
+            self.rewrite(lambda rows: rows[:-1] + [rows[0]])
+        self.assert_rejected("duplicate/casefold bundle path")
+
     def test_relocated_semantic_records_and_pixels(self):
         result = packet.verify(self.bundle, self.work / "received")
         self.assertTrue(result["verified"])
@@ -121,9 +214,7 @@ class ReceiverTest(unittest.TestCase):
                 for i, b in rows
             ]
         )
-        with self.assertRaisesRegex(ValueError, "checksum"):
-            packet.verify(self.bundle, self.work / "received")
-        self.assertFalse((self.work / "received").exists())
+        self.assert_rejected("member checksum mismatch")
 
     def test_traversal_and_casefold_archive_members(self):
         for name in ("../escape", "records.JSON"):
@@ -148,6 +239,12 @@ class ReceiverTest(unittest.TestCase):
             ["a\\b"],
             ["a?b"],
             ["x\x7f"],
+            ["NUL .txt"],
+            ["COM¹.txt"],
+            ["conout$"],
+            ["a/b", "A/c"],
+            ["a", "A/b"],
+            ["A/b", "a"],
         ):
             with self.subTest(names=names), self.assertRaises(ValueError):
                 packet._safe_names(names)
