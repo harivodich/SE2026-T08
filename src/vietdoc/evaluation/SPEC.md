@@ -13,6 +13,11 @@ Input envelope/definitions/version/review points ở [README](README.md).
 Policy `d31-canonical-nfc-v1-proposed` chưa được AI-1/AI-2 duyệt; không thay production normalization.
 D3.2 implementation: `matching.py`, `tables.py`, `evidence.py`, `extended.py`;
 CLI thêm `--candidate NAME=PATH`. Policy/protocol/freeze vẫn Proposed, xem [D32](D32.md).
+Pinned development replay checks the original manifest and one file hash per
+candidate before scoring. `--dev-only` selects dev IDs before loading assets.
+`final_protocol.py` checks the SHA-256 pins of a separate final-evaluation file
+inventory, including the running evaluator source. It emits a preflight receipt.
+The optional CLI rehearsal applies those pins before scoring dev fixture data.
 Known-score tests: `tests/unit/test_evaluation.py`, `tests/unit/test_evaluation_tables.py`.
 V3 file entrypoints share `gold_validation.py`: renderer consumer semantic checks
 in the Data environment, explicit annotated mode marked unvalidated otherwise.

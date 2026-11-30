@@ -6,7 +6,7 @@ import struct
 import re
 from pathlib import Path
 
-from vietdoc.data.manifest import asset_path, read_json, require, sha
+from vietdoc.data.manifest import asset_path, read_json, require, sample_id, sha
 from . import scalar_ocr
 from .policy import FIELDS, VERSION as NORMALIZATION_VERSION
 from .tables import POLICY, cell, evaluate_table, table_metrics
@@ -18,8 +18,9 @@ PINS = ('dataset_manifest_sha256', 'dataset_version', 'preprocess_version',
         'normalizer_version', 'ocr_version', 'schema_version')
 
 
-def load_bundle(root, manifest_path, *, gold_mode='renderer'):
-    manifest, samples, pins, validation = scalar_ocr.load_bundle(root, manifest_path, gold_mode=gold_mode)
+def load_bundle(root, manifest_path, *, gold_mode='renderer', manifest_sha256=None, dev_only=False):
+    manifest, samples, pins, validation = scalar_ocr.load_bundle(
+        root, manifest_path, gold_mode=gold_mode, manifest_sha256=manifest_sha256, dev_only=dev_only)
     base = Path(manifest_path).parent if manifest['version'] in {'d2.1.v1', 'd2.2.v1'} else Path(root)
     for sample, entry in zip(samples, manifest['samples']):
         for key in ('family_id', 'quality', 'split', 'dev_partition', 'base_id', 'row_count'):
@@ -158,11 +159,11 @@ def evaluate(samples, artifact, *, source_sha256=None):
     return report
 
 
-def compare(artifacts):
+def compare(artifacts, *, extra_pins=()):
     """Missing pins are mismatches, never inferred equality from two nulls."""
     missing = [c for c in ('B0', 'M0', 'M1') if c not in artifacts]
     problems = []
-    for pin in PINS:
+    for pin in (*PINS, *extra_pins):
         values = {name: a.get(pin) for name, a in artifacts.items()}
         if any(not isinstance(v, str) or not v for v in values.values()) or len({v for v in values.values() if isinstance(v, str)}) > 1:
             problems.append(dict(pin=pin, values=values))
@@ -171,47 +172,95 @@ def compare(artifacts):
                 note='Same evaluator and policy used for all supplied candidates; no full comparison unless all pins and B0/M0/M1 present.')
 
 
-def evaluate_files(root, manifest_path, prediction_paths, *, gold_mode='renderer', diagnostics_paths=None):
-    manifest, samples, pins, validation = load_bundle(root, manifest_path, gold_mode=gold_mode)
+def evaluate_files(root, manifest_path, prediction_paths, *, gold_mode='renderer', diagnostics_paths=None,
+                   manifest_sha256=None, prediction_sha256=None, dev_only=False,
+                   expected_schema_sha256=None, expected_evaluator_sha256=None):
+    pinned = manifest_sha256 is not None
+    if pinned or prediction_sha256 is not None or dev_only:
+        require(pinned and prediction_sha256 is not None and prediction_paths
+                and prediction_sha256.keys() == prediction_paths.keys(),
+                'pinned evaluation requires a manifest SHA-256 and one SHA-256 per candidate')
+        require(all(isinstance(value, str) and re.fullmatch(r'[0-9a-f]{64}', value)
+                    for value in (manifest_sha256, *prediction_sha256.values())), 'invalid SHA-256 pin')
+    manifest, samples, pins, validation = load_bundle(
+        root, manifest_path, gold_mode=gold_mode, manifest_sha256=manifest_sha256, dev_only=dev_only)
     artifacts, reports = {}, {}
+    prediction_hashes, companions = {}, {}
+    gold_ids = {s['sample_id'] for s in samples}
     manifest_hash = validation['manifest_sha256']
     evaluator_hash = source_hash()
+    if expected_schema_sha256 is not None:
+        require(validation.get('schema_sha256') == expected_schema_sha256,
+                'evaluation schema does not match the protocol pin')
+    if expected_evaluator_sha256 is not None:
+        require(evaluator_hash == expected_evaluator_sha256,
+                'evaluation source does not match the protocol pin')
     diagnostics_paths = diagnostics_paths or {}
     require(set(diagnostics_paths) <= set(prediction_paths), 'diagnostics candidate has no predictions')
     for name, path in prediction_paths.items():
         require(isinstance(name, str) and re.fullmatch(r'[A-Za-z0-9_-]+', name), 'unsafe candidate name')
-        artifact = read_json(path)
+        artifact, digest = scalar_ocr.json_snapshot(path, prediction_sha256[name] if pinned else None)
         json.dumps(artifact, allow_nan=False)
+        require(isinstance(artifact, dict), 'prediction artifact must be an object')
         require(artifact.get('dataset_manifest_sha256') == manifest_hash, 'prediction dataset pin mismatch')
         if artifact.get('dataset_version') is not None:
             require(artifact['dataset_version'] == scalar_ocr.dataset_version(manifest), 'dataset version mismatch')
+        if pinned:
+            if 'candidate' in artifact:
+                require(artifact['candidate'] == name, f'{name}: prediction candidate name mismatch')
+            if 'schema_sha256' in artifact:
+                require(validation.get('schema_sha256') is not None
+                        and artifact['schema_sha256'] == validation['schema_sha256'], 'prediction schema hash mismatch')
+            require(artifact.get('artifact_version') == scalar_ocr.ARTIFACT_VERSION
+                    and isinstance(artifact.get('predictions'), list), 'invalid prediction envelope')
+            for key in ('model_version', 'normalizer_version', 'ocr_version'):
+                require(isinstance(artifact.get(key), str) and artifact[key].strip(),
+                        f'{name}: {key} required')
+            for key in ('ocr_index_sha256', 'ocr_inputs_sha256'):
+                if key in artifact:
+                    require(isinstance(artifact[key], str) and re.fullmatch(r'[0-9a-f]{64}', artifact[key]),
+                            f'{name}: invalid {key}')
+            for record in artifact['predictions']:
+                require(isinstance(record, dict) and sample_id(record.get('sample_id')) in gold_ids,
+                        f'{name}: prediction ID outside evaluation population')
         artifacts[name] = artifact
-        reports[name] = evaluate(samples, artifact, source_sha256=evaluator_hash)
+        prediction_hashes[name] = digest
         if name in diagnostics_paths:
             from .diagnostics import load
-            reports[name]['ocr_diagnostics'] = load(diagnostics_paths[name], artifact, sha(path),
-                                                   {s['sample_id'] for s in samples})
+            companions[name] = load(diagnostics_paths[name], artifact, digest, gold_ids)
+
+    for name, artifact in artifacts.items():
+        digest = prediction_hashes[name]
+        reports[name] = evaluate(samples, artifact, source_sha256=evaluator_hash)
+        if name in companions:
+            reports[name]['ocr_diagnostics'] = companions[name]
         reports[name]['inputs'] = dict(manifest_sha256=manifest_hash, dataset_version=scalar_ocr.dataset_version(manifest),
             manifest_format_version=manifest['version'],
-            predictions_sha256=sha(path), assets=pins, evaluator_source_sha256=evaluator_hash,
+            predictions_sha256=digest, assets=pins, evaluator_source_sha256=evaluator_hash,
             manifest_helpers_sha256=sha(Path(__file__).parents[1] / 'data/manifest.py'),
             prediction_metadata={k: v for k, v in artifact.items() if k != 'predictions'},
             gold_validation=validation)
         if name in diagnostics_paths:
             reports[name]['inputs']['diagnostics_sha256'] = reports[name]['ocr_diagnostics']['companion_sha256']
         for label in reports[name]['correctness_labels']:
-            label.update(candidate=name, predictions_sha256=sha(path), manifest_sha256=manifest_hash,
+            label.update(candidate=name, predictions_sha256=digest, manifest_sha256=manifest_hash,
                          dataset_version=scalar_ocr.dataset_version(manifest), manifest_format_version=manifest['version'])
     freeze = dict(status='prepared_not_frozen', decision=None, evaluator_version=VERSION,
                   evaluator_source_sha256=evaluator_hash, policy=POLICY, gold_validation=validation,
                   normalization_policy=scalar_ocr.POLICY, calibration_protocol=CALIBRATION_PROTOCOL,
                   manifest_sha256=manifest_hash, dataset_version=scalar_ocr.dataset_version(manifest),
                   manifest_format_version=manifest['version'],
-                  candidates={k: sha(p) for k, p in prediction_paths.items()},
-                  diagnostics={k: sha(p) for k, p in diagnostics_paths.items()},
+                  candidates=prediction_hashes,
+                  diagnostics={k: companion['companion_sha256'] for k, companion in companions.items()},
                   review_required=['AI-1 evidence geometry/association', 'AI-2 matching/normalization/calibration', 'Lead metrics/splits/freeze decision'],
                   changes='Metric definition changes require evaluator/policy version bump and all candidates rescored.')
-    return dict(comparison=compare(artifacts), reports=reports, freeze_record=freeze)
+    extra_pins = ()
+    if pinned:
+        freeze['evaluation_population'] = dict(selection='dev' if dev_only else 'manifest',
+                                              sample_ids=sorted(gold_ids))
+        extra_pins = tuple(key for key in ('schema_sha256', 'ocr_index_sha256', 'ocr_inputs_sha256')
+                           if any(key in artifact for artifact in artifacts.values()))
+    return dict(comparison=compare(artifacts, extra_pins=extra_pins), reports=reports, freeze_record=freeze)
 
 
 def write_bundle(bundle, output):
@@ -226,14 +275,19 @@ def write_bundle(bundle, output):
         folder.mkdir()
         write(folder / 'report.json', report)
         summary = ['# VietDoc D3.2 table/evidence evaluation', '',
-                   'Fixture candidates are test inputs; interpret measured coverage with their declared purpose.', '',
-                   '| Table metric | Numerator | Denominator | Value |',
-                   '| --- | --- | --- | --- |']
-        for key in ('matched_cell_accuracy', 'e2e_cell_accuracy', 'exact_row_accuracy'):
-            m = report['tables'][key]
-            summary.append(f"| {key} | {m['numerator']} | {m['denominator']} | {m['value']} |")
-        summary += ['', 'Counts: ' + json.dumps(report['tables']['counts'], ensure_ascii=False), '',
-                    'Evidence: ' + json.dumps(report['evidence'], ensure_ascii=False), '',
+                   'Fixture candidates are test inputs; interpret measured coverage with their declared purpose.', '']
+        table_keys = ('matched_cell_accuracy', 'e2e_cell_accuracy', 'exact_row_accuracy')
+        evidence_keys = [key for key in report['evidence'] if key != 'counts']
+        for group, label, keys in (('tables', 'Table', table_keys), ('evidence', 'Evidence', evidence_keys)):
+            metrics = report[group]
+            summary += [f'| {label} metric | Numerator | Denominator | Value |',
+                        '| --- | --- | --- | --- |']
+            for key in keys:
+                metric = metrics[key]
+                value = 'N/A' if metric['value'] is None else metric['value']
+                summary.append(f"| {key} | {metric['numerator']} | {metric['denominator']} | {value} |")
+            summary += ['', f'{label} counts: ' + json.dumps(metrics['counts'], ensure_ascii=False), '']
+        summary += [
                     'Calibration: ' + json.dumps(report['calibration_coverage'], ensure_ascii=False), '',
                     scalar_ocr.markdown(report).replace('# VietDoc D3.1 offline evaluation', '## Scalar/OCR and complete report', 1)]
         (folder / 'report.md').write_text('\n'.join(summary), encoding='utf-8', newline='\n')

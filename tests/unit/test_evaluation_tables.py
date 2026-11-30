@@ -46,6 +46,49 @@ def geometry_sample():
 
 
 class TableEvaluationTest(unittest.TestCase):
+    def test_repeated_descriptions_and_amounts_with_partial_and_missing_rows(self):
+        first = row(quantity='1.25', unit_price='80', line_total='100')
+        second = row(quantity='2.50', unit=None, unit_price=None, line_total='100')
+        missing = row('Vải', '1', None, '30', '30')
+        s = table_sample([first, second, missing])
+        s['labels']['/items/1/unit']['status'] = 'obscured'
+        del s['labels']['/items/1/unit_price']
+        t = evaluate_table(s, {'items': [
+            dict(second, quantity='2.5', unit='gói', unit_price='40'),
+            dict(first, description='Tra\u0300\n sen', quantity='1.250'),
+            row('Bút', '9', 'cây', '7', '63'),
+        ]})
+        self.assertEqual([(m['gold'], m['prediction'], m['ambiguous']) for m in t['matches']],
+                         [(0, 1, False), (1, 0, False)])
+        self.assertEqual(t['unmatched_gold'], [2])
+        self.assertEqual(t['unmatched_prediction'], [2])
+        metrics = table_metrics(t['counts'])
+        # Two matched rows contribute 5 + 3 correct cells. The missing row
+        # contributes five labeled cells to E2E, including its absent unit.
+        for name, numerator, denominator, support in (
+                ('matched_cell_accuracy', 8, 8, 13),
+                ('e2e_cell_accuracy', 8, 13, 13), ('exact_row_accuracy', 1, 2, 2)):
+            metric = metrics[name]
+            self.assertEqual((metric['numerator'], metric['denominator'], metric['support']),
+                             (numerator, denominator, support))
+        self.assertEqual(metrics['matched_cell_accuracy']['exclusions'],
+                         {'obscured': 1, 'unlabeled': 1, 'unmatched_labeled_cells': 5})
+        self.assertEqual(metrics['exact_row_accuracy']['exclusions'], {'partial_rows': 1})
+        self.assertEqual(t['counts']['obscured_filled_cells'], 1)
+        self.assertEqual(t['counts']['unlabeled_filled_cells'], 1)
+
+    def test_maximum_thirty_rows_reverse_assignment(self):
+        rows = [row(f'Hàng {i}', '1.5', 'hộp', str(i), f'{3 * i // 2}.{5 * (i % 2)}')
+                for i in range(1, 31)]
+        t = evaluate_table(table_sample(rows), {'items': list(reversed(rows))})
+        self.assertEqual([(m['gold'], m['prediction'], m['ambiguous']) for m in t['matches']],
+                         [(i, 29 - i, False) for i in range(30)])
+        metrics = table_metrics(t['counts'])
+        self.assertEqual(metrics['e2e_cell_accuracy']['numerator'], 150)
+        self.assertEqual(metrics['e2e_cell_accuracy']['denominator'], 150)
+        self.assertEqual(metrics['exact_row_accuracy']['numerator'], 30)
+        self.assertEqual(metrics['exact_row_accuracy']['denominator'], 30)
+
     def test_reorder_wrap_decimal(self):
         a, b = row(), row('Vải', '1', 'm', '30', '30')
         s = table_sample([a, b])
@@ -168,6 +211,32 @@ class TableEvaluationTest(unittest.TestCase):
 
 
 class EvidenceEvaluationTest(unittest.TestCase):
+    def test_repeated_annotations_at_iou_threshold_are_matched_one_to_one(self):
+        s, p = geometry_sample()
+        s['regions']['regions'] = [
+            dict(pointer='/merchant_name', text='Cửa', page=0, bbox_px=[0, 0, 50, 100]),
+            dict(pointer='/merchant_name', text='Hàng', page=0, bbox_px=[50, 0, 100, 100]),
+        ]
+        meta = p['field_metadata'][0]
+        meta['source_regions'][0]['quad'] = [[0, 0], [1, 0], [1, 1], [0, 1]]
+        for width, expected in ((50, 1), (49, 0)):
+            with self.subTest(width=width):
+                # A unit-page prediction has IoU .50 (or .49) against each
+                # half. It can cover at most one annotated occurrence.
+                s['regions']['regions'][0]['bbox_px'][2] = width
+                s['regions']['regions'][1]['bbox_px'][0] = 100 - width
+                metrics = extended.evaluate([s], artifact(p))['evidence']
+                for name, denominator in (
+                        ('geometry_recall', 2), ('geometry_accuracy_on_available', 2),
+                        ('geometry_precision_on_available', 1)):
+                    metric = metrics[name]
+                    self.assertEqual((metric['numerator'], metric['denominator']),
+                                     (expected, denominator))
+                self.assertEqual(metrics['counts']['ambiguous_region_matches'], expected)
+                self.assertEqual(metrics['text_e2e_accuracy']['value'], 1)
+        meta['evidence_text'] = 'Hàng Cửa'
+        self.assertEqual(extended.evaluate([s], artifact(p))['evidence']['text_e2e_accuracy']['value'], 0)
+
     def test_invalid_gold_keeps_excluded_support_and_sample_identity(self):
         s, p = geometry_sample()
         s['regions']['regions'].append(dict(pointer='/total_amount', text='45000',
@@ -256,8 +325,39 @@ class EvidenceEvaluationTest(unittest.TestCase):
         self.assertEqual(r['evidence']['geometry_recall']['value'], 1)
         self.assertEqual(r['evidence']['text_e2e_accuracy']['value'], 1)
 
+    def test_ambiguous_row_identity_preserves_evidence_denominator(self):
+        s, p = geometry_sample()
+        table = table_sample([row(), row()])
+        s['gold']['items'] = table['gold']['items']
+        s['labels'].update(table['labels'])
+        p['payload']['items'] = deepcopy(s['gold']['items'])
+        s['regions']['regions'][0].update(pointer='/items/0/description', text='Trà sen')
+        p['field_metadata'][0].update(path='/items/0/description', evidence_text='Trà sen')
+        report = extended.evaluate([s], artifact(p))
+        self.assertEqual(report['tables']['exact_row_accuracy']['value'], 1)
+        evidence = report['evidence']
+        self.assertEqual(evidence['counts']['ambiguous_fields'], 1)
+        self.assertEqual((evidence['geometry_recall']['numerator'],
+                          evidence['geometry_recall']['denominator']), (0, 1))
+        self.assertIsNone(evidence['geometry_accuracy_on_available']['value'])
+
 
 class ComparisonCalibrationTest(unittest.TestCase):
+    def test_empty_table_and_unsupported_evidence_have_na_in_markdown(self):
+        s = table_sample([])
+        report = extended.evaluate([s], artifact(prediction(s)))
+        bundle = dict(comparison={}, freeze_record={}, reports={'fixture': report})
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp) / 'bundle'
+            extended.write_bundle(bundle, output)
+            summary = (output / 'fixture/report.md').read_text(encoding='utf-8')
+            data = json.loads((output / 'fixture/report.json').read_text(encoding='utf-8'))
+        self.assertIn('| matched_cell_accuracy | 0 | 0 | N/A |', summary)
+        self.assertIn('| geometry_recall | 0 | 0 | N/A |', summary)
+        self.assertIsNone(data['tables']['matched_cell_accuracy']['value'])
+        self.assertIsNone(data['evidence']['geometry_recall']['value'])
+        self.assertEqual(data['evidence']['geometry_recall']['exclusions']['excluded_gold_samples'], 1)
+
     def test_source_hash_once_per_bundle_and_population_slices(self):
         manifest = ROOT / 'tests/fixtures/d12/manifest.json'
         predictions = ROOT / 'tests/fixtures/d32-known-predictions.json'
