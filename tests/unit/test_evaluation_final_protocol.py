@@ -10,7 +10,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from vietdoc.data.manifest import encoded, sha
+from vietdoc.data.manifest import encoded, read_json, sha
 from vietdoc.evaluation import final_protocol
 from vietdoc.evaluation.extended import source_hash
 
@@ -119,6 +119,85 @@ class FinalPinPreflightTest(unittest.TestCase):
             with self.subTest(mode=mode, attributes=attributes), patch.object(Path, 'lstat', candidate_stat):
                 with self.assertRaisesRegex(ValueError, 'linked artifact path: fixture-model.txt'):
                     self.verify()
+
+    def test_non_final_rehearsal_scores_dev_and_refuses_bad_inputs(self):
+        from vietdoc.data.generator import d22, integration
+
+        schema_path = 'specs/contracts/business.schema.json'
+        (self.root / schema_path).parent.mkdir(parents=True)
+        self.protocol['schema'] = self.file_pin(schema_path, (REPO / schema_path).read_bytes())
+        font = integration.resolve_font()
+        config = dict(read_json(d22.DEFAULT_CONFIG), rows=[0], augmentations=[],
+                      family_ids=['receipt-f00', 'receipt-f06', 'invoice-f06'],
+                      dataset_version='rehearsal-fixture', font_sha256=sha(font))
+        config_path = self.root / 'fixture-config.json'
+        config_path.write_bytes(encoded(config))
+        dataset = d22.build(self.root, self.root / 'dataset', config_path, font=font)
+        manifest = self.root / 'dataset/manifest.json'
+        self.protocol['dataset_manifest'] = {'path': 'dataset/manifest.json', 'sha256': sha(manifest)}
+        train = next(s for s in dataset['samples'] if s['split'] == 'train')
+        dev = [s for s in dataset['samples'] if s['split'] == 'dev']
+        # The staged dev replay has no train image. Successful scoring proves
+        # the runner did not try to load assets for that manifest member.
+        (manifest.parent / train['assets']['png']['path']).unlink()
+        rows = [dict(sample_id=dev[0]['sample_id'], status='failed', error='fixture failure')]
+        artifact = dict(artifact_version='vietdoc.predictions.v1', candidate='fixture',
+                        model_version='fixture', normalizer_version='fixture', ocr_version='fixture',
+                        dataset_manifest_sha256=sha(manifest), predictions=rows)
+        prediction = self.root / 'prediction.json'
+        prediction.write_bytes(encoded(artifact))
+
+        def run(output, *, pins=None, selection=('--dev-only',), name='fixture'):
+            protocol_pin, prediction_pin = pins if pins is not None else (self.write_protocol(), sha(prediction))
+            command = [
+                sys.executable, '-B', '-m', 'vietdoc.evaluation', '--root', str(self.root),
+                '--manifest', str(manifest), *selection, '--candidate', f'{name}={prediction}',
+                '--prediction-sha256', f'{name}={prediction_pin}', '--rehearsal-protocol',
+                str(self.protocol_path), '--rehearsal-protocol-sha256', protocol_pin,
+                '--output', str(self.root / output),
+            ]
+            return subprocess.run(command, capture_output=True,
+                                  env=dict(os.environ, PYTHONPATH=str(REPO / 'src')))
+
+        def refused(output, message, **options):
+            result = run(output, **options)
+            self.assertNotEqual(result.returncode, 0, output)
+            self.assertIn(message.encode(), result.stderr)
+            self.assertFalse((self.root / output).exists())
+
+        result = run('accepted')
+        self.assertEqual(result.returncode, 0, result.stderr.decode())
+        freeze = read_json(self.root / 'accepted/freeze-record.json')
+        self.assertEqual(freeze['status'], 'prepared_not_frozen')
+        self.assertEqual(freeze['rehearsal'], dict(
+            protocol_sha256=sha(self.protocol_path), pins_verified=True, selection='dev'))
+        self.assertEqual(freeze['evaluation_population']['sample_ids'], sorted(s['sample_id'] for s in dev))
+        report = read_json(self.root / 'accepted/fixture/report.json')
+        self.assertEqual(report['accounting']['outcomes'], {'failed': 1, 'missing': 1})
+
+        refused('full-population', 'rehearsal requires both protocol options', selection=())
+        refused('candidate', 'prediction candidates do not match the protocol inventory', name='other')
+        refused('protocol-digest', 'input SHA-256 pin mismatch', pins=('0' * 64, sha(prediction)))
+        refused('prediction-digest', 'input SHA-256 pin mismatch', pins=(self.write_protocol(), '0' * 64))
+
+        model = self.root / 'fixture-model.txt'
+        original = model.read_bytes()
+        model.write_bytes(b'changed model')
+        refused('changed-model', 'fixture/model: artifact SHA-256 mismatch')
+        model.write_bytes(original)
+
+        source = self.protocol['candidates']['fixture'].pop('source')
+        refused('missing-source-pin', 'expected release, config, source, model and OCR pins')
+        self.protocol['candidates']['fixture']['source'] = source
+
+        schema = self.protocol['schema']
+        self.protocol['schema'] = self.file_pin('other-schema.json', b'{}\n')
+        refused('wrong-scoring-schema', 'evaluation schema does not match the protocol pin')
+        self.protocol['schema'] = schema
+
+        rows[0]['sample_id'] = train['sample_id']
+        prediction.write_bytes(encoded(artifact))
+        refused('train-prediction', 'prediction ID outside evaluation population')
 
 
 if __name__ == '__main__':
