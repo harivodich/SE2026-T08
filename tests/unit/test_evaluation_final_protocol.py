@@ -108,7 +108,9 @@ class FinalPinPreflightTest(unittest.TestCase):
         self.assertIn('input SHA-256 pin mismatch', json.loads(result.stdout)['error'])
 
     def test_rejects_link_attributes_on_candidate_files(self):
-        target = self.root / 'fixture-model.txt'
+        (self.root / 'path-alias').mkdir()
+        self.root = self.root / 'path-alias' / '..'
+        target = (self.root / 'fixture-model.txt').resolve()
         lstat = Path.lstat
         for mode, attributes in ((stat.S_IFLNK, 0), (stat.S_IFREG, stat.FILE_ATTRIBUTE_REPARSE_POINT)):
             def candidate_stat(path):
