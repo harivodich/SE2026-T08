@@ -173,7 +173,8 @@ def compare(artifacts, *, extra_pins=()):
 
 
 def evaluate_files(root, manifest_path, prediction_paths, *, gold_mode='renderer', diagnostics_paths=None,
-                   manifest_sha256=None, prediction_sha256=None, dev_only=False):
+                   manifest_sha256=None, prediction_sha256=None, dev_only=False,
+                   expected_schema_sha256=None, expected_evaluator_sha256=None):
     pinned = manifest_sha256 is not None
     if pinned or prediction_sha256 is not None or dev_only:
         require(pinned and prediction_sha256 is not None and prediction_paths
@@ -188,6 +189,12 @@ def evaluate_files(root, manifest_path, prediction_paths, *, gold_mode='renderer
     gold_ids = {s['sample_id'] for s in samples}
     manifest_hash = validation['manifest_sha256']
     evaluator_hash = source_hash()
+    if expected_schema_sha256 is not None:
+        require(validation.get('schema_sha256') == expected_schema_sha256,
+                'evaluation schema does not match the protocol pin')
+    if expected_evaluator_sha256 is not None:
+        require(evaluator_hash == expected_evaluator_sha256,
+                'evaluation source does not match the protocol pin')
     diagnostics_paths = diagnostics_paths or {}
     require(set(diagnostics_paths) <= set(prediction_paths), 'diagnostics candidate has no predictions')
     for name, path in prediction_paths.items():

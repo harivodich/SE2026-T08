@@ -6,7 +6,7 @@ import re
 import stat
 
 from vietdoc.data.manifest import encoded, require
-from .extended import source_hash
+from .extended import evaluate_files, source_hash
 from .scalar_ocr import json_snapshot
 
 VERSION = 'vietdoc.final-evaluation-pins.v1'
@@ -68,6 +68,31 @@ def verify(root, protocol_path, *, protocol_sha256):
             for pin in pins:
                 _verify_file(root, pin, label)
     return dict(protocol, pins_verified=True, protocol_sha256=digest)
+
+
+def rehearse(root, protocol_path, *, protocol_sha256, manifest_path, prediction_paths,
+             prediction_sha256, manifest_sha256=None, diagnostics_paths=None):
+    """Preflight the protocol and score only the dev population it pins."""
+    receipt = verify(root, protocol_path, protocol_sha256=protocol_sha256)
+    manifest_pin = receipt['dataset_manifest']
+    require(Path(manifest_path).resolve() == (Path(root) / manifest_pin['path']).resolve(),
+            'evaluation manifest path does not match the protocol pin')
+    require(manifest_sha256 in (None, manifest_pin['sha256']),
+            'evaluation manifest SHA-256 does not match the protocol pin')
+    require(prediction_paths.keys() == receipt['candidates'].keys(),
+            'prediction candidates do not match the protocol inventory')
+    bundle = evaluate_files(
+        root, manifest_path, prediction_paths, manifest_sha256=manifest_pin['sha256'],
+        prediction_sha256=prediction_sha256, dev_only=True, diagnostics_paths=diagnostics_paths,
+        expected_schema_sha256=receipt['schema']['sha256'],
+        expected_evaluator_sha256=receipt['evaluator_source_sha256'],
+    )
+    bundle['freeze_record']['rehearsal'] = {
+        'protocol_sha256': receipt['protocol_sha256'],
+        'pins_verified': True,
+        'selection': 'dev',
+    }
+    return bundle
 
 
 def main():

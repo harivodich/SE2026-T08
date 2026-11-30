@@ -21,8 +21,14 @@ def main():
     parser.add_argument('--prediction-sha256', action='append', default=[], metavar='NAME=SHA256',
                         help='expected SHA-256 of each named --candidate')
     parser.add_argument('--dev-only', action='store_true', help='score only dev IDs in pinned candidate mode')
+    parser.add_argument('--rehearsal-protocol', type=Path, help='preflight this protocol before scoring dev')
+    parser.add_argument('--rehearsal-protocol-sha256', help='expected SHA-256 received separately')
     parser.add_argument('--output', type=Path, required=True, help='new output directory; never overwritten')
     args = parser.parse_args()
+    rehearsal = args.rehearsal_protocol is not None or args.rehearsal_protocol_sha256 is not None
+    if rehearsal and not (args.rehearsal_protocol and args.rehearsal_protocol_sha256
+                          and args.candidate and args.dev_only and args.gold_mode == 'renderer'):
+        parser.error('rehearsal requires both protocol options, --candidate, --dev-only and renderer gold mode')
     if args.candidate:
         from .extended import evaluate_files as extended_files, write_bundle
         import re
@@ -46,9 +52,22 @@ def main():
             if not sep or name not in candidates or name in prediction_pins:
                 parser.error('prediction SHA-256 must be unique NAME=SHA256 for an existing candidate')
             prediction_pins[name] = digest
-        write_bundle(extended_files(args.root, args.manifest, candidates, gold_mode=args.gold_mode,
+        if rehearsal:
+            from .final_protocol import rehearse
+            try:
+                bundle = rehearse(
+                    args.root, args.rehearsal_protocol, protocol_sha256=args.rehearsal_protocol_sha256,
+                    manifest_path=args.manifest, manifest_sha256=args.manifest_sha256,
+                    prediction_paths=candidates, prediction_sha256=prediction_pins or None,
+                    diagnostics_paths=diagnostics,
+                )
+            except (OSError, ValueError) as error:
+                parser.exit(1, f'{error}\n')
+        else:
+            bundle = extended_files(args.root, args.manifest, candidates, gold_mode=args.gold_mode,
                                     diagnostics_paths=diagnostics, manifest_sha256=args.manifest_sha256,
-                                    prediction_sha256=prediction_pins or None, dev_only=args.dev_only), args.output)
+                                    prediction_sha256=prediction_pins or None, dev_only=args.dev_only)
+        write_bundle(bundle, args.output)
         return
     if args.predictions is None:
         parser.error('--predictions or --candidate required')
