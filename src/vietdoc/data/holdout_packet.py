@@ -50,11 +50,13 @@ def _qa_sample(root, sample, schema):
     assets = sample['assets']
     require(set(assets) == set(ASSETS), 'missing or unknown sample asset')
     paths = {}
+    names = []
     for kind, pin in assets.items():
         name = 'dataset/' + pin['path']
         path = _file(root, name)
         require(_file_sha(path) == pin['sha256'], f'sample asset hash mismatch: {name}')
         paths[kind] = path
+        names.append(name)
     kind = sample['document_type']
     require(sample.get('schema_id') == schema['$id'], 'sample schema ID mismatch')
     gold = read_json(paths['gold.json'])
@@ -91,7 +93,7 @@ def _qa_sample(root, sample, schema):
             'present fields must have region evidence')
     require(paths['txt'].read_bytes() == ''.join(r['text'] + '\n' for r in regions).encode('utf-8'),
             'transcript drift')
-    return list(paths.values())
+    return names
 
 
 def _inventory(root, purpose):
@@ -126,7 +128,7 @@ def _inventory(root, purpose):
     leakage = exposure.check([_read(root, name) for name in ledgers], samples, layouts=layout)
     names = [MANIFEST, SCHEMA, 'review.json', 'layouts.json', *ledgers]
     for sample in samples:
-        names.extend(path.relative_to(root).as_posix() for path in _qa_sample(root, sample, schema))
+        names.extend(_qa_sample(root, sample, schema))
     _safe_names(names)
     require(len({s['assets']['png']['sha256'] for s in samples}) == len(samples), 'duplicate PNG samples')
     clean = [s for s in samples if s['quality'] == 'clean']
