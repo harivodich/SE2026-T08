@@ -8,7 +8,7 @@ from vietdoc.ml.qwen_inference import QwenInference
 from vietdoc.pipeline.extraction.baseline import BaselineResult
 from vietdoc.pipeline.service import ComputeFailure
 
-VERSION = "qwen3-strict-local.v1"
+VERSION = "qwen3-strict-local.v3"
 NORMALIZER_VERSION = "schema-canonical-decimal-preserved.v1"
 
 
@@ -110,26 +110,9 @@ class QwenComputeExtractor:
                     "MODEL_BUSY": "AI_BUSY", "MODEL_NOT_READY": "AI_NOT_READY"}.get(
                         result.error, "OUTPUT_INVALID")
             raise ComputeFailure(code)
-        metadata, states, issues = [], {}, []
         # The training target is already canonical business JSON. Locale OCR
         # normalization would reinterpret "1.234" as 1234 and reject "2.000"
         # quantities. Strict original-byte/schema checks have succeeded above.
-        payload = json.loads(result.raw_output)
-        paths = [(f"/{key}", value) for key, value in payload.items() if key != "items"]
-        paths += [(f"/items/{i}/{key}", value) for i, item in enumerate(payload["items"])
-                  for key, value in item.items()]
-        for path, value in paths:
-            flags = ["CONFIDENCE_UNCALIBRATED", "MODEL_VALUE_UNVERIFIED"]
-            if page.unreadable_regions:
-                flags.extend(["OCR_UNREADABLE_REGIONS", "SOURCE_OCR_INCOMPLETE"])
-            if value is None:
-                flags.append("FIELD_NOT_LOCATED")
-                issues.append({"id": f"FIELD_NOT_LOCATED:{path}", "code": "FIELD_NOT_LOCATED",
-                                   "severity": "warning", "paths": [path], "message": "Review missing value against source."})
-            states[path] = "unknown" if value is None else "present"
-            metadata.append({"path": path, "raw_value": None, "value_origin": "prediction", "source_regions": [],
-                                 "ocr_score": None, "confidence": None, "confidence_method": None, "review_flags": flags})
-        for code in ["MODEL_OUTPUT_REQUIRES_REVIEW"] + list(page.review_flags):
-            issues.append({"id": f"{code}:/", "code": code, "severity": "warning", "paths": ["/"],
-                               "message": "Unaccepted model candidate; source review required."})
-        return BaselineResult(payload, {"model_provenance": result.provenance}, metadata, issues, states)
+        from vietdoc.ml.qwen_evidence import verify
+        payload, raw, metadata, issues, states = verify(json.loads(result.raw_output), page, prepared)
+        return BaselineResult(payload, {"model_provenance": result.provenance, **raw}, metadata, issues, states)

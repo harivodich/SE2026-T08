@@ -26,6 +26,23 @@ strict business validators are unchanged. Dataset/prompt hashes differ from v1;
 v1 adapters do not establish v2 parity. Use the same explicit serialization and
 budgets for training and any later offline adapter evaluation; serving stays off.
 
+For an opt-in prompt experiment, set `input.ocr_context.serialization_version`
+to `vietdoc_ocr_context_v3` in a separate experiment config. This selects
+`qwen3-business-json.v4` while retaining the v2 compact OCR projection and its
+source hashes. It adds table-column, tender/total, missing-value and canonical
+format instructions; it does not establish extraction quality. Start any
+authorized comparison with the unadapted M0 model. Existing adapter checkpoints
+remain bound to their original config, serialization and prompt pins and are
+rejected with this selector; do not alter their pins to bypass compatibility.
+Historical D22 generation also pins source hashes and requires its original
+checkout; scoring-only replay remains separate. Default settings remain unchanged.
+
+For a separate schema-output experiment, `vietdoc_ocr_context_v4` selects
+`qwen3-business-json.v5`. It retains the compact OCR projection and v4's
+extraction instructions, adding explicit date/decimal examples and concise
+completion guidance. Existing prompt versions and checkpoint pins remain unchanged;
+this instruction alone is not evidence of model quality or schema compliance.
+
 `training_g0.require_full_epoch: true` requires enough optimizer-step budget and
 visits every eligible sample exactly once without wrapping the last microbatch.
 Loss accumulation takes the mean over supervised causal tokens in each update.
