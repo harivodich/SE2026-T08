@@ -103,6 +103,25 @@ class GoldBoundaryTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'hash mismatch: png'):
             scalar_ocr.load_gold(self.root, self.manifest)
 
+    def test_prediction_version_duplicate_keys_and_truncated_json_are_rejected(self):
+        original = self.predictions.read_bytes()
+        cases = (
+            ('wrong dataset version', encoded(dict(read_json(self.predictions), dataset_version='wrong')),
+             'dataset version mismatch'),
+            ('duplicate prediction key',
+             original.replace(b'"predictions": []',
+                              b'"predictions": [{"sample_id": "a", "sample_id": "b"}]'),
+             'duplicate JSON key: sample_id'),
+            ('truncated JSON', original.rstrip()[:-1], 'Expecting'),
+        )
+        for case, content, reason in cases:
+            self.predictions.write_bytes(content)
+            for evaluator, args in ((scalar_ocr.evaluate_files, self.predictions),
+                                    (extended.evaluate_files, {'control': self.predictions})):
+                with self.subTest(case=case, evaluator=evaluator.__module__), self.assertRaisesRegex(
+                        ValueError, reason):
+                    evaluator(self.root, self.manifest, args)
+
     def test_explicit_annotated_mode_cannot_bypass_known_renderer(self):
         with self.assertRaisesRegex(ValueError, 'gold mode mismatch'):
             self.evaluate_both(gold_mode='annotated')
