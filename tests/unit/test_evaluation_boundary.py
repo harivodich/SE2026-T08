@@ -162,6 +162,89 @@ class GoldBoundaryTest(unittest.TestCase):
                                     {'a': self.predictions, 'b': self.predictions})
         self.assertEqual(check.call_count, 2)
 
+    def test_pinned_candidates_preflight_before_any_scoring(self):
+        first = self.predictions
+        second = self.root / 'second.json'
+        manifest_pin = sha(self.manifest)
+        predictions = {'a': first, 'b': second}
+        base = read_json(first)
+        for changes, error in (
+                ({}, 'input SHA-256 pin mismatch'),
+                ({'dataset_manifest_sha256': '0' * 64}, 'prediction dataset pin mismatch'),
+                ({'schema_sha256': '0' * 64}, 'prediction schema hash mismatch'),
+                ({'candidate': 'a'}, 'prediction candidate name mismatch'),
+                ({'ocr_index_sha256': 'mutable'}, 'invalid ocr_index_sha256'),
+                ({'predictions': [{'sample_id': 'other', 'status': 'failed'}]},
+                 'prediction ID outside evaluation population')):
+            second.write_bytes(encoded(dict(base, **changes)))
+            pins = {'a': sha(first), 'b': sha(second) if changes else '0' * 64}
+            with self.subTest(changes=changes), patch.object(extended, 'evaluate') as score:
+                with self.assertRaisesRegex(ValueError, error):
+                    extended.evaluate_files(self.root, self.manifest, predictions,
+                                            manifest_sha256=manifest_pin, prediction_sha256=pins)
+                score.assert_not_called()
+        with patch.object(scalar_ocr, 'asset_path') as load_asset:
+            with self.assertRaisesRegex(ValueError, 'input SHA-256 pin mismatch'):
+                extended.evaluate_files(self.root, self.manifest, {'a': first},
+                                        manifest_sha256='0' * 64, prediction_sha256={'a': sha(first)})
+            load_asset.assert_not_called()
+        with self.assertRaisesRegex(ValueError, 'one SHA-256 per candidate'):
+            extended.evaluate_files(self.root, self.manifest, predictions,
+                                    manifest_sha256=manifest_pin, prediction_sha256={'a': sha(first)})
+
+    def test_pinned_comparison_checks_ocr_index_even_with_matching_public_versions(self):
+        pins = dict(dataset_version=self.data['version'], preprocess_version='fixture',
+                    schema_version='urn:vietdoc:business:v1')
+        candidates = {}
+        for name, ocr_index in (('B0', 'a'), ('M0', 'a'), ('M1', 'b')):
+            path = self.root / f'{name}.json'
+            path.write_bytes(encoded(dict(read_json(self.predictions), **pins, candidate=name,
+                                          ocr_index_sha256=ocr_index * 64)))
+            candidates[name] = path
+        result = extended.evaluate_files(self.root, self.manifest, candidates,
+                                         manifest_sha256=sha(self.manifest),
+                                         prediction_sha256={key: sha(p) for key, p in candidates.items()})
+        self.assertFalse(result['comparison']['fair'])
+        self.assertEqual([m['pin'] for m in result['comparison']['mismatches']], ['ocr_index_sha256'])
+        self.assertEqual(set(result['reports']), set(candidates))
+
+    def test_dev_selection_does_not_read_other_split_assets(self):
+        self.data['version'] = 'manual-annotations.v1'
+        dev, excluded = self.data['samples']
+        dev['split'] = 'dev'
+        excluded.update(split='final', assets={})
+        self.save()
+        options = dict(gold_mode='annotated', manifest_sha256=sha(self.manifest),
+                       prediction_sha256={'fixture': sha(self.predictions)})
+        candidates = {'fixture': self.predictions}
+        with self.assertRaisesRegex(ValueError, 'requires --dev-only'):
+            extended.evaluate_files(self.root, self.manifest, candidates, **options)
+        bundle = extended.evaluate_files(self.root, self.manifest, candidates, dev_only=True, **options)
+        self.assertEqual(bundle['freeze_record']['evaluation_population'],
+                         {'selection': 'dev', 'sample_ids': [dev['sample_id']]})
+        self.assertEqual(bundle['reports']['fixture']['accounting']['outcomes'], {'missing': 1})
+
+    def test_pinned_cli_records_snapshot_hash_and_rejects_changed_file(self):
+        output = self.root / 'report'
+        prediction_pin = sha(self.predictions)
+        command = [
+            sys.executable, '-B', '-m', 'vietdoc.evaluation', '--root', str(self.root),
+            '--manifest', str(self.manifest), '--manifest-sha256', sha(self.manifest),
+            '--candidate', f'fixture={self.predictions}', '--prediction-sha256',
+            f'fixture={prediction_pin}', '--output',
+        ]
+        env = dict(os.environ, PYTHONPATH=str(ROOT / 'src'))
+        subprocess.run(command + [str(output)], check=True, capture_output=True, env=env)
+        report = read_json(output / 'fixture/report.json')
+        self.assertEqual(report['inputs']['predictions_sha256'], prediction_pin)
+        self.assertEqual(report['accounting']['outcomes'], {'missing': 2})
+        self.predictions.write_bytes(self.predictions.read_bytes() + b'\n')
+        rejected = self.root / 'rejected'
+        result = subprocess.run(command + [str(rejected)], capture_output=True, env=env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b'input SHA-256 pin mismatch', result.stderr)
+        self.assertFalse(rejected.exists())
+
     def test_manifest_drift_during_validation_is_rejected(self):
         from vietdoc.data.generator import integration
         original = integration.check_sample
