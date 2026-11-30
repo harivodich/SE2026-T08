@@ -81,6 +81,27 @@ class CiGateTest(unittest.TestCase):
         self.assertRegex(jobs['docker-smoke'], r'(?m)^    needs: test$')
         self.assertFalse((Path(__file__).resolve().parents[2] / '.github/workflows/web-backend.yml').exists())
 
+    def test_evaluator_regressions_are_mandatory_in_required_data_job(self):
+        required = {'test_evaluation.py', 'test_evaluation_boundary.py',
+                    'test_evaluation_tables.py', 'test_evaluation_diagnostics.py',
+                    'test_evaluation_final_protocol.py'}
+        self.assertIn('evaluation', checks.SUITES)
+        folder, pattern, mandatory = checks.SUITES['evaluation']
+        self.assertTrue(required <= mandatory)
+        root = Path(__file__).resolve().parents[2]
+        self.assertTrue(required <= {path.name for path in (root / folder).glob(pattern)})
+        source = (root / '.github/workflows/ci.yml').read_text(encoding='utf8')
+        data_job = source.split('\n  data:\n', 1)[1].split('\n  data-pdf:\n', 1)[0]
+        self.assertIn('run: python -m scripts.ci.checks tests evaluation', data_job)
+
+    def test_missing_evaluation_inventory_fails_before_running(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'tests/unit').mkdir(parents=True)
+            with patch.object(checks, 'ROOT', root):
+                with self.assertRaisesRegex(ValueError, 'Missing mandatory test files'):
+                    checks.run_tests('evaluation')
+
     def test_release_jobs_are_wired_and_use_tested_artifact_and_actual_provider(self):
         source = (Path(__file__).resolve().parents[2] / '.github/workflows/ci.yml').read_text(encoding='utf8')
         headers = list(re.finditer(r'(?m)^  ([a-z][a-z0-9-]+):\s*$', source))
@@ -196,6 +217,14 @@ class DataPdfRunnerTest(unittest.TestCase):
                 status, _, _ = self.probe('data', [(checks.PDF_TEST, 'pass'), ('portable', outcome)],
                                           separate_pdf=True)
                 self.assertEqual(status, 1)
+
+    def test_evaluation_suite_rejects_failures_and_skips(self):
+        for outcome in ('pass', 'skip', 'fail'):
+            with self.subTest(outcome=outcome):
+                status, report, executed = self.probe('evaluation', [('oracle', outcome)])
+                self.assertEqual(status, 0 if outcome == 'pass' else 1)
+                self.assertEqual(executed, ['oracle'])
+                self.assertEqual(report['run_count'], 1)
 
     def test_pdf_job_requires_tools_before_discovery(self):
         with self.assertRaisesRegex(ValueError, 'Missing required PDF tools: pdfinfo, pdfimages, pdftoppm'):

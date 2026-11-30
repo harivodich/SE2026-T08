@@ -20,6 +20,10 @@ ROOT = Path(__file__).resolve().parents[2]
 SUITES = {
     'data': ('tests/unit', 'test_data*.py', {'test_data_values.py', 'test_data_integration.py',
                                           'test_data_d21.py', 'test_data_d22.py'}),
+    'evaluation': ('tests/unit', 'test_evaluation*.py',
+                   {'test_evaluation.py', 'test_evaluation_boundary.py',
+                    'test_evaluation_tables.py', 'test_evaluation_diagnostics.py',
+                    'test_evaluation_final_protocol.py'}),
     'pdf': ('tests/unit', 'test_data_d21.py', {'test_data_d21.py'}),
     'contracts': ('tests/contract', 'test_schemas.py', {'test_schemas.py'}),
     'ci': ('tests/unit', 'test_ci_gate.py', {'test_ci_gate.py'}),
@@ -27,7 +31,7 @@ SUITES = {
 CANONICAL_TEST = 'test_data_integration.IntegrationDataTest.test_canonical_reference_bytes'
 PDF_TEST = 'test_data_d21.D21Test.test_pdf_independent_parser_render_and_lossless_image'
 PDF_TOOLS = ('pdfinfo', 'pdfimages', 'pdftoppm')
-MINIMUM_TESTS = {'data': 30, 'pdf': 1, 'contracts': 9, 'ci': 9}
+MINIMUM_TESTS = {'data': 30, 'evaluation': 68, 'pdf': 1, 'contracts': 9, 'ci': 9}
 
 
 def test_cases(suite):

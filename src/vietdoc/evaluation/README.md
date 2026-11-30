@@ -62,6 +62,10 @@ in-memory inputs are caller-owned and do not certify file provenance.
   cell fragments before subsequent cells; it is a description of current output,
   **not an accepted OCR reading-order protocol**. AI-1/Lead review is still required
   before interpreting actual CER/WER as model quality.
+  The mixed receipt/invoice known-score test covers reordered lines and a
+  whitespace-only difference in wrapping. AI-1's development replay provides a
+  separate reference for producer order and coverage.
+  [AI-1 native replay handoff](../../../docs/team/ai1-v1-handoff-r2-r6-2026-11-27.md)
 
 ## Metrics and accounting
 
@@ -95,7 +99,7 @@ metrics or calibration labels.
 Critical fields are also visible per type in the per-field groups.
 
 Every metric has numerator, denominator, support, exclusions and zero-denominator
-behavior. Zero denominator yields JSON null, never automatic perfect score.
+behavior. Zero denominators display as `N/A` in Markdown and yield JSON null.
 CER/WER numerator is Levenshtein edits, denominator reference chars/words;
 support is eligible full-page transcript sample count. Empty-reference insertions
 remain in numerator; corpus rates can exceed 1. An all-empty reference corpus
@@ -105,6 +109,10 @@ Sample ID matching is independent of record order. Missing, failed, duplicate an
 invalid known-ID records score as empty predictions in scalar and eligible OCR
 metrics. Duplicate IDs have no selected winner. Unknown IDs and all duplicates
 are reported as integrity issues; unknown IDs have no gold and add no TP.
+When declared on a successful record, `document_type` and `schema_version` must
+match the gold type and its business schema version (`receipt.v1` or `invoice.v1`).
+A mismatch is an invalid known-ID outcome and retains the sample in the metric
+denominators. Older records may omit these per-record fields.
 Prediction status/error and outcome remain in `samples`; field/transcript errors
 include IDs, raw gold/prediction and categories. A missing OCR string with an
 otherwise successful payload counts as empty OCR, with separate coverage count.
