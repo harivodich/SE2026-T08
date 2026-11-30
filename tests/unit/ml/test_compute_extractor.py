@@ -44,12 +44,30 @@ def test_schema_invalid_raw_is_never_repaired(raw):
                           deadline=time.monotonic()+5)
 
 
+def test_literal_null_string_maps_to_output_invalid():
+    extractor = extractor_with_raw(json.dumps(dict(payload(), merchant_name='null')))
+    with pytest.raises(ComputeFailure, match='OUTPUT_INVALID'):
+        extractor.extract(OcrPage(0, 100, 100, 'fixture.v1', ()), None, {'document_type':'receipt', 'ocr_provenance':{}},
+                          deadline=time.monotonic()+5)
+
+
+def test_duplicate_nested_key_and_truncation_are_rejected():
+    row = '{"description":"Hàng","quantity":"2","unit":null,"unit_price":"3","unit_price":"4","line_total":"6"}'
+    raw = json.dumps(payload()).replace('[]', '[' + row + ']')
+    extractor = extractor_with_raw(raw)
+    with pytest.raises(ComputeFailure, match='OUTPUT_INVALID'):
+        extractor.extract(None, None, {'document_type':'receipt', 'ocr_provenance':{}}, deadline=time.monotonic()+5)
+    extractor.loader.generate = lambda *a, **k: Generation(json.dumps(payload()), 'length', 5, 5, .01, {})
+    with pytest.raises(ComputeFailure, match='OUTPUT_INVALID'):
+        extractor.extract(None, None, {'document_type':'receipt', 'ocr_provenance':{}}, deadline=time.monotonic()+5)
+
+
 def test_valid_model_payload_has_no_invented_confidence_or_source():
     extractor = extractor_with_raw(json.dumps(payload()))
     page = OcrPage(0, 100, 100, "fixture.v1", ())
     result = extractor.extract(page, None, {"document_type":"receipt", "ocr_provenance":{}},
                                deadline=time.monotonic()+5)
-    assert result.payload == payload()
+    assert result.payload == dict(payload(), total_amount=None)
     assert all(f["confidence"] is None and f["ocr_score"] is None
                and f["raw_value"] is None and f["source_regions"] == [] for f in result.field_metadata)
     assert any(i["code"] == "FIELD_NOT_LOCATED" for i in result.issues)
@@ -64,9 +82,8 @@ def test_canonical_model_decimal_strings_are_not_locale_normalized():
     page = OcrPage(0, 100, 100, "fixture.v1", ())
     result = extractor.extract(page, None, {"document_type": "receipt", "ocr_provenance": {}},
                                deadline=time.monotonic()+5)
-    assert result.payload == original
-    assert not any(i["code"] == "FIELD_NOT_LOCATED" and i["paths"] == ["/items/0/quantity"]
-                   for i in result.issues)
+    assert result.raw_candidates["model_output"] == original
+    assert result.payload["total_amount"] is None and result.payload["items"] == []
 
 
 def test_unverified_local_selection_never_constructs_loader(monkeypatch):

@@ -25,10 +25,20 @@ PYTHONPATH=src python scripts/serve_compute_candidate.py --extractor qwen-local 
 ```
 
 Bỏ cả hai run arguments để kiểm M0. Với Qwen, pipeline profile_version2 dùng
-extractor `qwen3-strict-local.v1`, normalizer
+extractor `qwen3-strict-local.v3`, normalizer
 `schema-canonical-decimal-preserved.v1`, artifact version đã chọn và model_root
 `ocr`. Giá trị model đã là canonical decimal strings theo schema; không đưa
 qua locale OCR normalizer để đổi `1.234` thành `1234` hoặc mất quantity `2.000`.
+Từ v2, sau strict schema gate, Qwen chỉ giữ giá trị có OCR support trong scope
+role/hàng; OCR được chuẩn hóa riêng để so sánh, còn chuỗi model được giữ nguyên.
+Output model trước abstention và chỉ số hàng bị bỏ chỉ ở diagnostics nội bộ.
+Profile dùng v1 không tương thích v2: tạo release/profile ID mới và hash lại
+manifest; không sửa pin prompt, checkpoint hay chuyển B0 mặc định. Matcher còn
+bảo thủ với header/label không nhận diện, ô thiếu geometry và hàng mơ hồ; null
+không chứng minh trường vắng trên chứng từ. Đây không phải nghiệm thu chất lượng.
+V3 phân biệt các dòng trùng tên bằng cột số OCR tương ứng khi có bằng chứng duy nhất,
+không có số đối chiếu mâu thuẫn; từ chối khi có tie hoặc nhiều dự đoán cạnh tranh
+cùng dòng. V3 cần release/profile và manifest mới; profile v2 không tương thích.
 Release hash/size-pin `extractor.json` gồm đúng:
 
 ```json

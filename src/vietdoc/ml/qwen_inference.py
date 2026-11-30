@@ -40,6 +40,16 @@ def _check_utf8(value):
             _check_utf8(item)
 
 
+def _has_literal_null(value):
+    if isinstance(value, str):
+        return value.strip() == 'null'
+    if isinstance(value, list):
+        return any(_has_literal_null(item) for item in value)
+    if isinstance(value, dict):
+        return any(_has_literal_null(item) for item in value.values())
+    return False
+
+
 class QwenInference:
     def __init__(self,loader):
         self.loader = loader
@@ -77,6 +87,8 @@ class QwenInference:
             'schema_invalid':'INVALID_SCHEMA'}.get(parsed.status)
         if failure is None and not raw_schema_valid:
             failure = 'RAW_SCHEMA_INVALID'
+        if failure is None and _has_literal_null(original):
+            failure = 'LITERAL_NULL_STRING'
         return InferenceResult(error=failure,stage='parse' if failure else None,
             payload=parsed.payload if failure is None else None,
             raw_json_valid=raw_json_valid,raw_schema_valid=raw_schema_valid,
