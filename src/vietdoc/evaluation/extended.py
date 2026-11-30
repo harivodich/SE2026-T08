@@ -226,14 +226,19 @@ def write_bundle(bundle, output):
         folder.mkdir()
         write(folder / 'report.json', report)
         summary = ['# VietDoc D3.2 table/evidence evaluation', '',
-                   'Fixture candidates are test inputs; interpret measured coverage with their declared purpose.', '',
-                   '| Table metric | Numerator | Denominator | Value |',
-                   '| --- | --- | --- | --- |']
-        for key in ('matched_cell_accuracy', 'e2e_cell_accuracy', 'exact_row_accuracy'):
-            m = report['tables'][key]
-            summary.append(f"| {key} | {m['numerator']} | {m['denominator']} | {m['value']} |")
-        summary += ['', 'Counts: ' + json.dumps(report['tables']['counts'], ensure_ascii=False), '',
-                    'Evidence: ' + json.dumps(report['evidence'], ensure_ascii=False), '',
+                   'Fixture candidates are test inputs; interpret measured coverage with their declared purpose.', '']
+        table_keys = ('matched_cell_accuracy', 'e2e_cell_accuracy', 'exact_row_accuracy')
+        evidence_keys = [key for key in report['evidence'] if key != 'counts']
+        for group, label, keys in (('tables', 'Table', table_keys), ('evidence', 'Evidence', evidence_keys)):
+            metrics = report[group]
+            summary += [f'| {label} metric | Numerator | Denominator | Value |',
+                        '| --- | --- | --- | --- |']
+            for key in keys:
+                metric = metrics[key]
+                value = 'N/A' if metric['value'] is None else metric['value']
+                summary.append(f"| {key} | {metric['numerator']} | {metric['denominator']} | {value} |")
+            summary += ['', f'{label} counts: ' + json.dumps(metrics['counts'], ensure_ascii=False), '']
+        summary += [
                     'Calibration: ' + json.dumps(report['calibration_coverage'], ensure_ascii=False), '',
                     scalar_ocr.markdown(report).replace('# VietDoc D3.1 offline evaluation', '## Scalar/OCR and complete report', 1)]
         (folder / 'report.md').write_text('\n'.join(summary), encoding='utf-8', newline='\n')
