@@ -14,12 +14,16 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from PIL import Image
+
 from vietdoc.data import pilot_packet as packet
+from vietdoc.data.adapters.records import training_packet
 from vietdoc.data.generator import d22, integration
+from vietdoc.data.generator.pdf import pdf_bytes
 from vietdoc.data.generator.templates.families import catalog, render_family
 from vietdoc.data.generator.values import CONFIG
 from vietdoc.data.manifest import encoded, read_json, sha
-from vietdoc.data.splits import assert_disjoint
+from vietdoc.data.splits import assert_disjoint, digest
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -72,6 +76,27 @@ class FamilySelectionTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "population bound"):
                 packet.build(ROOT, base / "out", config, integration.resolve_font())
             self.assertFalse((base / "out").exists())
+
+    def test_redundant_variants_remain_accounted_for(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            font = integration.resolve_font()
+            config = dict(
+                read_json(d22.DEFAULT_CONFIG),
+                rows=[0],
+                augmentations=[dict(d22.CLEAN, name="redundant")],
+                family_ids=["receipt-f00", "invoice-f06"],
+                font_sha256=sha(font),
+            )
+            path = base / "config.json"
+            path.write_bytes(encoded(config))
+            packet.build(ROOT, base / "built", path, font)
+            output = base / "received"
+            result = packet.verify(base / "built/packet", output)
+            self.assertEqual(result["counts"]["samples"], 2)
+            exclusions = read_json(output / "dataset/report.json")["exclusions"]
+            self.assertEqual(len(exclusions), 2)
+            self.assertTrue(all(e["reason"] == "redundant exact image variant" for e in exclusions))
 
 
 class ReceiverTest(unittest.TestCase):
@@ -300,6 +325,97 @@ class ReceiverTest(unittest.TestCase):
         )
         (source / "unknown-final.png").write_bytes(b"forbidden extra")
         with self.assertRaisesRegex(ValueError, "unexpected/missing"):
+            packet.pack(source, self.work / "bad")
+
+    def mutate_asset(self, source, kind, change, *, rejoin=True):
+        manifest_path = source / "dataset/manifest.json"
+        manifest = read_json(manifest_path)
+        asset = manifest["samples"][0]["assets"][kind]
+        path = manifest_path.parent / asset["path"]
+        change(path)
+        asset["sha256"] = sha(path)
+        manifest_path.write_bytes(encoded(manifest))
+        (manifest_path.parent / "manifest.sha256").write_text(
+            f"{sha(manifest_path)}  manifest.json\n", encoding="utf-8", newline="\n",
+        )
+        if rejoin:
+            (source / "records.json").write_bytes(encoded(training_packet(source, manifest_path)))
+
+    def test_pdf_from_different_sample_rejected_with_rebound_pins(self):
+        source = self.work / "source"
+        shutil.copytree(self.base / "built/snapshot", source)
+        # Same dimensions and legal raster-PDF encoding, with different pixels.
+        manifest = read_json(source / "dataset/manifest.json")
+        png = source / "dataset" / manifest["samples"][0]["assets"]["png"]["path"]
+        with Image.open(png) as image:
+            foreign_pdf = pdf_bytes(Image.new("RGB", image.size, "black"))
+        self.mutate_asset(source, "pdf", lambda path: path.write_bytes(foreign_pdf))
+        with self.assertRaisesRegex(ValueError, "PDF/PNG pixel mismatch"):
+            packet.pack(source, self.work / "bad")
+
+    def test_renderer_quad_must_match_bbox_and_winding(self):
+        def change(path, mutation):
+            geometry = read_json(path)
+            region = geometry["regions"][0]
+            quad = region["quad_px"]
+            if mutation == "bounds":
+                quad[0][0] = -1
+            elif mutation == "winding":
+                quad[1], quad[2] = quad[2], quad[1]
+            else:
+                del region["quad_px"]
+            path.write_bytes(encoded(geometry))
+
+        for case, error in (
+            ("bounds", "quad bounds/bbox mismatch"),
+            ("winding", "invalid renderer quad winding"),
+            ("missing", "invalid renderer quad"),
+        ):
+            with self.subTest(case=case):
+                source = self.work / case
+                shutil.copytree(self.base / "built/snapshot", source)
+                self.mutate_asset(source, "regions.json", lambda path: change(path, case))
+                with self.assertRaisesRegex(ValueError, error):
+                    packet.pack(source, self.work / "bad")
+
+    def test_transcript_order_rejected_when_hashes_rebound(self):
+        source = self.work / "source"
+        shutil.copytree(self.base / "built/snapshot", source)
+
+        def reverse_transcript(path):
+            lines = path.read_bytes().splitlines(keepends=True)
+            path.write_bytes(b"".join(reversed(lines)))
+
+        self.mutate_asset(source, "txt", reverse_transcript, rejoin=False)
+        with self.assertRaisesRegex(ValueError, "transcript drift"):
+            packet.pack(source, self.work / "bad")
+
+    def test_missing_variant_requires_producer_exclusion(self):
+        source = self.work / "source"
+        shutil.copytree(self.base / "built/snapshot", source)
+        manifest_path = source / "dataset/manifest.json"
+        manifest = read_json(manifest_path)
+        manifest["config"]["augmentations"] = [dict(d22.CLEAN, name="mild", shear=0.01)]
+        manifest["config_sha256"] = digest(manifest["config"])
+        manifest_path.write_bytes(encoded(manifest))
+        with self.assertRaisesRegex(ValueError, "missing variant without exclusion"):
+            packet.pack(source, self.work / "bad")
+
+    def test_exact_png_collision_within_split_is_rejected(self):
+        source = self.work / "source"
+        shutil.copytree(self.base / "built/snapshot", source)
+        manifest_path = source / "dataset/manifest.json"
+        manifest = read_json(manifest_path)
+        sample = manifest["samples"][0]
+        other = next(s for s in manifest["samples"] if s is not sample and s["split"] == sample["split"])
+        identical_png = (manifest_path.parent / sample["assets"]["png"]["path"]).read_bytes()
+        other_png = manifest_path.parent / other["assets"]["png"]["path"]
+        other_png.write_bytes(identical_png)
+        other["assets"]["png"]["sha256"] = sha(other_png)
+        manifest_path.write_bytes(encoded(manifest))
+        # Even a report recomputed to include the duplicate cannot retain it.
+        (manifest_path.parent / "report.json").write_bytes(encoded(d22.report_for(manifest["samples"], manifest["config"])))
+        with self.assertRaisesRegex(ValueError, "exact PNG duplicate in retained members"):
             packet.pack(source, self.work / "bad")
 
 
