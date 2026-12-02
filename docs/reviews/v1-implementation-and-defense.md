@@ -2,7 +2,7 @@
 
 Ngày lập: 02/12/2026. Phạm vi là receipt/invoice tiếng Việt, một trang, chữ in,
 tối đa 30 dòng hàng. Đây là bản giải thích implementation và bằng chứng; không
-thay thế kết quả nghiệm thu. **Final R3 đang chạy, chưa xác nhận V1 đạt.**
+thay thế kết quả nghiệm thu. **R3 đã hoàn tất inference, đang chấm; chưa xác nhận V1 đạt.**
 
 ## Các thay đổi đã thực hiện
 
@@ -26,6 +26,12 @@ Tests được kiểm trên snapshot tích hợp; không khẳng định từng 
 | `0c4509441ac0` | Java bắt buộc acknowledge cảnh báo field do suy luận cột hoặc scalar recovery. | Hai integration cases thật, không bypass approval; #34. |
 | `3e96bd65b6d8` | Release gate kiểm đúng source, model/config, final score, browser và restart/restore; thiếu packet phải fail. | CI-gate/release regressions; #95, #66. |
 | `8e9dd023b3b7` | Ghi DEV, các final thất bại, dataset/model/confidence card và các giới hạn thực tế. | Reports và manifest hash; #61, #62. |
+| `0364f141a930` | Đối chiếu implementation với bằng chứng và câu hỏi bảo vệ, ghi rõ giới hạn của từng phép kiểm. | Bảng này và các câu hỏi bên dưới; không tính tài liệu thành feature mới. |
+| `1c385c29dd23` | Công bố metadata custody và protocol R3 đã khóa trước inference. | Candidate trước membership, source/archive/fresh-root QA và inference-start pins; #54, #102. |
+| `105fa979f066` | So sánh đường dẫn đã canonicalize trong spy của test Windows 8.3; giữ guard từ chối junction/link của production. | Repro red/green trên cùng alias; hosted Windows Data checks; #95. |
+| `2d40a89e1159` | Chuẩn bị hai fixture D22 đầy đủ ở thư mục độc lập đồng thời, giữ mọi phép kiểm và thứ tự cleanup. | Hai lượt 80 mẫu, manifest/file-hash equality và strict validation; #95. |
+| `684038407442` | Dựng wheel source28 và kiểm runtime handoff từ root mới; sửa gói bàn giao thiếu inventory của base. | [Gói và phép khôi phục](v1-runtime-handoff.md), 119 payload wheel và loader/hash checks; #60. |
+| `8d8d580ee141` | Chạy strict positive/negative D22 validation đồng thời trên hai cây file độc lập; kiểm bytes trước khi sửa manifest âm tính. | 10 tests D22 đạt; CI đúng head đạt trên cả Windows 3.11/3.12; #95. |
 
 ## Kết quả đang có và giới hạn của kết luận
 
@@ -34,6 +40,11 @@ Tests được kiểm trên snapshot tích hợp; không khẳng định từng 
 - Lượt tích hợp cục bộ mới: **1.354 tests và 611 subtests đạt**, hai skips do
   môi trường Windows thiếu Torch/quyền symlink. Đây không phải hosted CI xanh.
   Xem [bản ghi](v1-development-evidence/r3/source28-integrated-checks.json).
+- Hosted CI đúng head `8d8d580`: **16 jobs đạt**, hai jobs chỉ dành cho main
+  được skip theo policy. Cả Windows 3.11/3.12 đã chạy đủ bước và đạt ở lần đầu
+  của head này; không đổi timeout hoặc loại bớt test.
+  [Run 46841850070](https://github.com/harivodich/SE2026-T08/actions/runs/46841850070).
+  Release main vẫn cần hai jobs riêng và snapshot được nhận.
 - Native Linux đã kiểm Java → PostgreSQL → OCR/Qwen → review → export, browser,
   restart và restore; JAR cũ đọc được bản sao restore. Bằng chứng này không kiểm
   luồng ghi/compute bằng bản Java cũ.
@@ -44,7 +55,9 @@ Tests được kiểm trên snapshot tích hợp; không khẳng định từng 
   ngưỡng hoặc dùng lại chúng như kiểm định độc lập sau khi sửa model.
 - R3 gồm 200 chứng từ gốc thuộc bốn bố cục mới, 800 biến thể cùng gốc; đã khóa
   seed, model, source, evaluator, policy và membership trước inference. Gold giữ
-  ở máy chấm, runtime chỉ nhận PNG và metadata. Chưa có điểm R3 tại bản ghi này.
+  ở máy chấm, runtime chỉ nhận PNG và metadata. Đã hoàn tất inference 800/800,
+  kiểm/tải 2.406 replay members; bộ chấm chạy trên renderer/font gốc. Chưa có
+  điểm R3 tại bản ghi này.
 
 ## Câu hỏi kỹ thuật và ý cần giải thích
 
@@ -128,6 +141,29 @@ commits trong snapshot trước lượt này. Main chỉ nhận đầy đủ anc
 bằng merge commit. Số PR không bằng số commit; không tạo commit giả, backdate hoặc
 đổi author. Sau merge main còn cần fresh clone kiểm ancestry/counts; #96 giữ mở
 cho đến khi đủ bước đó.
+
+### 13. Vì sao sửa test mà không phải nới điều kiện để CI xanh?
+
+Đường dẫn Windows 8.3 và đường dẫn dài có thể chỉ cùng một file. Test spy phải
+so đường dẫn đã resolve; production vẫn từ chối junction và file ngoài packet.
+Lỗi này có repro fail trước sửa và pass sau sửa trên cùng đầu vào.
+
+Khi job hết 15 phút, mọi phép kiểm hoàn tất trước đó vẫn đạt. Thay đổi tiếp theo
+chỉ cho các lượt kiểm đầy đủ chạy đồng thời ở thư mục độc lập: vẫn dựng hai bộ
+80 mẫu, so toàn bộ bytes, chạy strict validator và bắt đúng lỗi metadata/lineage.
+Case âm tính dùng bản sao đã kiểm hash, tránh sửa file mà validator dương tính
+đang đọc. CI thật sau sửa đạt; chưa có phép đo chứng minh mọi runner tương lai
+đều hết biến động thời gian. Không tăng timeout, skip case hoặc đổi source/model
+đang chạy final.
+
+### 14. Vì sao đủ weights mà vẫn chưa chắc chuyển máy chạy được?
+
+Loader còn cần config, manifest, inventory, tokenizer và đúng tên thư mục revision.
+Gói cũ thiếu `inventory.json` nên bị từ chối khi kiểm trên root mới. Overlay
+revision2 thêm đúng file gốc 4.071 bytes đã được manifest pin; không tự dựng lại
+metadata khác để qua kiểm. Gói sửa đã qua loader từ wheel mới cài, base/adapter/OCR
+và JAR đều khớp hash. Phép kiểm này chưa chạy full inference trong môi trường nhận;
+bằng chứng chạy model native và giới hạn phần cứng được ghi riêng.
 
 ## Điều kiện còn lại trước khi gọi là V1
 
