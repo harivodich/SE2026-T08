@@ -2,6 +2,34 @@
 
 Bản ghi này chỉ trình bày kết quả **dev** của candidate đã đóng băng. Chất lượng final và quyền phát hành được nghiệm thu riêng; không dùng CI xanh hoặc các số dưới đây để thay thế.
 
+
+## Snapshot hiện tại source31 — cập nhật 03/12/2026
+
+Candidate `v1-r4-observed-header-dev` dùng OCR artifact2/profile7 và normalizer
+`schema-canonical-header-ocr-recovery.v5`. Qwen/adapter 400 updates giữ nguyên.
+Snapshot source31 có archive SHA-256
+`e8848032c2384c8361692f56c59f72265e34f7911fd499731619d1ebc2eec367`;
+CI đúng commit `c3f95a0` đã đạt. [Final R5](v1-final-r5-report.md) hoàn tất generation đủ 800 mẫu và chấm đủ 10/10
+ngưỡng đã chốt; owner review/main release còn riêng. R3 FAIL8/10 và R4 invalid-unopened
+được giữ nguyên trong các báo cáo lịch sử.
+
+[Kiểm source31](v1-development-evidence/r5/source31-controller-verification.json)
+gồm Java/PostgreSQL/OCR/Qwen, bảy bước browser mỗi loại, restart/replay,
+backup/restore và JAR cũ đọc hai approved documents từ bản sao restore.
+Docker source31 đã build/import/dependency smoke và dọn daemon riêng;
+full GPU container, CPU/RAM16 GB và p95 toàn pipeline ≤5 giây chưa được nghiệm thu.
+Sáu ca DEV dài nhất khi cùng nạp OCR/Qwen giữ nguyên raw output đã ghi nhận.
+
+[Bàn giao hiện tại](v1-runtime-handoff.md) thay hướng dẫn source28 ở cuối báo cáo:
+base kit cùng overlay source31 đã giải tại root mới, kiểm đủ 396 file nguồn,
+195 runtime files và 120 package payload của wheel. Source30→31 chỉ thay ngân sách
+CI; wheel được dùng lại sau kiểm byte parity, không build hoặc chạy model lại.
+240 DEV/30 quality floors và đối chứng B0 cũng chỉ được tái sử dụng theo các
+inference dependency hash còn nguyên, không gắn nhãn generation mới.
+
+Các mục bên dưới ghi nhận các mốc cũ và giới hạn lúc đo; không thay thế snapshot
+hiện tại hoặc kết luận nghiệm thu độc lập R5.
+
 ## Candidate tiếp theo — cập nhật 01/12/2026
 
 Candidate `v1-r2-neural-label-dev` dùng OCR profile 6

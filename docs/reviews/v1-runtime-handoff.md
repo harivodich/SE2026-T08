@@ -1,76 +1,79 @@
-# Bàn giao runtime source28
+# Bàn giao runtime source31
 
-Candidate: `v1-r3-inline-scalar-dev`, OCR artifact2/profile7 và normalizer
-`schema-canonical-inline-ocr-recovery.v4`. Final R3 đang chạy; gói runtime này
-chưa xác nhận chất lượng V1 hoặc quyền kích hoạt production.
+Candidate `v1-r4-observed-header-dev`, OCR artifact2/profile7, normalizer
+`schema-canonical-header-ocr-recovery.v5`. Tên candidate được giữ nguyên vì model,
+weights và cấu hình suy luận không đổi qua các sửa công cụ Data và ngân sách CI.
+Source31 đã qua native integration và Docker build/import. [Final R5](v1-final-r5-report.md) đã đạt 10/10 ngưỡng và packetvalidator;
+quyền nhận/merge/deploy vẫn là bước riêng.
 
-## Hai gói cần giữ ngoài Git
+## Hai archive private cần giữ
 
-| Gói | Dung lượng bytes | SHA-256 |
+| Archive | Bytes | SHA-256 |
 |---|---:|---|
 | `VietDoc-V1-candidate-runtime-kit.tar.gz` | 3310502628 | `731a99a4a814f06e26c5dfea1e3049ad4bcad7fc8833cd0742d96560e086af33` |
-| `VietDoc-V1-source28-runtime-overlay-r2.tar.gz` | 189888635 | `27681aca4697b8fe93aa5b4fff90fc3dfc195038acf566c08b1a2e098e7ef5b1` |
+| `VietDoc-V1-source31-runtime-overlay.tar.gz` | 189963361 | `9a58d63bc516d4d6aa29f3d3bdb34f489d7ac11bffcbb3acec064ee7cbc2f31c` |
 
-Gói đầu giữ base Qwen/tokenizer và adapter 400 updates. Overlay revision2 giữ
-release OCR hiện tại, config, wheel source28, Java JAR đã nghiệm thu, source
-archive/receipt, giấy phép VietOCR và inventory của base. Lead cung cấp hai gói
-private theo đúng hash; weights và dữ liệu runtime không nằm trong repository.
+Base kit giữ Qwen/tokenizer và adapter đã fine-tune 400 updates. Overlay có 18
+payload: release OCR hiện tại, config, source archive/receipt, wheel, JAR đã kiểm,
+giấy phép và đúng inventory gốc 4071 bytes mà base kit từng thiếu. Hai archive
+không chứa DB, credential, phiên đăng nhập hoặc ảnh/gold. Không đưa weights vào Git.
 
-Gói đầu từng bỏ sót `inventory.json` dù manifest gốc đã khai file này. Lượt
-khôi phục thực tế bị strict loader từ chối. Overlay revision2 bổ sung đúng
-4.071 bytes gốc, SHA-256
-`7c804d6b116967d21de78dd6ce234bc1887b59e07afdcf9028c564415f700a85`.
-Không thay model manifest, weights, checkpoint, source hoặc chính sách chấm.
-Gói overlay revision1 được giữ làm lịch sử, không dùng riêng để khôi phục.
+## Khôi phục vào root mới
 
-## Bố trí khi khôi phục vào thư mục mới
+1. Kiểm SHA-256 archive và từng member theo manifest. Từ chối link, đường dẫn thoát
+   root, member lặp/không khai báo hoặc ghi đè file đã có. Không giải vào runtime đang phục vụ.
+2. Từ base kit, đặt `base/` vào
+   `base/70d244cc86ccca08cf5af4e1e306ecf908b1ad5e/`; giữ `run/` và `notices/`.
+   Strict loader yêu cầu đúng revision directory đã pin.
+3. Giải overlay vào cùng root; giữ nguyên `config.yaml`,
+   `models/v1-r4-observed-header-dev/`, `run/checkpoint/adapter/` và inventory bổ sung.
+4. Dựng checkout từ `source/source-v31.tar.gz`, kiểm 396 file với receipt;
+   cài `python/vietdoc-0.0.1-py3-none-any.whl` vào môi trường riêng, không tự thay model hoặc dependency.
+5. Cấu hình `VIETDOC_CONTRACTS_DIR` tới `source/checkout/specs/contracts` và kiểm
+   snapshot/checkpoint/release bằng loader của wheel vừa cài. Đối chiếu 195 runtime
+   files cùng JAR trước khi dùng. Service token phải được tạo mới ở môi trường nhận.
 
-1. Kiểm hash hai archive và từng member theo manifests; từ chối link, đường
-   dẫn thoát thư mục, member lặp/không khai báo và ghi đè file đã có.
-2. Từ gói đầu, đặt nội dung `base/` vào
-   `base/70d244cc86ccca08cf5af4e1e306ecf908b1ad5e/`. Giữ `run/` và `notices/`.
-   Strict pretrained loader yêu cầu tên thư mục khớp revision đã pin.
-3. Giải overlay revision2 vào cùng root. File inventory bổ sung nằm đúng
-   `base/<revision>/inventory.json`; config hiện tại ở `config.yaml`, OCR release
-   ở `models/v1-r3-inline-scalar-dev/`, adapter ở `run/checkpoint/adapter/`.
-4. Dựng checkout từ `source/source-v28.tar.gz`, đối chiếu đủ 391 file với receipt;
-   cài wheel `python/vietdoc-0.0.1-py3-none-any.whl` vào môi trường riêng.
-   Shared schemas ở `source/checkout/specs/contracts` phải được cấu hình rõ.
-5. Kiểm snapshot, checkpoint và OCR release bằng các loader của wheel đã cài;
-   đối chiếu 194 runtime files cùng Java JAR với manifest.
+Các bước này đã thực thi trong một root mới, gồm toàn bộ member/hash, installed-wheel
+imports và strict loaders; không chỉ kiểm file manifest tồn tại. Lượt kiểm root mới
+source31 mất 45,205 giây. Đây là integrity/loader verification, không phải lượt model inference mới.
 
-Các bước trên đã thực thi trong một root mới: kiểm đủ bytes của hai archive,
-119 payload của wheel, 391 file nguồn, base/tokenizer, adapter, OCR và JAR.
-Snapshot verifier, adapter verifier và profile loader đều đạt. Chi tiết:
+## Các pin chính
 
-- [Wheel source28](v1-development-evidence/r3/source28-wheel-verification.json).
-- [Manifest overlay revision2](v1-development-evidence/r3/source28-runtime-overlay-manifest.json).
-- [Receipt đóng gói](v1-development-evidence/r3/source28-runtime-overlay-export.json).
-- [Khôi phục root mới](v1-development-evidence/r3/source28-runtime-fresh-root.json).
+- Source archive: `e8848032c2384c8361692f56c59f72265e34f7911fd499731619d1ebc2eec367`.
+- Wheel: `87437433539c9fbdd790a549dfa92bc94060ba980b3463ef6be23e5d4b06376d`;
+  đủ 120 package payload khớp source31. Source31 chỉ sửa CI từ source30, nên giữ
+  nguyên wheel sau khi kiểm toàn bộ 120 payload, không build lại wheel không đổi.
+- Java JAR: `d5356dd66f6c0b25967b05cbad976e74c333987da2070422899e4a36cd791a6a`.
+- Release manifest: `f21cbc16f7358c7d62f1d23841f1196bf8e6ec04cbaed32a90dc2fc1018e18ad`.
+- Base revision: `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`.
+- Adapter checkpoint manifest:
+  `517e46d2195a738c161e033fc6e26f50a5b453f5a2f0b9a26138666a6ebb076e`.
 
-Wheel SHA-256:
-`fd5c4be27ac3caacdd4e93198b676612731f806372037b04a212594a9c97a504`.
-JAR SHA-256:
-`d5356dd66f6c0b25967b05cbad976e74c333987da2070422899e4a36cd791a6a`.
-119 payload của wheel bằng nguyên bytes source28. Source archive giữ snapshot
-trước freeze; Git có thêm hai sửa test Windows và tài liệu bàn giao. Toàn bộ
-194 runtime/evaluator/CI files vẫn bằng snapshot đã nghiệm thu.
+## Phạm vi đã kiểm và giới hạn
 
-## Phạm vi kiểm và bước chạy ứng dụng
+Native source31 chạy Java → PostgreSQL → OCR/Qwen → browser review/approve/export
+cho cả receipt/invoice, restart/replay và backup/restore. JAR cũ đọc được hai
+approved head/canonical/export từ bản sao DB/storage mới; chưa xác nhận old-write/compute.
+Sáu ca DEV dài nhất khi cùng nạp OCR/Qwen khớp raw output đã đo. Các phép đo DEV
+không đổi source/config/data được tái sử dụng theo đúng dependency hashes, không gọi là generation mới.
 
-Lượt khôi phục chỉ kiểm integrity, Safetensors metadata, loader và import từ wheel;
-`torch_weights_verified=false`, không chạy một lượt model mới. Native Linux
-Java/PostgreSQL/OCR/Qwen/browser/restart/restore có evidence riêng trong
-[báo cáo phát triển](v1-development-report.md). Môi trường Linux gốc dùng Python
-3.12, Torch CUDA12.6, RTX3060 12GB; CPU/RAM16GB và GPU container chưa được nghiệm thu.
+Docker image source31 đã build/import/dependency smoke và dọn daemon/containerd
+riêng. Full-model inference trong GPU container chưa chạy vì host chưa có NVIDIA
+container runtime. Không suy ra khả năng chạy CPU/RAM16 GB hoặc p95 toàn pipeline
+≤5 giây. Confidence giữ null/flags; người dùng vẫn phải kiểm giá trị/cảnh báo trước duyệt.
 
-Khi đã có môi trường dependency tương ứng, dùng entrypoint
-`scripts/serve_compute_candidate.py` của checkout source28 với extractor
-`qwen-local`, artifact2, decoding `xgrammar-json-schema.v1`, config/base/run paths
-và các hash trong manifest. Cấu hình models/attempts/contracts và service token
-qua môi trường theo [Python README](../../src/vietdoc/README.md); token mới phải
-được tạo tại môi trường nhận. Java dùng [Backend README](../../backend/README.md),
-PostgreSQL riêng và đúng tested JAR. Gói không chứa credential, DB hoặc ảnh/gold.
+Chỉ dọn thư mục task trên host sau khi đã export và kiểm đủ runtime/replay cần giữ,
+hoàn tất nghiệm thu và xác nhận phạm vi cần xóa. Không prune hoặc xóa tài nguyên toàn host.
 
-Chỉ dọn thư mục task trên host sau khi đã tải đủ runtime và replay cần giữ,
-đối chiếu hash và hoàn tất nghiệm thu. Không dùng lệnh prune hoặc xóa toàn host.
+Các gói source28/source30 và các lần final thất bại được giữ làm lịch sử; không trộn
+config, wheel hoặc receipt của chúng vào source31 mà bỏ kiểm hash/version.
+
+## Bằng chứng đi kèm
+
+- [Kiểm wheel source31](v1-development-evidence/r5/source31-wheel-verification.json).
+- [Receipt đóng gói overlay](v1-development-evidence/r5/source31-runtime-overlay-export.json): trạng thái lúc vừa đóng gói; kiểm độc lập sau đó nằm ở liên kết tiếp theo.
+- [Khôi phục và kiểm toàn bộ member tại root mới](v1-development-evidence/r5/source31-runtime-fresh-root.json).
+- [CI đúng commit c3 f95 a0](v1-development-evidence/r5/source31-CI-qualified.json).
+- [Tổng hợp phạm vi native/Docker và bằng chứng tái sử dụng](v1-development-evidence/r5/source31-controller-verification.json).
+
+Các receipt giữ nguyên bytes và thời điểm quan sát gốc. Kết quả final R5 nằm trong báo cáo riêng; không đổi các receipt integrity này thành bằng chứng quality.

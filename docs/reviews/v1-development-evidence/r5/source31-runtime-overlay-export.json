@@ -1,0 +1,11 @@
+{
+  "status": "PACKED_PENDING_INDEPENDENT_MEMBER_VERIFICATION",
+  "archive": "VietDoc-V1-source31-runtime-overlay.tar.gz",
+  "archive_sha256": "9a58d63bc516d4d6aa29f3d3bdb34f489d7ac11bffcbb3acec064ee7cbc2f31c",
+  "archive_size_bytes": 189963361,
+  "manifest_sha256": "a58a4dc000917183174539b50db4a937b8c41b0e8fd2a86697cb450e3e6802bc",
+  "files": 18,
+  "payload_bytes": 206080410,
+  "seconds": 6.575434800004587,
+  "final_quality_accepted": false
+}
