@@ -16,7 +16,7 @@ WORKDIR /app
 # Preserve existing train/contract pins; only PyYAML is additional, image-local tooling.
 RUN pip install --index-url "https://download.pytorch.org/whl/${TORCH_INDEX}" "torch==2.14.1" \
  && pip install "transformers==5.20.2" "safetensors==0.8.0" \
-    "jsonschema==4.26.0" "referencing==0.37.0" "PyYAML==6.0.3" \
+    "jsonschema==4.26.0" "referencing==0.37.0" "PyYAML==6.0.2" \
  && pip check
 COPY src/vietdoc ./src/vietdoc
 COPY specs/contracts ./specs/contracts
