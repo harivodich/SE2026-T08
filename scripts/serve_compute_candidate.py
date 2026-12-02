@@ -7,6 +7,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--extractor", choices=("b0", "qwen-local"), default="b0")
     parser.add_argument("--ocr-artifact-version", type=int, choices=(1, 2), default=1)
+    parser.add_argument("--decoding-profile", choices=("greedy.v1", "xgrammar-json-schema.v1"), default="greedy.v1")
     parser.add_argument("--config", type=Path)
     parser.add_argument("--config-sha256")
     parser.add_argument("--snapshot", type=Path)
@@ -23,6 +24,8 @@ def main(argv=None):
                                       args.config_sha256, args.snapshot_manifest_sha256,
                                       args.run_manifest_sha256)):
         parser.error("model options require --extractor qwen-local")
+    if args.extractor == "b0" and args.decoding_profile != "greedy.v1":
+        parser.error("schema-guided decoding requires --extractor qwen-local")
     import uvicorn
 
     from vietdoc.entrypoints.api.app import create_app
@@ -35,16 +38,18 @@ def main(argv=None):
     if args.extractor == "qwen-local":
         from vietdoc.ml.compute_extractor import (
             NORMALIZER_VERSION,
+            SCHEMA_VERSION,
             VERSION,
             QwenComputeExtractor,
         )
-        version = VERSION
+        version = SCHEMA_VERSION if args.decoding_profile == "xgrammar-json-schema.v1" else VERSION
         normalizer = NORMALIZER_VERSION
         def factory(release):
             return QwenComputeExtractor(release, config=args.config, snapshot=args.snapshot,
                 config_sha256=args.config_sha256,
                 snapshot_manifest_sha256=args.snapshot_manifest_sha256,
-                run_dir=args.run_dir, run_manifest_sha256=args.run_manifest_sha256)
+                run_dir=args.run_dir, run_manifest_sha256=args.run_manifest_sha256,
+                decoding_profile=args.decoding_profile)
     settings = Settings.from_env()
     pipeline = ManagedPipeline(settings.pipeline_manifest_id, extractor_factory=factory,
                                extractor_version=version, ocr_artifact_version=args.ocr_artifact_version,

@@ -1,0 +1,202 @@
+{
+  "status": "PASS",
+  "comparisons": 6,
+  "samples": 240,
+  "results": {
+    "original": {
+      "samples": 80,
+      "accounting": {
+        "gold_samples": 80,
+        "prediction_records": 80,
+        "outcomes": {
+          "ok": 80
+        },
+        "unknown_ids": []
+      },
+      "results": {
+        "receipt": {
+          "baseline_total": {
+            "value": 0.0,
+            "numerator": 0,
+            "denominator": 20,
+            "support": 20,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 20
+            },
+            "zero_denominator": "null"
+          },
+          "model_total": {
+            "value": 1.0,
+            "numerator": 20,
+            "denominator": 20,
+            "support": 20,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 20
+            },
+            "zero_denominator": "null"
+          },
+          "total_nonregression": true
+        },
+        "invoice": {
+          "baseline_total": {
+            "value": 0.0,
+            "numerator": 0,
+            "denominator": 20,
+            "support": 20,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 20
+            },
+            "zero_denominator": "null"
+          },
+          "model_total": {
+            "value": 1.0,
+            "numerator": 20,
+            "denominator": 20,
+            "support": 20,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 20
+            },
+            "zero_denominator": "null"
+          },
+          "total_nonregression": true
+        }
+      }
+    },
+    "H01H02": {
+      "samples": 80,
+      "accounting": {
+        "gold_samples": 80,
+        "prediction_records": 80,
+        "outcomes": {
+          "ok": 80
+        },
+        "unknown_ids": []
+      },
+      "results": {
+        "receipt": {
+          "baseline_total": {
+            "value": 1.0,
+            "numerator": 30,
+            "denominator": 30,
+            "support": 30,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 10
+            },
+            "zero_denominator": "null"
+          },
+          "model_total": {
+            "value": 1.0,
+            "numerator": 30,
+            "denominator": 30,
+            "support": 30,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 10
+            },
+            "zero_denominator": "null"
+          },
+          "total_nonregression": true
+        },
+        "invoice": {
+          "baseline_total": {
+            "value": 1.0,
+            "numerator": 30,
+            "denominator": 30,
+            "support": 30,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 10
+            },
+            "zero_denominator": "null"
+          },
+          "model_total": {
+            "value": 1.0,
+            "numerator": 30,
+            "denominator": 30,
+            "support": 30,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 10
+            },
+            "zero_denominator": "null"
+          },
+          "total_nonregression": true
+        }
+      }
+    },
+    "H03H04": {
+      "samples": 80,
+      "accounting": {
+        "gold_samples": 80,
+        "prediction_records": 80,
+        "outcomes": {
+          "ok": 80
+        },
+        "unknown_ids": []
+      },
+      "results": {
+        "receipt": {
+          "baseline_total": {
+            "value": 1.0,
+            "numerator": 26,
+            "denominator": 26,
+            "support": 26,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 14
+            },
+            "zero_denominator": "null"
+          },
+          "model_total": {
+            "value": 1.0,
+            "numerator": 26,
+            "denominator": 26,
+            "support": 26,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 14
+            },
+            "zero_denominator": "null"
+          },
+          "total_nonregression": true
+        },
+        "invoice": {
+          "baseline_total": {
+            "value": 1.0,
+            "numerator": 30,
+            "denominator": 30,
+            "support": 30,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 10
+            },
+            "zero_denominator": "null"
+          },
+          "model_total": {
+            "value": 1.0,
+            "numerator": 30,
+            "denominator": 30,
+            "support": 30,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 10
+            },
+            "zero_denominator": "null"
+          },
+          "total_nonregression": true
+        }
+      }
+    }
+  },
+  "source_archive_sha256": "71eb86db40f808d6a7ce1540ed3257123eb11f2835d01e5376cad57f64cc41ef",
+  "source_files": {
+    "src/vietdoc/pipeline/extraction/table.py": "f3f36986b255d8d8b588faf65d6338ef01f85835f6d03f357d1510ba5ba2604a",
+    "src/vietdoc/pipeline/extraction/baseline.py": "84a191f13f09e7e70fa6581d86f2e573fceca5c1c9034283466f0d56effb8887"
+  },
+  "scope": "Actual B0 extraction replay on the original240DEV OCR under source29; no new OCR/model generation or final."
+}

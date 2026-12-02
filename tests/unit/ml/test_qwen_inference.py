@@ -115,6 +115,36 @@ def test_empty_ocr_is_explicit_failure_not_null_success(config, ocr, prepared, p
         build_prompt(ocr,prepared,provenance,'receipt',config,Tokenizer())
 
 
+@pytest.mark.parametrize('unreadable', [False, True])
+def test_new_abstention_profile_serializes_valid_empty_ocr_without_fabricating_output(
+        config, ocr, prepared, provenance, unreadable):
+    from dataclasses import replace
+
+    cfg = replace(config, serialization_version='vietdoc_ocr_context_v5')
+    ocr['blocks'] = []
+    if unreadable:
+        ocr.update(artifact_version=2, recognition_status='unreadable',
+                   review_flags=['OCR_UNREADABLE_REGIONS'], unreadable_regions=[
+                       dict(region_id='u1', quad=None, score=None,
+                            geometry_reason='mapping_unavailable', reason='EMPTY_RECOGNITION')])
+    prompt = build_prompt(ocr, prepared, provenance, 'receipt', cfg, Tokenizer())
+    context = json.loads(prompt.messages[1]['content'])['ocr']
+    assert context['blocks'] == []
+    assert context['input_status'] == ('unreadable' if unreadable else 'no_detections')
+    assert prompt.provenance['prompt_version'] == 'qwen3-business-json.v6'
+    assert '2026-11-30' not in prompt.messages[0]['content']
+    assert 'Return all scalar values as JSON null and items as []' in prompt.messages[0]['content']
+    # A real generation is still required. Admission is not a synthetic success envelope.
+    generated = Mock(side_effect=MLFailure('TIMEOUT', 'generation'))
+    result = QwenInference(SimpleNamespace(config=cfg, generate=generated)).run(
+        ocr, prepared, provenance, 'receipt', deadline=time.monotonic()+10)
+    assert result.error == 'TIMEOUT' and result.raw_output is None
+    assert not result.raw_schema_valid
+    generated.assert_called_once()
+    with pytest.raises(MLFailure, match='OCR_INPUT_INVALID'):
+        build_prompt(ocr, prepared, dict(provenance, engine_sha256='bad'), 'receipt', cfg, Tokenizer())
+
+
 @pytest.mark.parametrize('tokenizer', [
     SimpleNamespace(encode=lambda *a,**k: [1]*1025),
     SimpleNamespace(encode=lambda *a,**k:[1], all_special_tokens=[],
@@ -201,6 +231,79 @@ def test_execution_guard(config,tmp_path):
     from dataclasses import replace
     loader=QwenLoader(replace(config,execution_enabled=False),tmp_path)
     with pytest.raises(MLFailure,match='EXECUTION_DISABLED'): loader.load()
+
+
+def test_unknown_decoding_profile_is_rejected_before_framework_load(config,tmp_path):
+    with pytest.raises(MLFailure,match='CONFIG_INVALID'):
+        QwenLoader(config,tmp_path,decoding_profile='arbitrary-decoder')
+
+
+def test_runtime_versions_are_plain_json_strings(monkeypatch):
+    import sys
+    from vietdoc.ml.model_loading import _runtime
+    from vietdoc.entrypoints.api.output import encode_output
+
+    class VersionString(str):
+        pass
+
+    monkeypatch.setitem(sys.modules,'torch',SimpleNamespace(__version__=VersionString('2.test')))
+    monkeypatch.setitem(sys.modules,'transformers',SimpleNamespace(__version__='5.test',AutoTokenizer=None,
+        AutoModelForCausalLM=None,StoppingCriteriaList=None,GenerationConfig=None))
+    versions=_runtime().versions
+    assert encode_output(versions)==b'{"torch":"2.test","transformers":"5.test"}'
+    assert all(type(v) is str for v in versions.values())
+
+
+def test_decoder_native_kernel_is_checked_before_ready(config,monkeypatch):
+    import sys
+    from unittest.mock import MagicMock
+    from vietdoc.ml import model_loading as module
+
+    kernel=Mock(side_effect=RuntimeError('Python.h unavailable'))
+    xgr=SimpleNamespace(TokenizerInfo=SimpleNamespace(from_huggingface=Mock()),
+                        GrammarCompiler=Mock(return_value=SimpleNamespace(compile_json_schema=Mock())),
+                        allocate_token_bitmask=Mock(return_value=MagicMock()),apply_token_bitmask_inplace=kernel)
+    monkeypatch.setitem(sys.modules,'xgrammar',xgr)
+    monkeypatch.setitem(sys.modules,'xgrammar.contrib.hf',SimpleNamespace(LogitsProcessor=Mock()))
+    monkeypatch.setitem(sys.modules,'torch',SimpleNamespace(zeros=Mock(return_value=MagicMock())))
+    monkeypatch.setattr(module,'package_version',lambda name:{'xgrammar':'0.2.9','apache-tvm-ffi':'0.1.11'}[name])
+    with pytest.raises(MLFailure,match='DECODER_UNAVAILABLE'):
+        module._compile_schema_grammars(object(),100,(9,),config)
+    kernel.assert_called_once()
+
+
+def test_schema_decoder_is_explicit_fresh_per_call_and_single_attempt(backend,config,ocr,prepared,provenance,monkeypatch):
+    from vietdoc.ml import model_loading as module
+    processors=[]
+    def processor(grammar):
+        value=object();processors.append((grammar,value));return value
+    compile_grammar=Mock(return_value=(processor,{'receipt':'receipt-grammar','invoice':'invoice-grammar'}))
+    monkeypatch.setattr(module,'_compile_schema_grammars',compile_grammar)
+    loader=QwenLoader(config,backend.folder,runtime_factory=backend.factory,
+                      decoding_profile='xgrammar-json-schema.v1')
+    loader.load()
+    compile_grammar.assert_called_once_with(loader.tokenizer,100,(9,0),config)
+    for _ in range(2):
+        output=loader.generate(ocr,prepared,provenance,'receipt',deadline=time.monotonic()+10)
+        assert output.provenance['decoding_profile']=='xgrammar-json-schema.v1'
+        assert backend.model.generate.call_args.kwargs['logits_processor']==[processors[-1][1]]
+    assert len(processors)==2 and processors[0][1] is not processors[1][1]
+    assert loader.generation_attempts==2
+    loader.close()
+    assert loader._grammar_factory is None and loader._grammars=={}
+
+
+def test_decoder_failure_never_falls_back_to_unconstrained_generation(backend,config,monkeypatch):
+    from vietdoc.ml import model_loading as module
+    compiler=Mock(side_effect=MLFailure('DECODER_UNAVAILABLE','load'))
+    monkeypatch.setattr(module,'_compile_schema_grammars',compiler)
+    loader=QwenLoader(config,backend.folder,runtime_factory=backend.factory,
+                      decoding_profile='xgrammar-json-schema.v1')
+    with pytest.raises(MLFailure,match='DECODER_UNAVAILABLE'):
+        loader.load()
+    assert not loader.ready and loader.state=='failed' and loader.model is None
+    backend.model.generate.assert_not_called()
+    assert loader.generation_attempts==0
 
 
 @pytest.fixture

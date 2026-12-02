@@ -1,0 +1,112 @@
+{
+  "repo": "https://github.com/pbcquoc/vietocr",
+  "commit": "ebd1a86d1d26ca65306e97b72779563e76e00dd8",
+  "files": {
+    "LICENSE": {
+      "git_blob": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "bytes": 11357
+    },
+    "setup.py": {
+      "git_blob": "f9de05b8f477d208843a5c2b40fa0b115d7e4617",
+      "sha256": "d7f724748bb9ce89184e40ebed28c436022f495538d485b5cd0c2800ee05c915",
+      "bytes": 828
+    },
+    "config/base.yml": {
+      "git_blob": "08a9fca6233a19fa1da42aed6214958e4284ea97",
+      "sha256": "9c8283fadb950f06f5d3400475f80d5355700ff315c9c48b7875e6ea66647d1c",
+      "bytes": 1809
+    },
+    "config/vgg-seq2seq.yml": {
+      "git_blob": "b768f096af94331187b32a6828bf2d33d62f8ac7",
+      "sha256": "0160ba8d442ae96f4c6095b92ac3521c59b83ce6eda9fd5459e8628a5586c3e8",
+      "bytes": 673
+    },
+    "vietocr/model/backbone/cnn.py": {
+      "git_blob": "1af65da7bf0c6105e0cefe36302e67f05745b88a",
+      "sha256": "aaf94a443c700ac17eea367ab6aab3137d118ac083e8117135977bd0e0d3426d",
+      "bytes": 830
+    },
+    "vietocr/model/backbone/vgg.py": {
+      "git_blob": "b164b9c783c2e4106b2e0701d16f0cc181924970",
+      "sha256": "1d3d0acf30a57e21d13102980cf9b00f38cbeb909c395b53306d8ecef35f66cd",
+      "bytes": 1676
+    },
+    "vietocr/model/backbone/resnet.py": {
+      "git_blob": "b2aff464b44015f5941e8711e12b8a585026b786",
+      "sha256": "6c0475306a595806f2813360b3cbb4122a3aa1b2a60db7b82d30e420f0569a3c",
+      "bytes": 5867
+    },
+    "vietocr/model/transformerocr.py": {
+      "git_blob": "7c88cd9860592c3a699652397a9ba4ec60bd2926",
+      "sha256": "1de77f29578a5abb9fd30bc4349cc3f4ad215649914f33f55177277148e00abe",
+      "bytes": 1635
+    },
+    "vietocr/model/seqmodel/seq2seq.py": {
+      "git_blob": "31960ed313d6dccf3635fc45371e12d8ef448032",
+      "sha256": "54e3def7b43bed1a7718f98dbd1ac8d3114b166c6794c1ef2ce93cc29244b003",
+      "bytes": 5488
+    },
+    "vietocr/model/seqmodel/transformer.py": {
+      "git_blob": "a7d4ed5313cf4031eb60012677cdbe2a8553eba2",
+      "sha256": "2488d1a96b30e0b2eb0d919625177663779296554f32a66adbea24f219c27b47",
+      "bytes": 5015
+    },
+    "vietocr/model/seqmodel/convseq2seq.py": {
+      "git_blob": "46b980b3033ec13b1b17d457df037de183162636",
+      "sha256": "9c6c1731c41feeae219d8ae2b16aa355fa58fa083b7e3309525c8bffdbbd45c0",
+      "bytes": 10836
+    },
+    "vietocr/model/vocab.py": {
+      "git_blob": "a4fab4059ad3098e57388d83ea49be290e6d7b9d",
+      "sha256": "582ff5c93d03774a26854f3c6f0efb3a6ba5256a0576b90ed18f03811cd866f6",
+      "bytes": 928
+    },
+    "vietocr/model/beam.py": {
+      "git_blob": "c63fd384dbb0965d480b82cd840d0a7979804be7",
+      "sha256": "a56991415764118554a82fb79628fc3d48d301c16b08d60c98d4ba93170776c2",
+      "bytes": 3865
+    },
+    "vietocr/tool/translate.py": {
+      "git_blob": "dce10761133ecb60c3a8c499492d81ef45aaeedf",
+      "sha256": "da2b5bd5b17801491a06b0ea76f03ba92953a2dc6b9898d778fe04aa1a94916c",
+      "bytes": 5875
+    },
+    "vietocr/tool/utils.py": {
+      "git_blob": "cf931d3bf57a3a4c9757dcedde05b04793a161b9",
+      "sha256": "76016a8dbb6b7148792e470ba783c194970da630cb88b2dc0f2dbc4f03d4af95",
+      "bytes": 3262
+    },
+    "vietocr/tool/predictor.py": {
+      "git_blob": "d99f8703eca36ed0b8824108dd47ea38b1c1805e",
+      "sha256": "ab51f762c001ce706033813fcc7a985f6ac17e169e01fbc606159644a1d264d1",
+      "bytes": 2652
+    },
+    "vietocr/__init__.py": {
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "vietocr/model/__init__.py": {
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "vietocr/model/backbone/__init__.py": {
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "vietocr/model/seqmodel/__init__.py": {
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "vietocr/tool/__init__.py": {
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    }
+  },
+  "scope": "source audit only; no code or model executed"
+}

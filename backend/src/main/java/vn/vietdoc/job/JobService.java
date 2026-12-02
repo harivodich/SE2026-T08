@@ -121,7 +121,8 @@ public class JobService {
     j.createdAt = Instant.now();
     j.updatedAt = j.createdAt;
     j.deadline = j.createdAt.plusSeconds(deadlineSeconds);
-    j.nextAttemptAt = j.createdAt;
+    // Only retries need a due time; database timestamp rounding must not delay a new job.
+    j.nextAttemptAt = null;
     j.attempts = 0;
     j.requestKey = key;
     j.pipelineManifest = manifest;

@@ -339,6 +339,161 @@ class CompositePredictorTest(unittest.TestCase):
         self.predictor.close()
         self.recognizer.End.assert_called_once()
 
+    def test_canonical_profile_changes_recognition_pixels_without_changing_detector_geometry(self):
+        predictor = _PaddleTessPredictor(self.detector, self.recognizer, lambda boxes: boxes,
+                                        self.cropper, recognition_profile="canonical-x2-pad10.v1")
+        original = np.full((20, 20, 3), (33, 22, 11), dtype=np.uint8)
+        metadata = PreparedPage(0, ImageInfo(20, 20, "RGB", "uint8"), ImageInfo(10, 10, "RGB", "uint8"),
+                                "fixture.v1", "available", ((2,0,0),(0,2,0),(0,0,1)), None)
+        seen = []
+        self.recognizer.SetImage.side_effect = lambda image: seen.append(
+            (image.size, image.getpixel((0, 0)), image.getpixel((10, 10))))
+        result = next(predictor.predict(self.pixels, deadline=time.monotonic()+10,
+                                       canonical_pixels=original, metadata=metadata))
+        np.testing.assert_array_equal(self.cropper.call_args.args[0], original)
+        np.testing.assert_allclose(self.cropper.call_args.args[1][0], self.polygon * 2)
+        np.testing.assert_array_equal(result["rec_polys"][0], self.polygon)
+        self.assertEqual(seen, [((36, 32), (255, 255, 255), (11, 22, 33))])
+
+    def test_neural_profile_consumes_original_rgb_crop_keeps_geometry_and_null_score(self):
+        neural = Mock()
+        seen = []
+        neural.recognize.side_effect = lambda image, **kw: seen.append((image.size, image.getpixel((0, 0)))) or 'Nến thơm hư cấu'
+        numeric = Mock()
+        profile = 'canonical-neural-trim250-header.v1'
+        predictor = _PaddleTessPredictor(self.detector, self.recognizer, lambda boxes: boxes,
+            self.cropper, recognition_profile=profile, numeric_recognizer=numeric,
+            neural_recognizer=neural)
+        metadata = PreparedPage(0, ImageInfo(20, 20, 'RGB', 'uint8'), ImageInfo(10, 10, 'RGB', 'uint8'),
+                                'fixture.v1', 'available', ((2,0,0),(0,2,0),(0,0,1)), None)
+        result = next(predictor.predict(self.pixels, deadline=time.monotonic()+10,
+            canonical_pixels=np.zeros((20,20,3), dtype=np.uint8), metadata=metadata))
+        self.assertEqual(result['rec_texts'], ['Nến thơm hư cấu'])
+        self.assertEqual(result['rec_scores'], [None])
+        self.assertEqual(seen, [((8, 6), (11, 22, 33))])
+        np.testing.assert_array_equal(result['rec_polys'][0], self.polygon)
+        self.recognizer.End.side_effect = RuntimeError('fictional shutdown failure')
+        with self.assertRaises(RuntimeError):
+            predictor.close()
+        numeric.End.assert_called_once()
+        neural.close.assert_called_once()
+
+    def test_fragment_profile_selects_actual_prior_word_without_changing_geometry(self):
+        metadata = PreparedPage(0, ImageInfo(20,20,'RGB','uint8'), ImageInfo(10,10,'RGB','uint8'),
+                                'fixture.v1','available',((2,0,0),(0,2,0),(0,0,1)),None)
+        for profile, expected in (('canonical-neural-trim250-contract-labels.v2', 'lương'),
+                                  ('canonical-neural-trim250-header-fragments.v3', 'lượng')):
+            with self.subTest(profile=profile):
+                neural = Mock()
+                neural.recognize.return_value = 'lương'
+                self.recognizer.GetUTF8Text.return_value = 'lượng'
+                predictor = _PaddleTessPredictor(self.detector,self.recognizer,lambda boxes:boxes,
+                    self.cropper,recognition_profile=profile,numeric_recognizer=Mock(),neural_recognizer=neural)
+                result = next(predictor.predict(self.pixels,deadline=time.monotonic()+10,
+                    canonical_pixels=np.zeros((20,20,3),dtype=np.uint8),metadata=metadata))
+                self.assertEqual(result['rec_texts'],[expected])
+                self.assertEqual(result['rec_scores'],[None])
+                np.testing.assert_array_equal(result['rec_polys'][0],self.polygon)
+
+    def test_numeric_bilingual_profile_preserves_text_and_selects_only_same_lexical_class(self):
+        profile="canonical-x2-pad10-numeric-bilingual.v1"
+        metadata=PreparedPage(0,ImageInfo(10,10,"RGB","uint8"),ImageInfo(10,10,"RGB","uint8"),
+                              "fixture.v1","available",((1,0,0),(0,1,0),(0,0,1)),None)
+        for first,second,expected,called in (("998.000 đ","558.000 đ","558.000 đ",True),
+                                            ("kg","kg","kg",True),
+                                            ("558.000 đ","558.000d","558.000 đ",True),
+                                            ("Hư Cấu","Hu Cau","Hư Cấu",False)):
+            with self.subTest(first=first,second=second):
+                self.recognizer.GetUTF8Text.return_value=first
+                numeric=Mock();numeric.GetUTF8Text.return_value=second;numeric.MeanTextConf.return_value=80
+                predictor=_PaddleTessPredictor(self.detector,self.recognizer,lambda x:x,self.cropper,
+                    recognition_profile=profile,numeric_recognizer=numeric)
+                result=next(predictor.predict(self.pixels,deadline=time.monotonic()+10,
+                    canonical_pixels=self.pixels,metadata=metadata))
+                self.assertEqual(result['rec_texts'],[expected])
+                self.assertEqual(numeric.GetUTF8Text.called,called)
+                self.assertEqual(result['rec_scores'],[.8 if called and expected==second else .91])
+                np.testing.assert_array_equal(result['rec_polys'][0],self.polygon)
+                predictor.close();numeric.End.assert_called_once()
+
+    def test_bilingual_recognizer_failure_is_not_hidden_by_first_pass(self):
+        self.recognizer.GetUTF8Text.return_value="558.000 đ"
+        numeric=Mock();numeric.GetUTF8Text.side_effect=RuntimeError("native failure")
+        predictor=_PaddleTessPredictor(self.detector,self.recognizer,lambda x:x,self.cropper,
+            recognition_profile="canonical-x2-pad10-numeric-bilingual.v1",numeric_recognizer=numeric)
+        metadata=PreparedPage(0,ImageInfo(10,10,"RGB","uint8"),ImageInfo(10,10,"RGB","uint8"),
+                              "fixture.v1","available",((1,0,0),(0,1,0),(0,0,1)),None)
+        with self.assertRaisesRegex(RuntimeError,"native failure"):
+            next(predictor.predict(self.pixels,deadline=time.monotonic()+10,
+                canonical_pixels=self.pixels,metadata=metadata))
+        numeric.Clear.assert_called_once()
+
+    def test_bilingual_selector_is_ascii_only_and_text_bounded(self):
+        from vietdoc.pipeline.ocr.paddle_adapter import _recognition_class, MAX_TEXT_CHARS
+        for value in ('Kg','İ','ı','ſ','hộp','12/03/2026','-3','1e3'):
+            with self.subTest(value=value):
+                self.assertIsNone(_recognition_class(value))
+        self.assertEqual(_recognition_class('KG'),'ascii')
+        self.assertEqual(_recognition_class('1.000 đ'),'number')
+        with self.assertRaises(OcrError):
+            _recognition_class('9'*(MAX_TEXT_CHARS+1))
+
+    def test_canonical_profile_requires_geometry_and_limits_crop_allocation(self):
+        predictor = _PaddleTessPredictor(self.detector, self.recognizer, lambda boxes: boxes,
+                                        self.cropper, recognition_profile="canonical-x2-pad10.v1")
+        with self.assertRaises(OcrError):
+            next(predictor.predict(self.pixels, deadline=time.monotonic()+10))
+        metadata = PreparedPage(0, ImageInfo(10, 10, "RGB", "uint8"), ImageInfo(10, 10, "RGB", "uint8"),
+                                "fixture.v1", "available", ((1,0,0),(0,1,0),(0,0,1)), None)
+        self.cropper.return_value = [np.zeros((1500, 1500, 3), dtype=np.uint8)]
+        with self.assertRaises(OcrError) as caught:
+            next(predictor.predict(self.pixels, deadline=time.monotonic()+10,
+                                   canonical_pixels=self.pixels, metadata=metadata))
+        self.assertEqual(caught.exception.code, "PROFILE_EXCEEDED")
+        self.recognizer.SetImage.assert_not_called()
+
+    def test_canonical_profile_checks_projected_dimensions_before_native_crop(self):
+        predictor = _PaddleTessPredictor(self.detector, self.recognizer, lambda boxes: boxes,
+                                        self.cropper, recognition_profile="canonical-x2-pad10.v1")
+        metadata = PreparedPage(0, ImageInfo(5000, 4000, "RGB", "uint8"), ImageInfo(10, 10, "RGB", "uint8"),
+                                "fixture.v1", "available", ((500,0,0),(0,400,0),(0,0,1)), None)
+        with self.assertRaises(OcrError) as caught:
+            next(predictor.predict(self.pixels, deadline=time.monotonic()+10,
+                                   canonical_pixels=np.zeros((4000,5000,3),dtype=np.uint8), metadata=metadata))
+        self.assertEqual(caught.exception.code, "PROFILE_EXCEEDED")
+        self.cropper.assert_not_called()
+        self.recognizer.SetImage.assert_not_called()
+
+    def test_canonical_recognition_requires_available_inverse_and_respects_resize_deadline(self):
+        predictor = _PaddleTessPredictor(self.detector, self.recognizer, lambda boxes: boxes,
+                                        self.cropper, recognition_profile="canonical-x2-pad10.v1")
+        metadata = PreparedPage(0, ImageInfo(10, 10, "RGB", "uint8"), ImageInfo(10, 10, "RGB", "uint8"),
+                                "fixture.v1", "unavailable", None, "NO_MAPPING")
+        with self.assertRaises(OcrError):
+            next(predictor.predict(self.pixels, deadline=time.monotonic()+10,
+                                   canonical_pixels=self.pixels, metadata=metadata))
+        self.cropper.assert_not_called()
+        metadata = replace(metadata, geometry_status="available", geometry_reason=None,
+                           inverse_transform=((1,0,0),(0,1,0),(0,0,1)))
+        clock = [0.0]
+        resize = Image.Image.resize
+        def slow_resize(image, *args, **kwargs):
+            result = resize(image, *args, **kwargs)
+            clock[0] = 1.0
+            return result
+        with patch("vietdoc.pipeline.ocr.paddle_adapter.time.monotonic", side_effect=lambda:clock[0]), \
+                patch.object(Image.Image, "resize", slow_resize):
+            with self.assertRaises(OcrError) as caught:
+                next(predictor.predict(self.pixels, deadline=.5, canonical_pixels=self.pixels, metadata=metadata))
+        self.assertEqual(caught.exception.code, "COMPUTE_TIMEOUT")
+        self.recognizer.SetImage.assert_not_called()
+
+    def test_profile_does_not_silently_relabel_historical_v1(self):
+        with self.assertRaises(ValueError):
+            VietnameseOcrEngine("unused", artifact_version=1, recognition_profile="canonical-x2-pad10.v1")
+        with self.assertRaises(ValueError):
+            VietnameseOcrEngine("unused", artifact_version=2, recognition_profile="unknown")
+
     def test_recognition_failure_clears_state_and_does_not_return_blank_success(self):
         self.recognizer.GetUTF8Text.side_effect = RuntimeError("native failure")
         with self.assertRaises(RuntimeError):

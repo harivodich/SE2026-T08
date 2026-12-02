@@ -94,6 +94,18 @@ class CiGateTest(unittest.TestCase):
         data_job = source.split('\n  data:\n', 1)[1].split('\n  data-pdf:\n', 1)[0]
         self.assertIn('run: python -m scripts.ci.checks tests evaluation', data_job)
 
+    def test_missing_holdout_inventory_fails_before_running(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            directory = root / 'tests/unit'
+            directory.mkdir(parents=True)
+            for name in ('test_data_values.py', 'test_data_integration.py',
+                         'test_data_d21.py', 'test_data_d22.py'):
+                (directory / name).touch()
+            with patch.object(checks, 'ROOT', root):
+                with self.assertRaisesRegex(ValueError, 'Missing mandatory test files.*test_data_holdout_source'):
+                    checks.run_tests('data')
+
     def test_missing_evaluation_inventory_fails_before_running(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

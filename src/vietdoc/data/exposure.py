@@ -57,10 +57,14 @@ def _layout_signature(layout):
 
 
 def _check_layouts(exposed_families, samples, layouts):
+    from .generator.holdout_rendering import catalog as holdout_catalog
     from .generator.templates import columns
     from .generator.templates.families import catalog
 
     known = {layout['family_id']: layout for layout in catalog()}
+    known.update({layout['family_id']: layout for layout in holdout_catalog()})
+    known.update({layout['family_id']: layout for layout in holdout_catalog(layout_revision=2)})
+    known.update({layout['family_id']: layout for layout in holdout_catalog(layout_revision=3)})
     for kind in ('receipt', 'invoice'):
         for layout in (0, 1):
             known[f'{kind}-layout-{layout}'] = dict(
@@ -83,7 +87,7 @@ def _check_layouts(exposed_families, samples, layouts):
                 scope='exact declared header/totals/column structure; manual source and visual review still required')
 
 
-def check(ledgers, samples, *, layouts=None):
+def check(ledgers, samples, *, layouts=None, masked_gold_ids=frozenset()):
     """Only compare metadata; no final image/gold/model IO or acceptance authority."""
     require(isinstance(ledgers, list) and ledgers, 'at least one exposure ledger required')
     index = {key: set() for key in IDENTITIES + HASHES}
@@ -101,18 +105,32 @@ def check(ledgers, samples, *, layouts=None):
                 if entry[key] is not None:
                     index[key].add(entry[key])
     require(isinstance(samples, list) and samples, 'nonempty candidate metadata required')
-    seen, conflicts = set(), []
+    require(isinstance(masked_gold_ids, (set, frozenset)), 'invalid masked gold proof set')
+    seen, conflicts, aliases = set(), [], []
     for sample in samples:
         entry = identity(sample)
         sid = entry['sample_id']
         require(sid not in seen, 'duplicate candidate sample ID')
         seen.add(sid)
         overlaps = [key for key in index if entry[key] is not None and entry[key] in index[key]]
+        statuses = sample.get('label_statuses', {})
+        if (overlaps == ['gold_sha256'] and sid in masked_gold_ids
+                and sample.get('quality') in ('unreadable', 'content-loss')
+                and statuses.get('present', 0) == 0 and statuses.get('unlabeled', 0) == 0
+                and type(statuses.get('obscured')) is int and statuses['obscured'] > 0
+                and entry['content_sha256'] is not None and entry['source_gold_sha256'] is not None):
+            aliases.append(dict(sample_id=sid, gold_sha256=entry['gold_sha256'],
+                ledger_references=sorted({ledger['reference'] for ledger in ledgers
+                    if any(known['gold_sha256'] == entry['gold_sha256'] for known in ledger['entries'])})))
+            continue
         if overlaps:
             conflicts.append(dict(sample_id=sid, overlapping_keys=overlaps))
+    require(masked_gold_ids <= seen, 'unknown sample in masked gold proof set')
     require(not conflicts, 'exposed candidate metadata: ' + repr(conflicts))
     result = dict(status='no_known_exposure_overlap', samples=len(samples),
                   scope='metadata-only preflight; not asset validation, structural independence, split approval or final-open permission')
+    if aliases:
+        result.update(status='no_known_source_exposure_overlap', masked_annotation_hash_aliases=aliases)
     if layouts is not None:
         result['layout_check'] = _check_layouts(index['family_id'], samples, layouts)
     return result

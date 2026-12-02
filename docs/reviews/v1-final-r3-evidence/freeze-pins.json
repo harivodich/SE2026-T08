@@ -1,0 +1,14 @@
+{
+  "protocol": {
+    "path": "freeze/protocol.json",
+    "sha256": "b6a30e1dfadc396a4a0ad483b1f12a7482ec1bce51777534fe119b50a63b6a19"
+  },
+  "controls": {
+    "path": "freeze/controls.json",
+    "sha256": "1b19f2898f2d7dd404ed1a3b32e070377533ed62f17b522367012fb2577f79c3"
+  },
+  "source_archive_sha256": "6c588f4fc0ee41fb1efc63bb4fa5d1d8c11478880d2408a6162bccec25fe0727",
+  "candidate_before_membership_sha256": "45baaf69f659dc83f2d24e2a387e72bde3490590f8b62b52a6feceb7ae218436",
+  "final_access": false,
+  "inference_started": false
+}

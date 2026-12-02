@@ -1,6 +1,7 @@
 """Known-answer controls for offline evaluation (no torch/model downloads)."""
 
 import json
+from copy import deepcopy
 from dataclasses import replace
 from types import SimpleNamespace
 
@@ -95,6 +96,121 @@ def test_same_normalizer_accepts_fenced_and_numeric_model_output(config):
         ]
         == "truncated"
     )
+
+
+@pytest.mark.parametrize(('value', 'status', 'expected'), [
+    (40000, 'failed', None),
+    ('99999', 'ok', None),
+    ('40000.00', 'ok', '40000.00'),
+])
+def test_serving_mode_uses_strict_raw_schema_and_observed_evidence_once(
+        value, status, expected, config, ocr, prepared, provenance, tmp_path):
+    calls = []
+
+    def generate(page, pre, prov, kind, *, deadline):
+        calls.append(kind)
+        assert 'gold' not in prov
+        return SimpleNamespace(raw=json.dumps(dict(payload(), total_amount=value)),
+                               finish_reason='stop', input_tokens=10, output_tokens=20,
+                               seconds=0.1, provenance={})
+
+    result = ev.infer_method('M0', [{'sample_id': 'one', 'document_type': 'receipt', 'gold': 'NEVER_PASS'}],
+        {'one': dict(ocr=ocr, prepared=prepared, provenance=provenance)}, config, {}, tmp_path / 'serving',
+        loader=SimpleNamespace(config=config, generate=generate), serving=True)
+    assert calls == ['receipt']
+    assert result['output_semantics'] == 'serving-raw-schema-and-evidence.v1'
+    assert result['serving_normalizer_version'] == 'schema-canonical-header-ocr-recovery.v5'
+    prediction = result['predictions'][0]
+    assert prediction['status'] == status, prediction
+    if status == 'failed':
+        assert prediction['error'] == 'RAW_SCHEMA_INVALID'
+        assert 'payload' not in prediction
+    else:
+        assert prediction['payload']['total_amount'] == expected
+        assert prediction['payload']['merchant_name'] is None
+
+
+@pytest.mark.parametrize('method', ['B0', 'M0'])
+def test_serving_export_preserves_canonical_identity_and_observed_evidence(
+        method, config, ocr, prepared, provenance, tmp_path):
+    from vietdoc.evaluation.evidence import evaluate_evidence
+
+    page = deepcopy(ocr)
+    observed_total = page['blocks'][1]
+    observed_total['text'] = '40.000'
+    observed_total['quad'] = [[.6, .3], [.9, .3], [.9, .4], [.6, .4]]
+    observed_total['geometry_reason'] = None
+    page['blocks'].append(dict(block_id='label', text='Tổng tiền:',
+        quad=[[.1, .3], [.5, .3], [.5, .4], [.1, .4]], score=None, geometry_reason=None))
+    calls = []
+
+    def generate(*args, **kwargs):
+        calls.append('generate')
+        return SimpleNamespace(raw=json.dumps(payload()), finish_reason='stop',
+                               input_tokens=10, output_tokens=20, seconds=.1, provenance={})
+
+    output = ev.infer_method(method, [{'sample_id': 'one', 'document_type': 'receipt'}],
+        {'one': dict(ocr=page, prepared=prepared, provenance=provenance)}, config, {},
+        tmp_path / method, loader=SimpleNamespace(config=config, generate=generate), serving=True)
+    assert calls == ([] if method == 'B0' else ['generate'])
+    prediction = output['predictions'][0]
+    assert prediction['status'] == 'ok'
+    assert prediction['payload']['total_amount'] == '40000'
+    assert prediction['canonical_page'] == dict(page=0, width=100, height=100,
+                                               sha256=provenance['canonical_sha256'])
+    assert prediction['canonical_page']['sha256'] != provenance['input_sha256']
+    assert prediction['geometry_convention'] == 'canonical-normalized-quad-v1'
+    total = next(m for m in prediction['field_metadata'] if m['path'] == '/total_amount')
+    assert total['evidence_text'] == observed_total['text']
+    assert total['evidence_text'] != prediction['payload']['total_amount']
+    assert total['source_regions'][0]['quad'] == observed_total['quad']
+    assert total['confidence'] is total['confidence_method'] is None
+    gold = dict(sample_id='one', document_type='receipt', gold={'items': []},
+        labels={'/total_amount': {'status': 'present'}},
+        canonical_sha256=provenance['canonical_sha256'], canonical_dimensions=(100, 100),
+        regions=dict(convention='renderer-local-v1; not approved shared geometry',
+                     origin='top-left', units='pixels', page=0, width=100, height=100,
+                     transform='identity; PNG is the rendered page',
+                     regions=[dict(pointer='/total_amount', page=0, text=observed_total['text'],
+                                   bbox_px=[60, 30, 90, 40])]))
+    evidence = evaluate_evidence(gold, prediction, {'matches': []})
+    assert evidence['counts']['covered_fields'] == 1
+    assert evidence['counts']['text_correct_fields'] == 1
+
+
+@pytest.mark.parametrize('geometry_available', [False, True])
+def test_serving_export_does_not_invent_regions_for_unavailable_geometry(
+        geometry_available, config, ocr, prepared, provenance, tmp_path):
+    page = deepcopy(ocr)
+    if geometry_available:
+        page['blocks'][1].update(quad=[[.1, .3], [.9, .3], [.9, .4], [.1, .4]],
+                                 geometry_reason=None)
+    loader = SimpleNamespace(config=config, generate=lambda *a, **kw: SimpleNamespace(
+        raw=json.dumps(payload()), finish_reason='stop', input_tokens=10, output_tokens=20,
+        seconds=.1, provenance={}))
+    output = ev.infer_method('M0', [{'sample_id': 'one', 'document_type': 'receipt'}],
+        {'one': dict(ocr=page, prepared=prepared, provenance=provenance)}, config, {},
+        tmp_path / 'missing-geometry', loader=loader, serving=True)
+    prediction = output['predictions'][0]
+    assert prediction['status'] == 'ok'
+    total = next(m for m in prediction['field_metadata'] if m['path'] == '/total_amount')
+    assert total['source_regions'] == []
+    assert total.get('evidence_text') is None
+    assert total['confidence'] is total['confidence_method'] is None
+    reason = 'SOURCE_MATCH_UNAVAILABLE' if geometry_available else 'SOURCE_GEOMETRY_UNAVAILABLE'
+    assert reason in total['review_flags']
+
+
+def test_serving_export_never_substitutes_upload_hash_for_missing_canonical_hash(
+        config, ocr, prepared, provenance, tmp_path):
+    missing = {k: v for k, v in provenance.items() if k != 'canonical_sha256'}
+    output = ev.infer_method('B0', [{'sample_id': 'one', 'document_type': 'receipt'}],
+        {'one': dict(ocr=ocr, prepared=prepared, provenance=missing)}, config, {},
+        tmp_path / 'missing-identity', serving=True)
+    prediction = output['predictions'][0]
+    assert prediction['status'] == 'failed'
+    assert prediction['error'] == 'EVIDENCE_PROVENANCE_INVALID'
+    assert 'canonical_page' not in prediction and 'payload' not in prediction
 
 
 def test_select_dev_keeps_obscured_without_opening_final_assets(tmp_path):

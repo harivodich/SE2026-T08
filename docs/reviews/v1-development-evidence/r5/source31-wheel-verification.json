@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "source_archive_sha256": "e8848032c2384c8361692f56c59f72265e34f7911fd499731619d1ebc2eec367",
+  "wheel": "vietdoc-0.0.1-py3-none-any.whl",
+  "wheel_sha256": "87437433539c9fbdd790a549dfa92bc94060ba980b3463ef6be23e5d4b06376d",
+  "wheel_bytes": 323723,
+  "exact_package_files": 120,
+  "installed_modules_from_target": true,
+  "scope": "Source31changesonlyCIyaml, same120Pythonpackagepayloads verifiedagainstsource31receipt; exactsource30wheel reused. New freshrootloader checks separately; no newgeneration/finalacceptance.",
+  "original_build_source_archive_sha256": "7f4e5d4bd372237dd9f0019aa913ee3c645f484c2521599bf8382af58693d662",
+  "wheel_rebuilt": false
+}

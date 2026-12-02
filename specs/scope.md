@@ -1,6 +1,6 @@
 # Scope v1
 
-Reference đầy đủ: [scope/workflows gốc](../docs/design/v1/01-scope-workflows.md). Đây là requirement summary; chưa có implementation. Thiết kế đích Java/Thymeleaf + Python ở [architecture](../docs/architecture.md), [public API](contracts/public-api.md) và [compute API](contracts/compute-api.md); snapshot gốc chỉ đối chiếu.
+Reference đầy đủ: [scope/workflows gốc](../docs/design/v1/01-scope-workflows.md). Bản này quy định phạm vi và yêu cầu; không thay thế bằng chứng thực thi. Kiến trúc Java/Thymeleaf + Python ở [architecture](../docs/architecture.md), [public API](contracts/public-api.md) và [compute API](contracts/compute-api.md); snapshot thiết kế gốc chỉ để đối chiếu. Implementation hiện có các lượt nghiệm thu ứng dụng, nhưng candidate model R3 chỉ đạt 8/10 ngưỡng và chưa đạt V1; xem [báo cáo phát triển](../docs/reviews/v1-development-report.md) và [kết quả R3](../docs/reviews/v1-final-r3-report.md).
 
 ## Input/output
 
@@ -8,11 +8,11 @@ Reference đầy đủ: [scope/workflows gốc](../docs/design/v1/01-scope-workf
 - JPEG, PNG hoặc PDF không mã hóa, chữ in, một trang.
 - Field đơn và bảng tối đa 30 dòng. Thiếu/mơ hồ → null + issue; không cắt tài liệu ngoài profile âm thầm.
 - Output model là prediction theo schema; output nghiệp vụ là JSON của revision đã human approve.
-- Profile dự kiến: 20 MiB/file, canonical image ≤20 MP, job deadline 180s. Benchmark và khóa cấu hình sau spike tuần 2; các số này chưa được đo.
+- Giới hạn cấu hình: 20 MiB/file, canonical image ≤20 MP, job deadline 180s; xem [cấu hình ứng dụng](../backend/src/main/resources/application.yml) và [compute request schema](contracts/compute-request.schema.json). Đây là giới hạn nhận/xử lý, không phải cam kết latency hay bằng chứng chạy được trên mọi phần cứng. Số đo tài nguyên và giới hạn môi trường nằm trong báo cáo phát triển.
 
 ## Yêu cầu và acceptance
 
-| ID | Yêu cầu | Evidence cần có khi implementation |
+| ID | Yêu cầu | Bằng chứng cần kiểm |
 |---|---|---|
 | FR-01 | Kiểm file/type/profile | Decoder/signature; corrupt/oversize/multipage fixtures |
 | FR-02 | Background processing có status | 202; API responsive trong inference |

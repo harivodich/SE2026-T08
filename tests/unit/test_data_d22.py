@@ -1,7 +1,9 @@
 """D2.2 leakage, transform boundaries, reproducibility and consumer smoke."""
 import copy
+from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from pathlib import Path
+import shutil
 import tempfile
 import unittest
 
@@ -154,17 +156,43 @@ class DatasetTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.temp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.temp.cleanup)
         cls.output = Path(cls.temp.name) / 'first'
+        cls.second = Path(cls.temp.name) / 'second'
         cls.config = Path(cls.temp.name) / 'portable-config.json'
         cls.config.write_bytes(encoded(dict(read_json(d22.DEFAULT_CONFIG), font_sha256=sha(FONT))))
-        cls.manifest = d22.build(ROOT, cls.output, cls.config, font=FONT)
+        pool = ThreadPoolExecutor(max_workers=3)
+        cls.addClassCleanup(pool.shutdown, wait=True, cancel_futures=True)
 
-    @classmethod
-    def tearDownClass(cls):
-        cls.temp.cleanup()
+        def first():
+            manifest = d22.build(ROOT, cls.output, cls.config, font=FONT)
+            return manifest, list(load_artifacts(ROOT, cls.output / 'manifest.json'))
+
+        def second():
+            manifest = d22.build(ROOT, cls.second, cls.config, font=FONT)
+            corrupt = Path(cls.temp.name) / 'corrupt'
+            shutil.copytree(cls.second, corrupt)
+            assert {p.name: sha(p) for p in corrupt.iterdir()} == {
+                p.name: sha(p) for p in cls.second.iterdir()}
+
+            def reject_corrupt():
+                broken = copy.deepcopy(manifest)
+                broken['samples'][0]['split'] = 'final'
+                path = corrupt / 'manifest.json'
+                path.write_bytes(encoded(broken))
+                return d22.validate(ROOT, path, font=FONT)
+
+            # Separate complete copy: corruption never races the positive validator.
+            rejected = pool.submit(reject_corrupt)
+            return manifest, d22.validate(ROOT, cls.second / 'manifest.json', font=FONT), rejected
+
+        # Independent directories/local RNGs; retain both complete renders and validations.
+        first_result = pool.submit(first)
+        cls.second_result = pool.submit(second)
+        cls.manifest, cls.samples = first_result.result()
 
     def test_consumer_and_counts(self):
-        samples = list(load_artifacts(ROOT, self.output / 'manifest.json'))
+        samples = self.samples
         self.assertEqual(len(samples), 80)
         report = read_json(self.output / 'report.json')
         self.assertEqual(report['counts']['base_documents']['total'], 20)
@@ -180,18 +208,15 @@ class DatasetTest(unittest.TestCase):
                 self.assertTrue(all(v is None for v in leaves(gold).values()))
 
     def test_reproducibility_all_files_and_strict_verification(self):
-        second = Path(self.temp.name) / 'second'
-        self.assertEqual(self.manifest, d22.build(ROOT, second, self.config, font=FONT))
+        second = self.second
+        second_manifest, verified, rejected = self.second_result.result()
+        self.assertEqual(self.manifest, second_manifest)
         self.assertEqual({p.name: sha(p) for p in self.output.iterdir()}, {p.name: sha(p) for p in second.iterdir()})
-        self.assertTrue(d22.validate(ROOT, second / 'manifest.json', font=FONT)['valid'])
+        self.assertTrue(verified['valid'])
         with self.assertRaises(FileExistsError):
             d22.build(ROOT, second, self.config, font=FONT)
-        broken = copy.deepcopy(self.manifest)
-        broken['samples'][0]['split'] = 'final'
-        path = second / 'manifest.json'
-        path.write_bytes(encoded(broken))
         with self.assertRaisesRegex(ValueError, 'metadata/lineage'):
-            d22.validate(ROOT, path, font=FONT)
+            rejected.result()
 
 
 if __name__ == '__main__':

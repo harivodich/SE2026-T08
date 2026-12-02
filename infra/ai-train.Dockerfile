@@ -21,7 +21,7 @@ COPY pyproject.toml ./
 RUN pip install --index-url "https://download.pytorch.org/whl/${TORCH_INDEX}" "torch==2.14.1" \
  && mkdir -p src/vietdoc && touch src/vietdoc/__init__.py \
  && pip install ".[train]" \
- && python -c "import importlib.metadata as m, yaml; assert m.version('PyYAML') == '6.0.3'" \
+ && python -c "import importlib.metadata as m, yaml; assert m.version('PyYAML') == '6.0.2'" \
  && pip uninstall -y vietdoc && rm -rf src
 COPY src ./src
 COPY specs/contracts ./specs/contracts
