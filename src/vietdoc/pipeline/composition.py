@@ -30,6 +30,15 @@ def checked_profile(release: Release, *, extractor_version=BASELINE_VERSION, ocr
     if extractor_version != BASELINE_VERSION or ocr_artifact_version != 1 or normalizer_version != POLICY_VERSION:
         expected.update(profile_version=2, extractor_version=extractor_version,
                         ocr_artifact_version=ocr_artifact_version, normalizer_version=normalizer_version)
+    if isinstance(profile, dict) and profile.get("profile_version") in (3, 4, 5, 6, 7):
+        if ocr_artifact_version != 2 or type(profile["profile_version"]) is not int:
+            raise ReleaseError("Canonical recognition requires an explicit v2 consumer")
+        selected = {3: "canonical-x2-pad10.v1", 4: "canonical-x2-pad10-numeric-bilingual.v1",
+                    5: "canonical-neural-trim250-header.v1",
+                    6: "canonical-neural-trim250-contract-labels.v2",
+                    7: "canonical-neural-trim250-header-fragments.v3"}
+        profile_version = profile["profile_version"]
+        expected.update(profile_version=profile_version, recognition_profile=selected[profile_version])
     if (type(ocr_artifact_version) is not int or ocr_artifact_version not in (1, 2)
             or not isinstance(profile, dict) or profile != expected
             or any(type(profile.get(key)) is not type(value) for key, value in expected.items())):
@@ -38,13 +47,14 @@ def checked_profile(release: Release, *, extractor_version=BASELINE_VERSION, ocr
 
 
 def build_engine(release: Release):
-    from vietdoc.pipeline.ocr.paddle_adapter import MODELS, VietnameseOcrEngine
+    from vietdoc.pipeline.ocr.paddle_adapter import LEGACY_RECOGNITION, model_specs, VietnameseOcrEngine
+    profile = _read_profile(release)
     # Every native model byte must also belong to the verified release manifest.
-    for model, spec in MODELS.items():
+    for model, spec in model_specs(profile.get("recognition_profile", LEGACY_RECOGNITION)).items():
         for name in spec["files"]:
             release.file(f"ocr/{model}_infer/{name}")
-    profile = _read_profile(release)
-    return VietnameseOcrEngine(release.root / "ocr", artifact_version=profile["ocr_artifact_version"])
+    return VietnameseOcrEngine(release.root / "ocr", artifact_version=profile["ocr_artifact_version"],
+                              recognition_profile=profile.get("recognition_profile", LEGACY_RECOGNITION))
 
 
 class ManagedPipeline:
