@@ -25,13 +25,28 @@ class HoldoutSourceTest(unittest.TestCase):
             root=Path(folder);schema=root/holdout_packet.SCHEMA;schema.parent.mkdir(parents=True)
             shutil.copyfile(ROOT/holdout_packet.SCHEMA,schema)
             manifest=holdout_source.build(ROOT,root/'dataset',seed=9971,bases_per_family=1,
-                dataset_version='revision4-unit-only-not-final',purpose='rehearsal',layout_revision=4,recipe_revision=2)
+                dataset_version='revision4-unit-only-not-final',purpose='rehearsal',layout_revision=4,recipe_revision=2,value_revision=2)
             path=root/'dataset/manifest.json'
             self.assertEqual(manifest['plan']['layout_revision'],4)
+            self.assertEqual(manifest['plan']['value_revision'],2)
+            self.assertEqual(manifest['plan']['value_domain'],holdout_source.VALUE_DOMAIN)
+            dates=[]
+            for sample in manifest['samples']:
+                if sample['quality'] == 'clean':
+                    gold=read_json(root/'dataset'/sample['assets']['gold.json']['path'])
+                    dates.append(gold['transaction_date' if sample['document_type']=='receipt' else 'issue_date'])
+            self.assertEqual(len(set(dates)),4)
+            self.assertTrue(all(day.startswith('2027-') for day in dates))
             actual,selected,_,validation=extended.load_bundle(root,path,manifest_sha256=sha(path),dev_only=True)
             self.assertEqual(actual,manifest);self.assertEqual(len(selected),16)
             self.assertTrue(validation['source_replay']['semantic_replay'])
             self.assertTrue(all(s['template_id'].endswith('holdout-layouts-v4') for s in manifest['samples']))
+            for key,value in [('value_revision',1),('value_domain',dict(holdout_source.VALUE_DOMAIN,date_start='2026-01-01'))]:
+                forged=dict(manifest,plan=dict(manifest['plan'],**{key:value}))
+                path.write_bytes(encoded(forged))
+                with patch.object(holdout_source,'build',return_value=manifest),self.assertRaisesRegex(ValueError,'producer pins mismatch'):
+                    holdout_source.verify(ROOT,path)
+            path.write_bytes(encoded(manifest))
             manifest['plan']['layout_revision']=3;path.write_bytes(encoded(manifest))
             with self.assertRaisesRegex(ValueError,'source plan|replay'):holdout_source.verify(ROOT,path)
         schema=read_json(ROOT/holdout_packet.SCHEMA)

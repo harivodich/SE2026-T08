@@ -4,10 +4,13 @@ Rehearsal fixtures use dev. Final assets must remain with the custodian and must
 not be used for model development, including inspection of errors after scoring.
 """
 from collections import Counter
+from datetime import date, timedelta
+from decimal import Decimal
 import hashlib
 import math
 from io import BytesIO
 from pathlib import Path
+import random
 import tempfile
 
 from ..manifest import asset_path, encoded, read_json, require, sample_id, sha
@@ -29,6 +32,26 @@ VARIANTS = (
     dict(name='crop', shear=0, blur=0, noise=0, crop=[0, 180, 0, 0], unreadable=False),
     dict(name='unreadable', shear=0, blur=0, noise=2, crop=[0, 0, 0, 0], unreadable=True),
 )
+
+VALUE_DOMAIN = dict(date_start='2027-01-01', days=365,
+                    date_allocation='seeded-sample-without-replacement-in-base-plan-order',
+                    unit_price_offset='500', scope='prospective synthetic value domain, not a leakage waiver')
+
+
+def _payload_for(record, vocabulary, *, day=None):
+    payload = payload_for(record, vocabulary)
+    if day is None:
+        return payload
+    payload['transaction_date' if record['document_type'] == 'receipt' else 'issue_date'] = day.isoformat()
+    for row in payload['items']:
+        row['unit_price'] = str(Decimal(row['unit_price']) + Decimal(VALUE_DOMAIN['unit_price_offset']))
+        row['line_total'] = str(Decimal(row['quantity']) * Decimal(row['unit_price']))
+    subtotal = sum((Decimal(row['line_total']) for row in payload['items']), Decimal(0))
+    payload['total_amount'] = str(subtotal)
+    if record['document_type'] == 'invoice':
+        payload['subtotal'] = str(subtotal)
+        payload['total_amount'] = str(subtotal + Decimal(payload['tax_amount']) - Decimal(payload['discount_amount']))
+    return payload
 
 
 def resolved_policy(policy, row_count, geometry, *, recipe_revision=1):
@@ -63,11 +86,12 @@ def source_version(layout_revision=1):
     return VERSION if layout_revision == 1 else 'vietdoc.holdout-source.v2'
 
 
-def build(root, output, *, seed, bases_per_family, dataset_version, purpose, font=None, layout_revision=1, recipe_revision=1):
+def build(root, output, *, seed, bases_per_family, dataset_version, purpose, font=None, layout_revision=1, recipe_revision=1, value_revision=1):
     """Write a new asset root atomically, with a complete plan before any values."""
     root, output = Path(root).resolve(strict=True), Path(output).absolute()
     require(type(recipe_revision) is int and recipe_revision in (1, 2)
             and (recipe_revision == 1 or layout_revision in (2,3,4)), 'unknown source recipe revision')
+    require(type(value_revision) is int and value_revision in (1, 2), 'unknown source value revision')
     require(purpose in ('rehearsal', 'holdout'), 'explicit source purpose required')
     require(type(seed) is int and 0 <= seed < 2**63, 'invalid source seed')
     require(type(bases_per_family) is int and 1 <= bases_per_family <= 50,
@@ -91,14 +115,17 @@ def build(root, output, *, seed, bases_per_family, dataset_version, purpose, fon
                                 row_count=ROWS[i % len(ROWS)],
                                 value_seed=int(digest([seed, base])[:15], 16)))
     records = assign_groups(records)
+    days = (random.Random(seed).sample(range(VALUE_DOMAIN['days']), len(records))
+            if value_revision == 2 else [None] * len(records))
     layouts = {f['family_id']: f for f in families}
     samples = []
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='holdout-source-', dir=output.parent) as temporary:
         stage = Path(temporary) / 'dataset'
         stage.mkdir()
-        for record in records:
-            payload = payload_for(record, vocabulary)
+        for record, day_index in zip(records, days):
+            day = date.fromisoformat(VALUE_DOMAIN['date_start']) + timedelta(days=day_index) if day_index is not None else None
+            payload = _payload_for(record, vocabulary, day=day)
             kind = record['document_type']
             validate_source(payload, kind, schema, font)
             image, geometry = render_family(payload, layouts[record['family_id']], font,
@@ -139,6 +166,8 @@ def build(root, output, *, seed, bases_per_family, dataset_version, purpose, fon
             plan['layout_revision'] = layout_revision
         if recipe_revision != 1:
             plan['recipe_revision'] = recipe_revision
+        if value_revision != 1:
+            plan.update(value_revision=value_revision, value_domain=dict(VALUE_DOMAIN))
         manifest = dict(version=version, dataset_version=dataset_version, purpose=purpose,
                         schema_sha256=sha(schema_path), seed=seed, font_sha256=sha(font),
                         generator_sources=sources, vocabulary_sha256=sha(CONFIG),
@@ -168,7 +197,8 @@ def verify(root, manifest_path, *, font=None):
                          bases_per_family=manifest['plan']['bases_per_family'],
                          dataset_version=manifest['dataset_version'],
                          purpose=manifest['purpose'], font=font, layout_revision=revision,
-                         recipe_revision=manifest.get('plan', {}).get('recipe_revision', 1))
+                         recipe_revision=manifest.get('plan', {}).get('recipe_revision', 1),
+                         value_revision=manifest.get('plan', {}).get('value_revision', 1))
         require(manifest == expected, 'holdout source plan, gold or producer pins mismatch')
     return dict(version=source_version(revision), semantic_replay=True, samples=len(manifest['samples']),
                 manifest_sha256=sha(manifest_path), font_sha256=sha(font))
