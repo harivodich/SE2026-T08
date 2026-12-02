@@ -208,6 +208,19 @@ def build_ai1_handoff(
     return handoff_dir, report
 
 
+def test_explicit_large_batch_report_does_not_raise_per_sample_json_limit(tmp_path):
+    handoff, _ = build_ai1_handoff(tmp_path, artifact_version=2, include_failures=False)
+    engine, _ = write_engine_manifest(tmp_path/'release', create_files=False)
+    report = handoff/'report.json'
+    report.write_bytes(report.read_bytes() + b' ' * (1024 * 1024))
+    with pytest.raises(HandoffBridgeError, match='JSON_INVALID'):
+        export_handoff(handoff, engine, tmp_path/'default-limit')
+    export_handoff(handoff, engine, tmp_path/'explicit-batch', max_samples=400)
+    report.write_bytes(report.read_bytes() + b' ' * (4 * 1024 * 1024))
+    with pytest.raises(HandoffBridgeError, match='JSON_INVALID'):
+        export_handoff(handoff, engine, tmp_path/'too-large', max_samples=1000)
+
+
 def test_v1_handoff_to_bridge_to_build_prompt_and_exclusion_accounting(tmp_path, qwen_config, monkeypatch, capsys):
     handoff_dir, report = build_ai1_handoff(tmp_path, artifact_version=1, include_failures=True)
     engine_manifest, manifest_bytes = write_engine_manifest(tmp_path / "release", create_files=False)

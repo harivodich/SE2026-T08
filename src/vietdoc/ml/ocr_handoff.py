@@ -411,12 +411,16 @@ def export_handoff(
     _no_links(root)
     if not root.is_dir():
         raise HandoffBridgeError("INPUT_MISSING", "input")
+    if type(max_samples) is not int or not 0 < max_samples <= 1000:
+        raise HandoffBridgeError("REPORT_INVALID", "report")
 
     engine_info = _verify_engine_manifest(Path(engine_manifest))
     engine_sha256 = engine_info["engine_sha256"]
 
     report_path = _contained_file(root, "report.json", stage="report")
-    report, _, report_sha256 = _read_json_file(report_path, stage="report")
+    # Explicit batch scale affects the aggregate report only; each sample retains its 1MiB cap.
+    report, _, report_sha256 = _read_json_file(report_path, stage="report",
+        max_bytes=max(MAX_JSON_BYTES, max_samples * 4096))
     if not isinstance(report, dict):
         raise HandoffBridgeError("REPORT_INVALID", "report")
     if report.get("report_version") != HANDOFF_REPORT_VERSION:
@@ -441,8 +445,6 @@ def export_handoff(
 
     samples = report.get("samples")
     counts = report.get("counts")
-    if type(max_samples) is not int or not 0 < max_samples <= 1000:
-        raise HandoffBridgeError("REPORT_INVALID", "report")
     if not isinstance(samples, list) or not 0 < len(samples) <= max_samples:
         raise HandoffBridgeError("REPORT_INVALID", "report")
     if not isinstance(counts, dict) or set(counts) != {"requested", "native_attempted", "ok", "failed", "not_run"}:
