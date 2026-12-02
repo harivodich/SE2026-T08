@@ -8,7 +8,7 @@ Trích xuất và kiểm duyệt receipt/invoice tiếng Việt một trang: ả
 
 Luồng native receipt/invoice, sửa/nhận candidate, lịch sử, duyệt/xuất, restart và backup/restore đã có bộ nghiệm thu thực thi. Kiểm thử ứng dụng và chất lượng model là hai cổng riêng: CI xanh hoặc chạy được demo không đồng nghĩa đạt final. Xem [CI/release gates](docs/cicd.md) và [chính sách confidence](docs/reviews/v1-confidence-policy.md). Kết quả dev và tài nguyên đo thực tế ở [báo cáo phát triển V1](docs/reviews/v1-development-report.md).
 
-**Candidate R2 đạt 8/10 ngưỡng final, chưa đạt nghiệm thu V1.** Kết quả trên 200 chứng từ gốc/800 biến thể được ghi trong [báo cáo R2](docs/reviews/v1-final-r2-report.md), [model card](docs/reviews/v1-model-card.md) và [thẻ dữ liệu](docs/reviews/v1-dataset-card.md). [Final đầu chỉ đạt 4/10 ngưỡng](docs/reviews/v1-final-report.md) được giữ nguyên. Snapshot này chưa được push hoặc nhận CI/main; kết quả nghiệm thu tự động không thay quyền merge/deploy.
+**Candidate R3 đạt 8/10 ngưỡng final, chưa đạt nghiệm thu V1.** Hai loại đều chưa đạt ngưỡng dòng hàng 75%; receipt 31,81%, invoice 32,50%. Xem [báo cáo R3](docs/reviews/v1-final-r3-report.md), [model card](docs/reviews/v1-model-card.md) và [thẻ dữ liệu](docs/reviews/v1-dataset-card.md). Các kết quả thất bại [R2](docs/reviews/v1-final-r2-report.md) và [final đầu](docs/reviews/v1-final-report.md) giữ nguyên. PR107 vẫn Draft; CI develop không thay thế nghiệm thu chất lượng hoặc main release.
 
 UI Thymeleaf được người dùng chọn. Chi tiết job/transport/persistence được đề xuất trong [ADR-0009](docs/adr/0009-java-python-thymeleaf.md), cần Lead duyệt; không đổi Proposed thành Accepted vì đã có docs.
 

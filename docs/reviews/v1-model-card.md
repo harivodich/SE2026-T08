@@ -1,11 +1,10 @@
 # Model card — các candidate V1
 
-## Candidate R3 — đang nghiệm thu final mới
+## Candidate R3 — final đã chấm, chưa đạt V1
 
 `v1-r3-inline-scalar-dev` dùng OCR profile7/artifact2, cùng Qwen/LoRA đã pin,
 normalizer `schema-canonical-inline-ocr-recovery.v4`. Candidate được khóa trước
-khi sinh membership final h05/h06; **chưa có kết quả final R3 và chưa đủ điều
-kiện phát hành V1**. Các kết quả final thất bại bên dưới được giữ nguyên.
+khi sinh membership final h05/h06; **đạt 8/10 ngưỡng, chưa đủ điều kiện phát hành V1**. Receipt exact-row 878/2760 = 31,81%, invoice 897/2760 = 32,50%, dưới ngưỡng 75%. [Báo cáo R3](v1-final-r3-report.md) giữ số đếm và giới hạn; các kết quả thất bại bên dưới giữ nguyên. R3 hiện đã mở và chỉ dùng chẩn đoán DEV cho candidate mới.
 
 Trên 240 mẫu DEV, replay giữ nguyên bytes generation/OCR và chỉ áp dụng verifier
 scalar mới đạt 30/30 ngưỡng, 6/6 phép chống thoái lui tổng tiền so với B0; toàn bộ
