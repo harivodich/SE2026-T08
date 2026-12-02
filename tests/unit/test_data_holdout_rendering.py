@@ -68,6 +68,38 @@ class HoldoutRenderingTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             renderer.render_family(self.payloads['receipt'], renderer.catalog()[0], self.font, layout_revision=2)
 
+    def test_revision4_h08_keeps_declared_units_inside_disjoint_columns(self):
+        units = {row['unit'] for row in read_json(CONFIG)['products']}
+        for family in renderer.catalog(layout_revision=4):
+            if family['index'] != 8:
+                continue
+            for unit in units | {'quyển'}:
+                with self.subTest(family=family['family_id'], unit=unit):
+                    payload = dict(self.payloads[family['document_type']])
+                    payload['items'] = [dict(description='Giấy màu hư cấu', quantity='0.5',
+                                             unit=unit, unit_price='12345678', line_total='6172839')]
+                    image, geometry = renderer.render_family(payload, family, self.font, layout_revision=4)
+                    try:
+                        cells = [r for r in geometry['regions'] if (r['pointer'] or '').startswith('/items/0/')]
+                        self.assertTrue(any(r['pointer'] == '/items/0/unit' and r['text'] == unit for r in cells))
+                        for a in cells:
+                            self.assertLess(a['bbox_px'][2], 1450)
+                            for b in cells:
+                                if a['pointer'] == b['pointer']:
+                                    continue
+                                x1, y1, x2, y2 = a['bbox_px']
+                                u1, v1, u2, v2 = b['bbox_px']
+                                self.assertFalse(max(x1, u1) < min(x2, u2) and max(y1, v1) < min(y2, v2))
+                    finally:
+                        image.close()
+
+    def test_revision4_h08_refuses_insufficient_donor_capacity(self):
+        family = next(f for f in renderer.catalog(layout_revision=4) if f['family_id'] == 'receipt-h08')
+        payload = dict(self.payloads['receipt'])
+        payload['items'] = [dict(payload['items'][0], unit='quyển' * 50)]
+        with self.assertRaisesRegex(ValueError, 'insufficient holdout column capacity'):
+            renderer.render_family(payload, family, self.font, layout_revision=4)
+
     def test_revision2_wrapping_stays_in_disjoint_panels_for_all_row_strata(self):
         for family in renderer.catalog(layout_revision=2):
             for count in (0,1,3,12,30):

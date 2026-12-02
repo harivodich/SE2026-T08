@@ -2,6 +2,8 @@
 
 Rendering does not establish final custody or permission to inspect final data.
 """
+import math
+
 from PIL import Image, ImageDraw, ImageFont
 
 from .rendering import raw
@@ -172,6 +174,16 @@ def render_family(payload, family, font_path, *, layout_revision=1):
         draw.line((45,2120,1450,2120),fill='#bbbbbb')
         x,y,bottom=450,155,2100
         sizes=(220,390,90,230,70)
+        # Preserve existing geometry unless this font needs more unit-column room.
+        words = CELL_LABELS['unit'].split() + [word for row in payload['items']
+                                              for word in (row['unit'] or '').split()]
+        unit_size = max(sizes[-1], 16 + math.ceil(max(draw.textlength(word, font=font) for word in words)))
+        description_words = CELL_LABELS['description'].split() + [word for row in payload['items']
+                                                                for word in (row['description'] or '').split()]
+        description_size = sizes[1] - (unit_size - sizes[-1])
+        if max(draw.textlength(word, font=font) for word in description_words) > description_size - 16:
+            raise ValueError('insufficient holdout column capacity')
+        sizes = (sizes[0], description_size, sizes[2], sizes[3], unit_size)
     columns = []
     for key, size in zip(family['columns'], sizes):
         columns.append((key, x, size - 16))
