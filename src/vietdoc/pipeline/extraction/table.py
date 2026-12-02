@@ -28,6 +28,16 @@ class Header:
         return self.parts[0][1]
 
 
+@dataclass(frozen=True)
+class TableLayout:
+    rows: list[dict]
+    headers: tuple[Header, ...]
+    geometric: bool
+    @property
+    def located(self) -> bool:
+        return bool(self.headers)
+
+
 def _compose_headers(headers: list[Header], blocks: tuple[Block, ...]) -> list[Header]:
     if not all(h.first.quad is not None for h in headers):
         return headers
@@ -138,7 +148,7 @@ def _ordered_rows(headers: list[Header], cells: list[Block]) -> list[dict]:
     return rows
 
 
-def table_rows(page: Page, is_scalar: Callable[[str], bool]) -> tuple[list[dict], bool]:
+def table_layout(page: Page, is_scalar: Callable[[str], bool]) -> TableLayout:
     blocks = page.blocks
     candidates = [(i, block) for i, block in enumerate(blocks) if norm(block.text) in HEADERS]
     bands: list[list[tuple[int, Block]]] = []
@@ -173,8 +183,8 @@ def table_rows(page: Page, is_scalar: Callable[[str], bool]) -> tuple[list[dict]
         header_left = min(b.x for b in header_blocks) if all(b.quad is not None for b in header_blocks) else None
         header_right = max(p[0] for b in header_blocks for p in b.quad) if header_left is not None else None
         body = list(blocks[end:])
-        if any(len(h.parts) > 1 for h in headers):
-            # Reading order may place a body block before the final header fragment.
+        if all(b.quad is not None for b in header_blocks):
+            # Physical header bounds outrank OCR reading order for every layout.
             bottom = max(p[1] for b in header_blocks for p in b.quad)
             body = [b for i, b in enumerate(blocks) if
                     (b.quad is not None and min(p[1] for p in b.quad) >= bottom)
@@ -214,5 +224,10 @@ def table_rows(page: Page, is_scalar: Callable[[str], bool]) -> tuple[list[dict]
         rows = _geometry_rows(headers, cells) if geometric else _ordered_rows(headers, cells)
         if len(rows) > 30:
             raise BaselineError("PROFILE_EXCEEDED")
-        return rows, True
-    return [], False
+        return TableLayout(rows, tuple(headers), geometric)
+    return TableLayout([], (), False)
+
+
+def table_rows(page: Page, is_scalar: Callable[[str], bool]) -> tuple[list[dict], bool]:
+    layout = table_layout(page, is_scalar)
+    return layout.rows, layout.located
