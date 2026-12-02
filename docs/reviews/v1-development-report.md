@@ -250,3 +250,12 @@ Base Qwen và tessdata_best dùng Apache-2.0; detector PP-OCRv5_mobile_det đư�
 Source v13 có archive SHA-256 `2ef305a4f95661dc9b041d7abe77a47a30c5f348f470e723248fe18991c0b459`. M1 dev được sinh từ source v12; bản vá ASCII sau đó đã đối chiếu đủ 4.822 chuỗi quan sát, không đổi quyết định nhận dạng trên tập này. Các module generation/evidence giữ nguyên. Các hash nguyên gốc nằm trong JSON, không được viết lại lịch sử để che khác biệt snapshot.
 
 Tái lập đầy đủ dùng candidate config, base/tokenizer/OCR/adapter, source, evaluator và gói input/prediction dev đã pin. Runtime kit chứa optimizer summary, không chứa trạng thái optimizer/RNG đủ cho exact resume. Candidate chưa tự kích hoạt production; publication, main release và deployment có cổng riêng.
+
+### Khôi phục runtime source28 vào root mới
+
+[Gói bàn giao source28](v1-runtime-handoff.md) đã được dựng và giải lại vào
+thư mục mới. Lượt này tìm thấy base kit cũ thiếu `inventory.json`; overlay
+revision2 bổ sung đúng file gốc đã khai trong manifest, không đổi weights hay
+source. Wheel có 119 payload bằng bytes source28; các loader kiểm được snapshot,
+adapter, OCR profile7, 194 runtime files và tested JAR. Kiểm integrity/import
+này không phát sinh lượt model mới hoặc thay kết quả final.
