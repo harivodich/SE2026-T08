@@ -1,0 +1,33 @@
+{
+  "artifact_version": 2,
+  "files": {
+    "ocr/PP-OCRv5_mobile_det_infer/inference.json": {
+      "sha256": "05feef1acb00aa4cd7362b15f7f501fc4f99d7b1fa73c1c871e0c7b1504b0f5c",
+      "size_bytes": 229777
+    },
+    "ocr/PP-OCRv5_mobile_det_infer/inference.pdiparams": {
+      "sha256": "afa1820cb16c1fd0dad589d0f8b389139061c1ef6d68019685fd07be997dda5b",
+      "size_bytes": 4692937
+    },
+    "ocr/PP-OCRv5_mobile_det_infer/inference.yml": {
+      "sha256": "98069072e1b6b37d727fd9d9f11725faa46d6ea0de012f2ed26caea011c37699",
+      "size_bytes": 903
+    },
+    "ocr/tessdata-vie-eng_infer/eng.traineddata": {
+      "sha256": "8280aed0782fe27257a68ea10fe7ef324ca0f8d85bd2fd145d1c2b560bcb66ba",
+      "size_bytes": 15400601
+    },
+    "ocr/tessdata-vie-eng_infer/vie.traineddata": {
+      "sha256": "b6b49293d95d0b6dbd8780174627e82c75be957b6f4ed9862155540d6b00bb45",
+      "size_bytes": 12435550
+    },
+    "ocr/tessdata-vie_infer/vie.traineddata": {
+      "sha256": "b6b49293d95d0b6dbd8780174627e82c75be957b6f4ed9862155540d6b00bb45",
+      "size_bytes": 12435550
+    }
+  },
+  "ocr_version": "ppocrv5-det-tess-vie-50446e5d01ac-b6b49293d95d;paddleocr=3.3.2;paddlex=3.3.13;paddle=3.3.1;tesserocr=2.12.0;tesseract=5.5.3;cv=4.10.0.84;shapely=2.2.0;clipper=1.4.0;meantextconf/100;cpu4.cooperative.v4;pixel-edge-projective-relative-rows.v3;recognition=canonical-x2-pad10-numeric-bilingual.v1",
+  "pipeline_profile_sha256": "63b72f0a60f8e9bbd8f04c44b05c6dc44c72098b4fc946f5530d7879cb0c2075",
+  "release_manifest_sha256": "b513e975176c1539f1c4cb2749967e83a66fdb13b9cccfb5bbaaca69ec3b52d7",
+  "version": "vietdoc.native-ocr-identity.v1"
+}

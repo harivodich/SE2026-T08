@@ -8,10 +8,10 @@ docs/design/v1/** -text
 *.zip -text
 
 # Keep byte-attested V1 source/evidence identical across check-in and checkout.
-docs/reviews/v1-acceptance/** -text
-docs/reviews/v1-development-evidence/** -text
-docs/reviews/v1-final-evidence/** -text
-docs/reviews/v1-final-r2-evidence/** -text
+docs/reviews/v1-acceptance/** -text whitespace=trailing-space,space-before-tab,cr-at-eol
+docs/reviews/v1-development-evidence/** -text whitespace=trailing-space,space-before-tab,cr-at-eol
+docs/reviews/v1-final-evidence/** -text whitespace=trailing-space,space-before-tab,cr-at-eol
+docs/reviews/v1-final-r2-evidence/** -text whitespace=trailing-space,space-before-tab,cr-at-eol
 infra/ai-train.Dockerfile -text whitespace=trailing-space,space-before-tab,cr-at-eol
 infra/qwen-inference.Dockerfile -text whitespace=trailing-space,space-before-tab,cr-at-eol
 pyproject.toml -text whitespace=trailing-space,space-before-tab,cr-at-eol

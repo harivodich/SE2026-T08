@@ -1,0 +1,18 @@
+{
+  "status": "PASS",
+  "nonfinal_cases": [
+    "missing",
+    "exact",
+    "wrong-total-and-row"
+  ],
+  "all_scalar_table_OCR_evidence_calibration_outcomes_equal": true,
+  "ignored_metadata_keys": [
+    "inputs",
+    "evaluator_source_sha256"
+  ],
+  "original_evaluator_sha256": "9def385f25094696201673756e94221b55cae426bbd6db08095cc1520f7217b7",
+  "repaired_evaluator_sha256": "6b32c3fa66e58a2df0b2e8093f32da32fb78f370aa50c3308384c4e6045d3c69",
+  "before_sha256": "379b5e30b4aa45a9d6f47d613c78fe2182bff64dfc28dd4f8e2f781818c9f555",
+  "after_sha256": "f868629b025fcffc73b58a3cc111259a46bbb6d9af0f4994c1c7cdf10bbfd187",
+  "scope": "Nonfinal D12 file-boundary controls; no final quality claim"
+}

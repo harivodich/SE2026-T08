@@ -37,15 +37,21 @@ Trên develop, chỉ `release-readiness` được skip có chủ đích vì chư
 
 Job `e2e` chỉ chạy cho main candidate; không nằm trong required develop jobs. Aggregator develop vẫn đòi đúng `release-readiness=skipped`; main aggregator đòi release-readiness success. Kiểm artifact/checks không lấy build từ workflow/ref khác. `java-application-${github.sha}` chứa JAR, JUnit XML và receipt của chính run; giữ7ngày và không upload logs/token/data/model weights.
 
+Suite Data dùng runner `unittest` với mẫu `test_data*.py`, không dùng cách thu thập
+hàm pytest rời. Renderer/source/custody/exposure là inventory bắt buộc; hai kiểm pin
+exposure R3 nằm trong `HoldoutSourceTest`. Xóa module bắt buộc khiến runner dừng trước
+khi chạy; việc thu thập test không chứng minh dữ liệu final đã độc lập hoặc model đạt.
+
 ### Điều kiện final/model vẫn phải có thật
 
 `python -m scripts.ci.acceptance` đọc `docs/reviews/v1-acceptance/index.json` do Lead lắp sau nghiệm thu. Không có file này thì trả `V1_NOT_READY`, không tự tạo file accepted. Packet cần:
 
-- `version=1`, `status=accepted`, `final_status=completed`, `candidate_id`; source fingerprint đủ toàn bộ runtime `src/vietdoc`, `backend/src/main`, `specs/contracts` (trừ Markdown/cache), từ `scripts.ci.acceptance.fingerprint`.
+- `version=1`, `status=accepted`, `final_status=completed`, `candidate_id`; source fingerprint đủ toàn bộ runtime `src/vietdoc`, `backend/src/main`, `specs/contracts`, release tooling `scripts/ci`, entrypoint compute, `pyproject.toml` và workflow (trừ Markdown/cache), từ `scripts.ci.acceptance.fingerprint`.
 - `reports`: tên→`path` tương đối trong packet/`sha256`; ít nhất `policy`, quality reports và `candidate_e2e`, giữ nguyên cấu trúc report gốc. Hash mismatch, linked/path escape hoặc source đổi đều fail.
 - `policy.status=frozen`, `final_open_permitted=true`, `minimums` được Lead nhận **trước mở final**. Không dùng threshold đề xuất hay tự hạ target để CI xanh.
 - `checks`: đúng10 ID `receipt|invoice` × `raw_schema_validity|present_scalar_em|total_em|matched_cell_accuracy|exact_row_accuracy`, mỗi check trỏ `report`, `value_pointer`, `support_pointer` vào report gốc. Null/zero support, bool-as-count, rate ngoài[0,1] hoặc thấp hơn minimum đều fail.
-- `candidate_e2e`: actual native provider/PostgreSQL, đúng `candidate_id`, extractor `qwen-local`, PASS receipt/invoice; baseline B0/demo/fixture không được thay. Đây là verifier packet nhận được, không chứng thực một JSON tự khai là kết quả đo thật. Lead vẫn phải review/replay raw evidence, freeze/splits/exposure, calibrated/null confidence và limitations trước nhận packet.
+- Packet pin `source_sha`, `jar_sha256`, `release_manifest_sha256` và `candidate_pins` (config/snapshot/run hashes, OCR artifact version1/2), khớp tuyệt đối metadata trong `candidate_e2e`; M0 dùng run hash null. `model_release` phải đúng `candidate_id`.
+- `candidate_e2e`: actual native provider/PostgreSQL, đúng `candidate_id`, extractor `qwen-local`, đúng hai case receipt/invoice có state `SUCCEEDED`; case thiếu state, duplicate hoặc FAILED không được nhận chỉ vì summary PASS. Baseline B0/demo/fixture không được thay. Đây là verifier packet nhận được, không chứng thực một JSON tự khai là kết quả đo thật. Lead vẫn phải review/replay raw evidence, freeze/splits/exposure, calibrated/null confidence và limitations trước nhận packet.
 
 Runner native B0 thực có thể chạy độc lập trước khi AI2 đạt chất lượng:
 
@@ -194,3 +200,37 @@ Các run trên gắn với SHA tương ứng. Mỗi update sau đó phải xem r
 ## Nguồn chính thức
 
 [GitHub required status checks](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks) giải thích latest SHA, workflow path filtering và việc skipped check không chặn merge. [GitHub Actions security](https://docs.github.com/en/actions/reference/security/secure-use) là nguồn về token scope/action pinning. [Deployment environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) mô tả reviewer/self-review và branch restrictions. [jsonschema referencing](https://python-jsonschema.readthedocs.io/en/stable/referencing/) mô tả registry in-memory dùng trong schema suite.
+## V1 numeric acceptance
+
+Release acceptance enforces the owner's per-type floors: raw strict schema 98%,
+present scalar 85%, total 95%, matched cells 85% and exact rows 75%. Final must contain
+200 independent bases across 4 new layouts, 100 bases/type and all 4 variants
+(`clean`, `mild`, `crop`, `unreadable`); schema validity accounts for 400 cases/type.
+A packet cannot lower these floors or substitute a tiny population. The actual
+fine-tuned Qwen run, configuration, release, source and tested JAR must match, with
+successful receipt/invoice jobs, restart/idempotency replay and PostgreSQL/storage
+backup restore. A structural validator or baseline smoke does not establish model
+quality. Final stays closed until the candidate and policy are frozen.
+
+The native candidate must also pass browser upload, immutable edit/rerun/adopt
+history, required-field approval blocking and approved export on the same Java,
+PostgreSQL and native compute instance. `scripts/ci/native_e2e.py --browser-review`
+pauses for at most 600 seconds before restart/restore checks. It creates an
+owner-only `browser-private.json` containing ephemeral synthetic-account access,
+then removes it on success or failure. Never publish or commit that file. The
+controller returns a nonce-bound `browser-result.json`; the harness verifies its
+document/export against the actual API before recording browser acceptance.
+Demo/H2 browser results cannot replace this candidate-bound evidence.
+
+Candidate pins retain explicit `decoding-profile` when schema-guided generation
+is selected. Unknown decoder profiles, omitted or mismatched browser checks and
+reports from a different candidate/source/JAR fail the release gate.
+
+The packet retains the original D3.2 `quality` report and a separate `raw_schema`
+report. Metric pointers are fixed by `scripts/ci/acceptance.py`; reported ratios
+must match their numerators/denominators, including failed and missing cases.
+The received `final_protocol`, `final_controls`, `final_scores`, `custody`,
+`final_manifest`, `source_inventory` and `ocr_identity` reports must agree on
+hashes, exact sample IDs, document types and the native E2E source/OCR identity.
+These checks bind the received evidence; actual inference and raw replay still
+require the recorded runtime checks and Lead review.

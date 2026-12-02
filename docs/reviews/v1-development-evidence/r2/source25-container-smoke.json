@@ -1,0 +1,8 @@
+{
+  "status": "BUILD_AND_OFFLINE_IMPORT_PASS",
+  "image_id": "sha256:a4312e7cf35ab7360a93da6a3535ee648bbb27ab8f1110509d1e871660728f91",
+  "source_archive_sha256": "367d992a42c21d677ca68aaeeb4342968a4d268273aab2fbd3455ce3be45b220",
+  "gpu_smoke": "NOT_RUN_NO_NVIDIA_RUNTIME",
+  "full_model_container_inference": "NOT_RUN",
+  "scope": "Only named task image and disposable test containers; no deployment, group changes, global prune or unrelated resources"
+}

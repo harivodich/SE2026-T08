@@ -1,0 +1,25 @@
+{
+  "scope": "DEV ONLY, per-snapshot source27 historical generation/failure retained; source28 scalar-only serving replay and actualnative qualification. New final not yet scored, not V1 acceptance.",
+  "files": {
+    "original-M1-summary.json": "145faff4d1d60e7079f07379969e75f94bad0d24ea54a5d9d4c405a86f5779d8",
+    "original-B0-summary.json": "85eab1f1a1f20f9e3dad333a5f341c6fe8b27d5201ed27f8dc0489610bc2ad00",
+    "H01H02-M1-summary.json": "0eb52a6b92517e6173f5186f09f43ee47dc559594d3be3fb3d13c057141d1cbb",
+    "H01H02-B0-summary.json": "3f901a9dbbd8d2dbad9e334222e99cf8b3f8cebba66a1ba09d07b46896e93ade",
+    "H03H04-M1-summary.json": "3ac49f0187debbe7fcd50466b57ccda7ca885794d4227b6e25efd8ec582e3870",
+    "H03H04-B0-summary.json": "b119bf3aa642f97cc968de312a6e7690f4eee37131a29ca1cc98d87ea3487440",
+    "native-summary.json": "ff8827ef4ea7d96202a8bddeb0d3814cd00227592f8607d675eb81fb3ff4c3fb",
+    "native-exit.json": "2cc69b98578dd7d8d72c87126cd63443cff867faa59f5316b65fd32bc1cca083",
+    "previous-jar-restore.json": "58138f4d92f3b014108d25352c37175551670c60a8117cfdf0fb23f216198fa8",
+    "browser-receipt.json": "eb3e50f04a8017fbda476119981dc3bc63f63df9fa54a4031f2aec7a842bcdc3",
+    "browser-invoice.json": "86a030af72646570f2ee740c0db57b900831ab21a139b0b5e98040384b563f5b",
+    "source28-DEV-qualification.json": "2ddce7ae3fbbbb9b98049194b9a42dae900201b66b8b9bc3ac2e486fb210b408",
+    "source28-native-summary.json": "97f42004d966bd477a22d22a3c8def60737e107441a0ffd35efc411213d4d19a",
+    "source28-native-exit.json": "9ebf91d17e293e467e652b9d3374ee2d3d49e4e5016b18a3f5f7b5918aac071e",
+    "source28-previous-JAR-restore.json": "f6f15fbaef522f210f886178083b777b2ec2778214119d00744c94f49fcbdcdc",
+    "source28-co-resident-DEV.json": "59a07da0eb32eea9edc2e9040c510413e62e3cb485761f84dd5712364cb5fc65",
+    "source28-M0-comparison.json": "e117b8e22302750de15cd040476a00b5d7b06c0c6f8bba2e1e9a190935756d57",
+    "source28-docker-build-import.json": "114b6ae1d1dd236a2de8a86312dfad4587908596402af033b2bb29cfc0c26b50",
+    "source28-docker-cleanup.json": "9d0f18f4368f84a1a622fc7b41641b43f2df1f39304eb1a57014fd245196e06e",
+    "source28-integrated-checks.json": "86988c336fab8f9f2fbbce62bdeb1d3c6d39152d5b27c81100aac4b2dab1523b"
+  }
+}

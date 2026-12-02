@@ -4,7 +4,11 @@ Trích xuất và kiểm duyệt receipt/invoice tiếng Việt một trang: ả
 
 ## Trạng thái và stack
 
-Repository c? Java/Spring Boot/Thymeleaf foundation manual/demo, Data generator/fixtures v? OCR pretrained ti?ng Vi?t c?a AI-1 theo [proposal](docs/ocr-input-proposal.md). Java qu?n l? business state; Python ??m nhi?m Data/compute. Actual Java?Python OCR/extraction v? canonical viewer v?n c?n consumer integration. PostgreSQL durable jobs, JPA/Flyway; kh?ng d?ng React/Celery/Redis/Alembic cho MVP m?i.
+Ứng dụng dùng Java 17/Spring Boot/Thymeleaf cho giao diện, phân quyền, revision, duyệt và xuất dữ liệu; PostgreSQL lưu business state và durable jobs. Python cung cấp OCR tiếng Việt và extraction riêng qua private HTTP compute. Model Qwen3-1.7B nhận văn bản cùng vị trí từ OCR; không nhận ảnh trực tiếp. Data generator, training và evaluator chạy offline, tách khỏi business database.
+
+Luồng native receipt/invoice, sửa/nhận candidate, lịch sử, duyệt/xuất, restart và backup/restore đã có bộ nghiệm thu thực thi. Kiểm thử ứng dụng và chất lượng model là hai cổng riêng: CI xanh hoặc chạy được demo không đồng nghĩa đạt final. Xem [CI/release gates](docs/cicd.md) và [chính sách confidence](docs/reviews/v1-confidence-policy.md). Kết quả dev và tài nguyên đo thực tế ở [báo cáo phát triển V1](docs/reviews/v1-development-report.md).
+
+**Candidate R2 đạt 8/10 ngưỡng final, chưa đạt nghiệm thu V1.** Kết quả trên 200 chứng từ gốc/800 biến thể được ghi trong [báo cáo R2](docs/reviews/v1-final-r2-report.md), [model card](docs/reviews/v1-model-card.md) và [thẻ dữ liệu](docs/reviews/v1-dataset-card.md). [Final đầu chỉ đạt 4/10 ngưỡng](docs/reviews/v1-final-report.md) được giữ nguyên. Snapshot này chưa được push hoặc nhận CI/main; kết quả nghiệm thu tự động không thay quyền merge/deploy.
 
 UI Thymeleaf được người dùng chọn. Chi tiết job/transport/persistence được đề xuất trong [ADR-0009](docs/adr/0009-java-python-thymeleaf.md), cần Lead duyệt; không đổi Proposed thành Accepted vì đã có docs.
 
@@ -30,10 +34,18 @@ Receipt/invoice, chữ in, một trang, selected type,≤30rows; money/quantity 
 
 ## Bắt đầu
 
-1. Clone `https://github.com/harivodich/SE2026-T08.git` và mở folder trong Codex.
-2. Mở doc vai trò + SPEC local; Lead giao một task đủ input/acceptance, không toàn bộ backlog và không folder tasks.
-3. Bootstrap khung có thể làm trên main khi Lead yêu cầu riêng. Khi team coding bắt đầu, Lead đồng bộ develop với main đã kiểm; feature/bug→PR develop→peer review→Lead duyệt. Không tự suy ra quyền commit/push.
-4. Python?3.11: extra `data` cho renderer, `ai1` cho loader, `ai1-ocr` cho OCR; d?ng environments ri?ng theo [Python README](src/vietdoc/README.md). Java Maven/Thymeleaf foundation v? commands ? [Backend README](backend/README.md).
+1. Clone repository và mở checkout cần kiểm tra. Công việc tích hợp nằm trên `develop`; `main` chỉ nhận bản release đã nghiệm thu theo [Git Flow](docs/git-flow.md).
+2. Với Java 17, chạy demo trên PowerShell:
+
+   ```powershell
+   cd backend
+   .\mvnw.cmd test
+   .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=demo"
+   ```
+
+3. Mở `http://localhost:8080/`, dùng tài khoản local `demo / demo-change-me`, tải [ảnh receipt mẫu](samples/receipt-demo.png), sửa dữ liệu rồi duyệt và xuất JSON. Profile `demo` dùng H2 và kết quả giả lập để kiểm tra workflow; không chạy OCR/model thật.
+4. Để dùng PostgreSQL và private compute thật, làm theo [Backend README](backend/README.md), [Python README](src/vietdoc/README.md) và [hướng dẫn model/config](src/vietdoc/ml/configs/README.md). Cần release model/OCR có manifest đã kiểm hash, runtime riêng và shared attempt volume. Không đưa weights, token hay dữ liệu runtime vào Git.
+5. Python environments tách theo nhiệm vụ: `data` cho generator/evaluator, `ai1-ocr` cho OCR, `train` cho training, `serve` cho API; candidate có schema decoder dùng thêm `grammar`. Các extra không thay thế việc kiểm tương thích/runtime và chất lượng model. Commands kiểm tra từng phần ở [CI/CD](docs/cicd.md).
 
 Working roots: `backend/` Java; `src/vietdoc/` AI/Data; `tests/` Python/shared/E2E; `infra/` deploy config. `web/`, `migrations/` và Python business scaffold cũ có SPEC legacy; không viết implementation mới tại đó. Giữ chúng để đối chiếu, chưa xóa.
 

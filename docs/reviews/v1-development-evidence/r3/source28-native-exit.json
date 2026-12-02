@@ -1,0 +1,8 @@
+{
+  "exit_code": 0,
+  "source_archive_sha256": "6c588f4fc0ee41fb1efc63bb4fa5d1d8c11478880d2408a6162bccec25fe0727",
+  "source_base_sha": "0bf1275e9884309e0ae7dd4001b40af6c5401cc1",
+  "working_tree": true,
+  "final_access": false,
+  "scope": "Actual DEV native application integration, not quality/final/release approval"
+}

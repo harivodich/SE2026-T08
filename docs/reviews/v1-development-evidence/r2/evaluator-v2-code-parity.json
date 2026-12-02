@@ -1,0 +1,14 @@
+{
+  "status": "SOURCE_PARITY_PROVED_NOT_QUALITY_ACCEPTANCE",
+  "source25": "367d992a42c21d677ca68aaeeb4342968a4d268273aab2fbd3455ce3be45b220",
+  "source26": "cf61fff43ca4452a18f573785b5a57a4e06dd66433b31186c8ac39b7575bed62",
+  "changed_files": [
+    "src/vietdoc/evaluation/extended.py",
+    "src/vietdoc/evaluation/gold_validation.py",
+    "src/vietdoc/evaluation/scalar_ocr.py",
+    "tests/unit/test_data_holdout_source.py"
+  ],
+  "metric_function_ASTs_unchanged": 18,
+  "patch_sha256": "7aed99c48f1fdd793436961b1bbd5c8ab9565a569df8841e4d91daf12e7e3f52",
+  "before_any_final_numeric_score": true
+}

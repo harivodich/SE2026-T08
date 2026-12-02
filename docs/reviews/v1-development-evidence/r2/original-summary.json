@@ -1,0 +1,365 @@
+{
+  "scope": "Complete original DEV80 actualQwen on experimental TRAIN1200 contract-label neuralOCR; immutable numeric floors, all cases kept, not independent final or promotion",
+  "final_access": false,
+  "source_archive_sha256": "712f4925e66df028b747ad6aad167411f7b16054be5d64c7de66d6dd42039e4a",
+  "predictions_sha256": "8d66030494857e76d893e34822155c699e47523d17ad59dba890bcfa35fcac5e",
+  "evaluator_source_sha256": "9def385f25094696201673756e94221b55cae426bbd6db08095cc1520f7217b7",
+  "results": {
+    "raw": {
+      "receipt": {
+        "metrics": {
+          "raw_schema_validity": {
+            "numerator": 40,
+            "denominator": 40,
+            "value": 1.0
+          },
+          "present_scalar_em": {
+            "value": 1.0,
+            "numerator": 82,
+            "denominator": 82,
+            "support": 82,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 82
+            },
+            "zero_denominator": "null"
+          },
+          "total_em": {
+            "value": 1.0,
+            "numerator": 20,
+            "denominator": 20,
+            "support": 20,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 20
+            },
+            "zero_denominator": "null"
+          },
+          "matched_cell_accuracy": {
+            "numerator": 1193,
+            "denominator": 1259,
+            "value": 0.9475774424146147,
+            "support": 1288,
+            "exclusions": {
+              "obscured": 552,
+              "unlabeled": 0,
+              "unmatched_labeled_cells": 29
+            },
+            "zero_denominator": "null"
+          },
+          "exact_row_accuracy": {
+            "numerator": 175,
+            "denominator": 184,
+            "value": 0.9510869565217391,
+            "support": 184,
+            "exclusions": {
+              "partial_rows": 184
+            },
+            "zero_denominator": "null"
+          }
+        },
+        "gates": {
+          "raw_schema_validity": {
+            "value": 1.0,
+            "minimum": 0.98,
+            "pass_": true
+          },
+          "present_scalar_em": {
+            "value": 1.0,
+            "minimum": 0.85,
+            "pass_": true
+          },
+          "total_em": {
+            "value": 1.0,
+            "minimum": 0.95,
+            "pass_": true
+          },
+          "matched_cell_accuracy": {
+            "value": 0.9475774424146147,
+            "minimum": 0.85,
+            "pass_": true
+          },
+          "exact_row_accuracy": {
+            "value": 0.9510869565217391,
+            "minimum": 0.75,
+            "pass_": true
+          }
+        },
+        "accounting": {
+          "gold_samples": 40,
+          "prediction_records": 40,
+          "outcomes": {
+            "ok": 40
+          },
+          "unknown_ids": []
+        }
+      },
+      "invoice": {
+        "metrics": {
+          "raw_schema_validity": {
+            "numerator": 40,
+            "denominator": 40,
+            "value": 1.0
+          },
+          "present_scalar_em": {
+            "value": 0.987012987012987,
+            "numerator": 152,
+            "denominator": 154,
+            "support": 154,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 154
+            },
+            "zero_denominator": "null"
+          },
+          "total_em": {
+            "value": 1.0,
+            "numerator": 20,
+            "denominator": 20,
+            "support": 20,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 20
+            },
+            "zero_denominator": "null"
+          },
+          "matched_cell_accuracy": {
+            "numerator": 1234,
+            "denominator": 1288,
+            "value": 0.9580745341614907,
+            "support": 1288,
+            "exclusions": {
+              "obscured": 552,
+              "unlabeled": 0,
+              "unmatched_labeled_cells": 0
+            },
+            "zero_denominator": "null"
+          },
+          "exact_row_accuracy": {
+            "numerator": 177,
+            "denominator": 184,
+            "value": 0.9619565217391305,
+            "support": 184,
+            "exclusions": {
+              "partial_rows": 184
+            },
+            "zero_denominator": "null"
+          }
+        },
+        "gates": {
+          "raw_schema_validity": {
+            "value": 1.0,
+            "minimum": 0.98,
+            "pass_": true
+          },
+          "present_scalar_em": {
+            "value": 0.987012987012987,
+            "minimum": 0.85,
+            "pass_": true
+          },
+          "total_em": {
+            "value": 1.0,
+            "minimum": 0.95,
+            "pass_": true
+          },
+          "matched_cell_accuracy": {
+            "value": 0.9580745341614907,
+            "minimum": 0.85,
+            "pass_": true
+          },
+          "exact_row_accuracy": {
+            "value": 0.9619565217391305,
+            "minimum": 0.75,
+            "pass_": true
+          }
+        },
+        "accounting": {
+          "gold_samples": 40,
+          "prediction_records": 40,
+          "outcomes": {
+            "ok": 40
+          },
+          "unknown_ids": []
+        }
+      }
+    },
+    "verified": {
+      "receipt": {
+        "metrics": {
+          "raw_schema_validity": {
+            "numerator": 40,
+            "denominator": 40,
+            "value": 1.0
+          },
+          "present_scalar_em": {
+            "value": 1.0,
+            "numerator": 82,
+            "denominator": 82,
+            "support": 82,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 82
+            },
+            "zero_denominator": "null"
+          },
+          "total_em": {
+            "value": 1.0,
+            "numerator": 20,
+            "denominator": 20,
+            "support": 20,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 20
+            },
+            "zero_denominator": "null"
+          },
+          "matched_cell_accuracy": {
+            "numerator": 908,
+            "denominator": 912,
+            "value": 0.9956140350877193,
+            "support": 1288,
+            "exclusions": {
+              "obscured": 552,
+              "unlabeled": 0,
+              "unmatched_labeled_cells": 376
+            },
+            "zero_denominator": "null"
+          },
+          "exact_row_accuracy": {
+            "numerator": 175,
+            "denominator": 184,
+            "value": 0.9510869565217391,
+            "support": 184,
+            "exclusions": {
+              "partial_rows": 184
+            },
+            "zero_denominator": "null"
+          }
+        },
+        "gates": {
+          "raw_schema_validity": {
+            "value": 1.0,
+            "minimum": 0.98,
+            "pass_": true
+          },
+          "present_scalar_em": {
+            "value": 1.0,
+            "minimum": 0.85,
+            "pass_": true
+          },
+          "total_em": {
+            "value": 1.0,
+            "minimum": 0.95,
+            "pass_": true
+          },
+          "matched_cell_accuracy": {
+            "value": 0.9956140350877193,
+            "minimum": 0.85,
+            "pass_": true
+          },
+          "exact_row_accuracy": {
+            "value": 0.9510869565217391,
+            "minimum": 0.75,
+            "pass_": true
+          }
+        },
+        "accounting": {
+          "gold_samples": 40,
+          "prediction_records": 40,
+          "outcomes": {
+            "ok": 40
+          },
+          "unknown_ids": []
+        }
+      },
+      "invoice": {
+        "metrics": {
+          "raw_schema_validity": {
+            "numerator": 40,
+            "denominator": 40,
+            "value": 1.0
+          },
+          "present_scalar_em": {
+            "value": 0.987012987012987,
+            "numerator": 152,
+            "denominator": 154,
+            "support": 154,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 154
+            },
+            "zero_denominator": "null"
+          },
+          "total_em": {
+            "value": 1.0,
+            "numerator": 20,
+            "denominator": 20,
+            "support": 20,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 20
+            },
+            "zero_denominator": "null"
+          },
+          "matched_cell_accuracy": {
+            "numerator": 913,
+            "denominator": 917,
+            "value": 0.9956379498364231,
+            "support": 1288,
+            "exclusions": {
+              "obscured": 552,
+              "unlabeled": 0,
+              "unmatched_labeled_cells": 371
+            },
+            "zero_denominator": "null"
+          },
+          "exact_row_accuracy": {
+            "numerator": 174,
+            "denominator": 184,
+            "value": 0.9456521739130435,
+            "support": 184,
+            "exclusions": {
+              "partial_rows": 184
+            },
+            "zero_denominator": "null"
+          }
+        },
+        "gates": {
+          "raw_schema_validity": {
+            "value": 1.0,
+            "minimum": 0.98,
+            "pass_": true
+          },
+          "present_scalar_em": {
+            "value": 0.987012987012987,
+            "minimum": 0.85,
+            "pass_": true
+          },
+          "total_em": {
+            "value": 1.0,
+            "minimum": 0.95,
+            "pass_": true
+          },
+          "matched_cell_accuracy": {
+            "value": 0.9956379498364231,
+            "minimum": 0.85,
+            "pass_": true
+          },
+          "exact_row_accuracy": {
+            "value": 0.9456521739130435,
+            "minimum": 0.75,
+            "pass_": true
+          }
+        },
+        "accounting": {
+          "gold_samples": 40,
+          "prediction_records": 40,
+          "outcomes": {
+            "ok": 40
+          },
+          "unknown_ids": []
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "status": "PASS",
+  "document_id": "c2557d24-402f-40d0-bc35-74fa99d6676c",
+  "app_js_sha256": "c785648e8f51da45f31c1158e8f8430854a89f998d6124d600608f6bd23b4bf2",
+  "checks": [
+    "no-geometry-no-overlay",
+    "persisted-HTML-escaped-after-reload",
+    "missing-CSRF-403",
+    "stale-save-409-head-unchanged"
+  ],
+  "statuses": {
+    "csrf": 403,
+    "stale": 409
+  },
+  "provider": "demo fixture",
+  "database": "H2",
+  "scope": "Real browser and HTTP checks only; not native OCR/Qwen/PostgreSQL/model-quality evidence",
+  "owned_app_stopped": true,
+  "jar_sha256": "d5356dd66f6c0b25967b05cbad976e74c333987da2070422899e4a36cd791a6a"
+}

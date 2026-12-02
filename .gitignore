@@ -44,6 +44,7 @@ web/coverage/
 .vite/
 coverage/
 playwright-report/
+.playwright-cli/
 test-results/
 
 # Java build output and local runtime data
