@@ -12,6 +12,8 @@ import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -80,6 +82,24 @@ class WorkflowIntegrationTest {
     assertNotNull(c);
     assertTrue(jobs.complete(c, ai.extract(c)));
     return documents.get(d.id(), owner.id());
+  }
+
+  @Test
+  void newlyQueuedJobsAreImmediatelyClaimable() throws Exception {
+    for (int i = 0; i < 50; i++) {
+      var document = documents.upload(owner.id(), sample("receipt", "png"), "receipt", Store.id());
+      var job = jobs.create(document.id(), owner.id(), Store.id());
+      var claim = jobs.claim(job.id());
+      if (claim == null) {
+        String observed = new TransactionTemplate(tm).execute(status -> {
+          var row = store.job(job.id(), false);
+          return "state=" + row.state + ", due=" + row.nextAttemptAt + ", now=" + Instant.now()
+              + ", active=" + store.locked(document.id()).activeJobId + ", job=" + job.id();
+        });
+        fail("A new queued job acquired an unexpected delay: " + observed);
+      }
+      assertTrue(jobs.complete(claim, ai.extract(claim)));
+    }
   }
 
   List<String> rowIds(DocumentService.DocumentView d) {
@@ -363,6 +383,36 @@ class WorkflowIntegrationTest {
     assertEquals("APPROVED", approve(corrected).head().state());
     assertTrue(documents.runs(uploaded.id(), owner.id()).items().get(0).result()
         .path("payload").path("total_amount").isNull());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"COLUMN_ROLES_INFERRED", "OCR_SCALAR_RECOVERED"})
+  void modelAssistedValuesRequireExplicitReviewAndWarningAcknowledgement(String code) throws Exception {
+    String path = code.equals("COLUMN_ROLES_INFERRED") ? "/items" : "/total_amount";
+    String warningId = code + ":" + path;
+    var uploaded = documents.upload(owner.id(), sample("receipt", "png"), "receipt", Store.id());
+    var job = jobs.create(uploaded.id(), owner.id(), Store.id());
+    var claim = jobs.claim(job.id());
+    ObjectNode prediction = ai.extract(claim).deepCopy();
+    ObjectNode warning = ((ArrayNode) prediction.path("issues")).addObject();
+    warning.put("id", warningId);
+    warning.put("code", code);
+    warning.put("severity", "warning");
+    warning.putArray("paths").add(path);
+    warning.put("message", "Giá trị có hỗ trợ từ mô hình/OCR; cần đối chiếu trước khi duyệt.");
+    assertTrue(jobs.complete(claim, prediction));
+    var document = documents.get(uploaded.id(), owner.id());
+    List<String> ids = warnings(document);
+    assertTrue(ids.contains(warningId));
+    List<String> withoutInferred = ids.stream()
+        .filter(id -> !id.equals(warningId)).toList();
+    assertEquals("REVIEW_CONFIRMATION_REQUIRED", assertThrows(ApiException.class, () ->
+        review.approve(document.id(), owner.id(), new Requests.Approve(
+            document.headRevisionId(), document.version(), true, withoutInferred, "Đã xem"))).code);
+    assertEquals("REVIEW_CONFIRMATION_REQUIRED", assertThrows(ApiException.class, () ->
+        review.approve(document.id(), owner.id(), new Requests.Approve(
+            document.headRevisionId(), document.version(), false, ids, "Đã xem cảnh báo"))).code);
+    assertEquals("APPROVED", approve(document).head().state());
   }
 
   @Test
