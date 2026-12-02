@@ -1,0 +1,19 @@
+{
+  "status": "PASS",
+  "actual_native_provider": true,
+  "candidate_id": "v1-r4-observed-header-dev",
+  "source_sha": "c3f95a0df38291c52fcfdf2f45bd716256234bfe",
+  "jar_sha256": "d5356dd66f6c0b25967b05cbad976e74c333987da2070422899e4a36cd791a6a",
+  "document_id": "bbd6a987-8626-49b0-a81d-dd96564b6bd9",
+  "export_id": "ff5c7dfd-5cc5-4836-b438-07c9eaaee797",
+  "export_sha256": "23392d8d75a5623ef6eff5a3c10813e66b3df9432d990e9c262427659878c9e8",
+  "checks": [
+    "native-upload",
+    "edit-revision",
+    "rerun-preserves-head",
+    "adopt-revision",
+    "history-read-only",
+    "required-field-blocks-approval",
+    "approve-export"
+  ]
+}
