@@ -1,54 +1,125 @@
 # VietDoc
 
-Trích xuất và kiểm duyệt receipt/invoice tiếng Việt một trang: ảnh/PDF → OCR → extraction → validation → người dùng sửa/duyệt → JSON.
+Ứng dụng trích xuất và kiểm duyệt chứng từ tiếng Việt: **ảnh/PDF → OCR → trích xuất trường và dòng hàng → người dùng kiểm tra, sửa, duyệt → xuất JSON**.
 
-## Trạng thái và stack
+Phạm vi V1: receipt/invoice một trang, chữ in, tối đa 30 dòng hàng. Người dùng chọn loại chứng từ khi tải lên. Không hỗ trợ chữ viết tay, PDF nhiều trang hoặc loại thứ ba.
 
-Ứng dụng dùng Java 17/Spring Boot/Thymeleaf cho giao diện, phân quyền, revision, duyệt và xuất dữ liệu; PostgreSQL lưu business state và durable jobs. Python cung cấp OCR tiếng Việt và extraction riêng qua private HTTP compute. Model Qwen3-1.7 B nhận văn bản cùng vị trí từ OCR; không nhận ảnh trực tiếp. Data generator, training và evaluator chạy offline, tách khỏi business database.
+## Bản V1 và bằng chứng
 
-Luồng native receipt/invoice, sửa/nhận candidate, lịch sử, duyệt/xuất, restart và backup/restore đã có bộ nghiệm thu thực thi. Kiểm thử ứng dụng và chất lượng model là hai cổng riêng: CI xanh hoặc chạy được demo không đồng nghĩa đạt final. Xem [CI/release gates](docs/cicd.md) và [chính sách confidence](docs/reviews/v1-confidence-policy.md). Kết quả dev và tài nguyên đo thực tế ở [báo cáo phát triển V1](docs/reviews/v1-development-report.md).
+[PR111](https://github.com/harivodich/SE2026-T08/pull/111) đã được Lead merge vào `main` bằng merge commit `62d11dca785b432186cd6eb0958eb01293c6ae86`. Đây là bản source phát hành; chưa triển khai dịch vụ công khai. [CI sau merge](https://github.com/harivodich/SE2026-T08/actions/runs/46960869935) đã đạt 18/18 jobs ở attempt 3. Hai lượt trước lỗi tải Maven trước khi test; log được giữ. [Kiểm chứng main](docs/reviews/v1-main-postmerge-verification.json) ghi clone mới, ancestry và hai luồng browser với model thật.
 
-**Final R5 đạt 10/10 ngưỡng nghiệm thu V1** trên200 chứng từ gốc/800 biến thể synthetic độc lập với dữ liệu phát triển: schema/scalar/total100% ở cả hai loại; dòng đúng đủ5 ô đạt83,99%receipt/81,01%invoice. [Báo cáo R5](docs/reviews/v1-final-r5-report.md), [model card](docs/reviews/v1-model-card.md), [thẻ dữ liệu](docs/reviews/v1-dataset-card.md) và [acceptance packet](docs/reviews/v1-acceptance/index.json) giữ số đếm, nguồn và giới hạn. Owner review/merge cùng main release vẫn là bước riêng; chưa deploy.
+Final R5 đạt **10/10 ngưỡng đã chốt**, trên 200 chứng từ gốc/800 biến thể synthetic thuộc bốn bố cục chưa dùng để phát triển. Hai loại đều đạt schema/scalar/tổng tiền 100%; dòng có đủ năm ô đúng đạt 83,99% receipt và 81,01% invoice. Các biến thể cùng chứng từ có tương quan, không phải 800 chứng từ độc lập. Xem [R5](docs/reviews/v1-final-r5-report.md), [model card](docs/reviews/v1-model-card.md), [dataset card](docs/reviews/v1-dataset-card.md) và [acceptance packet](docs/reviews/v1-acceptance/index.json).
 
-Các final [đầu4/10](docs/reviews/v1-final-report.md), [R2 8/10](docs/reviews/v1-final-r2-report.md), [R3 8/10](docs/reviews/v1-final-r3-report.md) và[R4 invalid-unopened](docs/reviews/v1-final-r4-preflight-and-r5-plan.md) giữ nguyên. Điểm synthetic không chứng minh mọi hóa đơn thực tế đều đúng. Confidence vẫn null/flags, bắt buộc kiểm trước duyệt; CPU16 GB/GPUcontainer/p95 toànpipeline ≤5 giây chưa nghiệm thu.
+Các lượt [R1](docs/reviews/v1-final-report.md), [R2](docs/reviews/v1-final-r2-report.md), [R3](docs/reviews/v1-final-r3-report.md) và [R4 chưa mở](docs/reviews/v1-final-r4-preflight-and-r5-plan.md) giữ nguyên. Điểm synthetic không bảo đảm mọi chứng từ thực tế đều đúng. Confidence vẫn null/flags, bắt buộc kiểm trước duyệt. CPU/RAM 16 GB, suy luận trong GPU container và p95 toàn pipeline ≤ 5 giây **chưa được nghiệm thu**.
 
-UI Thymeleaf được người dùng chọn. Chi tiết job/transport/persistence được đề xuất trong [ADR-0009](docs/adr/0009-java-python-thymeleaf.md), cần Lead duyệt; không đổi Proposed thành Accepted vì đã có docs.
+## Chọn cách chạy
 
-## Mở đúng hướng dẫn
+| Chế độ | Chuẩn bị | Mục đích |
+|---|---|---|
+| Demo local | Git, JDK 17; Maven Wrapper tải Maven/dependencies lần đầu | Thử giao diện bằng fixture và H2; không chạy OCR/model thật |
+| Model V1 | Linux, JDK 17, PostgreSQL 16, Python 3.12, GPU/runtime và hai gói model private đã kiểm hash | OCR/Qwen thật, review/approve/export qua Java |
 
-| Cần làm | Đọc |
-|---|---|
-| Quy ước | [AGENTS](AGENTS.md), [SPEC ngay folder](SPEC.md) |
-| Phạm vi/approval | [Scope](specs/scope.md), [policy](specs/approval-policy.md) |
-| Kiến trúc/cấu trúc | [Architecture](docs/architecture.md), [source target](docs/source-structure.md) |
-| Java ↔ Python | [Schemas](specs/contracts/README.md), [private compute protocol](specs/contracts/compute-api.md) |
-| Giao việc từng người | [Team index](docs/team/README.md), [workflow/gates](docs/team/workflow.md) |
-| Java Backend/UI | [backend SPEC](backend/SPEC.md), [Backend roadmap](docs/team/backend.md) |
-| Python AI/Data | [Python README](src/vietdoc/README.md), SPEC trong module |
-| UML | [10 UML views](docs/uml/README.md) |
-| Quyết định/Git | [ADR index](docs/adr/README.md), [Git Flow](docs/git-flow.md) |
-| Evidence của lượt redesign | [Review/verification](docs/reviews/architecture-redesign-2026-10-07.md) |
-| Đối chiếu bản cũ | [Snapshot v1](docs/design/v1/README.md), không active stack |
+Môi trường model đã kiểm: Linux, RTX 3060 12 GB, RAM host 64 GB, Torch 2.14.1+cu126. Clone Git không chứa weights; máy học tập không GPU có thể dùng demo.
 
-## Scope và bất biến
+## 1. Clone và chạy demo
 
-Receipt/invoice, chữ in, một trang, selected type,≤30rows; money/quantity decimal strings, thiếu/mơ hồ null+issue. Prediction/revisions bất biến; save/adopt append draft, stale409; approve exact current head; export explicit approved revision, stable bytes/hash. Rerun candidate không ghi đè edits. Synthetic/sample đã audit; no real PII/raw dataset/weights in Git.
+1. Clone `main`, không dùng shallow clone nếu cần toàn bộ lịch sử:
 
-## Bắt đầu
+   ```powershell
+   git clone --branch main https://github.com/harivodich/SE2026-T08.git
+   cd SE2026-T08
+   java -version
+   ```
 
-1. Clone repository và mở checkout cần kiểm tra. Công việc tích hợp nằm trên `develop`; `main` chỉ nhận bản release đã nghiệm thu theo [Git Flow](docs/git-flow.md).
-2. Với Java 17, chạy demo trên PowerShell:
+   Cần JDK 17 và `JAVA_HOME` đúng; repo private cần quyền GitHub của nhóm.
+
+2. Chạy từ repository root trên PowerShell:
 
    ```powershell
    cd backend
-   .\mvnw.cmd test
    .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=demo"
    ```
 
-3. Mở `http://localhost:8080/`, dùng tài khoản local `demo / demo-change-me`, tải [ảnh receipt mẫu](samples/receipt-demo.png), sửa dữ liệu rồi duyệt và xuất JSON. Profile `demo` dùng H2 và kết quả giả lập để kiểm tra workflow; không chạy OCR/model thật.
-4. Để dùng PostgreSQL và private compute thật, làm theo [Backend README](backend/README.md), [Python README](src/vietdoc/README.md) và [hướng dẫn model/config](src/vietdoc/ml/configs/README.md). Cần release model/OCR có manifest đã kiểm hash, runtime riêng và shared attempt volume. Không đưa weights, token hay dữ liệu runtime vào Git.
-5. Python environments tách theo nhiệm vụ: `data` cho generator/evaluator, `ai1-ocr` cho OCR, `train` cho training, `serve` cho API; candidate có schema decoder dùng thêm `grammar`. Các extra không thay thế việc kiểm tương thích/runtime và chất lượng model. Commands kiểm tra từng phần ở [CI/CD](docs/cicd.md).
+   Linux/macOS dùng `bash mvnw spring-boot:run -Dspring-boot.run.profiles=demo` trong `backend/`. Lần đầu cần Internet để tải Maven/dependencies. Không cần chạy lại toàn bộ tests để mở demo.
 
-Working roots: `backend/` Java; `src/vietdoc/` AI/Data; `tests/` Python/shared/E2E; `infra/` deploy config. `web/`, `migrations/` và Python business scaffold cũ có SPEC legacy; không viết implementation mới tại đó. Giữ chúng để đối chiếu, chưa xóa.
+3. Mở [http://localhost:8080/](http://localhost:8080/), đăng nhập `demo` / `demo-change-me`. Tài khoản chỉ dành cho local. Cổng bận thì đặt `$env:SERVER_PORT="8081"` trước khi chạy và mở cổng tương ứng.
 
-Dataset/model/runtime/secret/cache/build outputs bị ignore; tiny fictional fixtures/manifests phải review trước commit. Snapshot v1 bất biến. Docs/schema/UML checks không chứng minh app/model đã chạy; xem verification report mới.
+4. Chọn receipt, tải [receipt-demo.png](samples/receipt-demo.png); thử invoice bằng [invoice-demo.pdf](samples/invoice-demo.pdf). Mẫu là dữ liệu hư cấu. Demo dùng kết quả fixture để thử workflow, không đo chất lượng OCR.
+
+5. Dừng bằng `Ctrl+C`. H2 và file nằm trong `backend/runtime/`, được giữ qua restart. Không xóa khi cần giữ dữ liệu.
+
+### Demo bằng Docker
+
+Từ repository root, khi Docker đã có sẵn:
+
+```powershell
+docker build -f backend/Dockerfile -t vietdoc-web:v1 .
+docker volume create vietdoc-demo-data
+docker run --rm --name vietdoc-demo -p 127.0.0.1:8080:8080 -e SPRING_PROFILES_ACTIVE=demo -v vietdoc-demo-data:/data vietdoc-web:v1
+```
+
+Volume giữ dữ liệu sau khi container dừng. Đây vẫn là H2/fixture; không mở cổng demo ra Internet.
+
+## 2. Dùng giao diện từ tải lên đến xuất JSON
+
+1. **Tải chứng từ:** chọn đúng receipt/invoice và một file PNG/JPEG/PDF một trang. Giới hạn upload 20 MB, ảnh 20 triệu pixel; file lỗi hoặc PDF nhiều trang bị từ chối.
+2. **Chờ xử lý:** theo dõi job chờ/chạy/thành công hoặc lỗi. Model thật còn cần render/OCR/extraction; không có cam kết hoàn tất trong 5 giây. Xem mã lỗi trước khi thử lại.
+3. **Đối chiếu:** xem ảnh canonical và vùng nguồn nếu có. Thiếu/mơ hồ giữ null và cảnh báo. Bảng bị cắt tiêu đề có thể giữ ô khớp OCR với cảnh báo vai trò cột do model suy luận; phải kiểm lại.
+4. **Sửa và lưu:** chỉnh scalar/dòng hàng, nhập lý do khi cần; chờ báo tự lưu thành công trước khi chuyển tài liệu. Sửa tạo revision mới, không đổi prediction gốc. Tiền/số lượng lưu bằng decimal strings.
+5. **Xung đột:** nếu tài liệu đổi ở tab khác, tải lại bản hiện tại rồi áp dụng phần sửa cần giữ. HTTP 409 bảo vệ bản mới; bấm lặp không bỏ qua được.
+6. **Chạy lại:** rerun tạo candidate, giữ nguyên bản đang sửa. Chỉ nhận candidate sau khi đối chiếu; xem lịch sử revision ở chế độ chỉ đọc.
+7. **Duyệt:** bổ sung mọi trường bắt buộc, xác nhận đã review và đánh dấu cảnh báo đã đọc. Lỗi blocking chặn duyệt; xử lý model thành công không tự duyệt.
+8. **Xuất JSON:** xuất revision đã duyệt. Cùng revision/exporter version cho cùng bytes/checksum. Sửa tiếp tạo revision mới, cần duyệt lại để xuất bản mới. Đăng xuất khi xong.
+
+## 3. Chạy OCR/model thật
+
+Làm theo [Backend README — PostgreSQL và model thật](backend/README.md#chạy-v1-với-postgresql-và-model-thật): khôi phục runtime, cài môi trường, tạo token, chạy Python/Java, kiểm readiness, thử hai loại chứng từ và dừng process.
+
+Nhận riêng hai archive từ Lead; không có trong Git:
+
+| Tệp | SHA-256 |
+|---|---|
+| `VietDoc-V1-candidate-runtime-kit.tar.gz` | `731a99a4a814f06e26c5dfea1e3049ad4bcad7fc8833cd0742d96560e086af33` |
+| `VietDoc-V1-source31-runtime-overlay.tar.gz` | `9a58d63bc516d4d6aa29f3d3bdb34f489d7ac11bffcbb3acec064ee7cbc2f31c` |
+
+Không cần fine-tune lại để dùng V1. Giữ base revision, adapter, OCR/profile, config và hash trong [runtime handoff](docs/reviews/v1-runtime-handoff.md). CLI mặc định B0/artifact v1; V1 phải chọn rõ Qwen/artifact v2/schema decoder.
+
+## 4. Lỗi thường gặp
+
+| Hiện tượng | Kiểm tra/cách xử lý |
+|---|---|
+| Không mở được trang | Giữ terminal Java đang chạy, xem log khởi động/`SERVER_PORT`, thử `/health/live` đúng cổng |
+| Maven không tải được | Kiểm mạng tới Maven Central, proxy, log; thử lại khi kết nối phục hồi. Không sửa test/đổi pin để bỏ qua |
+| Đổi seed nhưng không đăng nhập được | Seed chỉ tạo username chưa có; đổi `SEED_PASSWORD` không reset user cũ. Kiểm tài khoản/DB, không xóa database |
+| Liveness 200 nhưng Python readiness 503 | Process sống nhưng release/runtime chưa sẵn sàng. Kiểm manifest, weights, dependency, SHA; không chuyển fixture để che lỗi |
+| Job lỗi HTTP compute | Hai service phải cùng token/manifest, URL kết thúc `/internal/v1/compute`, cùng thư mục attempts |
+| Không thấy vùng nguồn | Geometry có thể unavailable; không tự tạo tọa độ. Xem canonical của đúng revision/run |
+| Không duyệt được | Kiểm trường bắt buộc, blocker, xác nhận review/cảnh báo và current revision |
+| Hết GPU/RAM | Dùng host phù hợp; chỉ dừng process của mình. Demo là chế độ riêng, không phải fallback inference |
+
+## 5. Kiến trúc và tài liệu
+
+Java 17/Spring Boot/Thymeleaf giữ phân quyền, PostgreSQL durable jobs, revisions, duyệt/export. Python private compute chạy preprocess → OCR → Qwen3-1.7B + adapter → chuẩn hóa/đối chiếu evidence. Qwen nhận text/vị trí OCR, không nhận ảnh trực tiếp; Python không có credential business DB.
+
+Java kiểm correlation/path/hash/dimensions, promote assets sang committed storage trước completion. Python attempts và Java storage là hai vùng riêng. Không có nguồn thì không tự điền value/bbox/confidence. Xem [scope](specs/scope.md), [approval policy](specs/approval-policy.md), [compute protocol](specs/contracts/compute-api.md), [confidence policy](docs/reviews/v1-confidence-policy.md).
+
+| Cần tra | Tài liệu |
+|---|---|
+| CI, required gates, release/rollback | [CI/CD](docs/cicd.md) |
+| Native Java→PG→OCR/Qwen→browser, restore | [Báo cáo phát triển](docs/reviews/v1-development-report.md) |
+| Python extras/OCR | [Python README](src/vietdoc/README.md) |
+| Docker và phạm vi đã kiểm | [Infrastructure](infra/README.md) |
+| Source/kiến trúc | [Source structure](docs/source-structure.md), [architecture](docs/architecture.md), [ADR](docs/adr/README.md), [UML](docs/uml/README.md) |
+| Làm việc nhóm | [Team index](docs/team/README.md), [workflow](docs/team/workflow.md), [Git Flow](docs/git-flow.md) |
+
+Source active: `backend/`, `src/vietdoc/`, `tests/`, `infra/`. `web/`, `migrations/` và Python business scaffold là legacy; [snapshot thiết kế](docs/design/v1/README.md) giữ làm lịch sử. Không commit token, dataset gốc, weights, runtime storage hoặc thông tin cá nhân.
+
+### Lịch sử sau clone
+
+```bash
+git log --oneline --graph --decorate main
+git rev-list --count main
+git rev-list --no-merges --count main
+```
+
+Clone thường tại `62d11dc` có 257 commit reachable trên `main`, gồm 207 commit không phải merge; cả 73 SHA trong kiểm kê gốc là tổ tiên của `main`. Số tăng khi có commit mới, không phải số PR. Repo dùng merge commit, tắt squash/rebase và không tự xóa branch; không cần rewrite lịch sử.
