@@ -6,7 +6,7 @@ from decimal import Decimal, InvalidOperation
 from vietdoc.pipeline.extraction.baseline import _label, _normalize, _table_scalar
 from vietdoc.pipeline.extraction.evidence_adapter import BoundEvidence
 from vietdoc.pipeline.extraction.ocr_input import BaselineError, norm, same_visual_row, horizontally_separate, snapshot_page
-from vietdoc.pipeline.extraction.table import HEADERS, HEADER_ALIASES, NUMBER, table_rows
+from vietdoc.pipeline.extraction.table import HEADERS, HEADER_ALIASES, NUMBER, table_layout
 
 SCALAR_ALIASES = {"phải trả": "total_amount", "điểm bán": "merchant_name",
                   "nơi bán": "merchant_address", "lúc": "transaction_time",
@@ -89,10 +89,12 @@ def verify(payload, page, prepared):
     payload = deepcopy(payload)
     matcher = BoundEvidence(page, prepared) if prepared is not None else None
     layout_failed = False
+    layout = None
     try:
         mapped = replace(source, blocks=tuple(replace(b, text=HEADER_ALIASES.get(norm(b.text), b.text)) for b in source.blocks))
-        rows, located = table_rows(mapped, lambda text: _table_scalar(text) or
-                                   norm(text.partition(":")[0]) in SCALAR_ALIASES)
+        layout = table_layout(mapped, lambda text: _table_scalar(text) or
+                              norm(text.partition(":")[0]) in SCALAR_ALIASES)
+        rows, located = layout.rows, layout.located
     except BaselineError:
         rows, located = [], False
         layout_failed = True
@@ -111,10 +113,12 @@ def verify(payload, page, prepared):
                            message=("Vai trò cột do mô hình suy luận; cần đối chiếu chứng từ trước khi duyệt."
                                     if code == 'COLUMN_ROLES_INFERRED' else
                                     "Giá trị được khôi phục từ nhãn OCR; cần đối chiếu chứng từ trước khi duyệt."
-                                    if code == 'OCR_SCALAR_RECOVERED' else "OCR evidence requires source review.")))
+                                    if code == 'OCR_SCALAR_RECOVERED' else
+                                    "Dòng hàng được khôi phục từ bảng OCR có tiêu đề; cần đối chiếu trước khi duyệt."
+                                    if code == 'OCR_TABLE_RECOVERED' else "OCR evidence requires source review.")))
 
     def field(path, key, target, choices, reason="FIELD_UNSUPPORTED", require_unique_scope=False,
-              inferred=False, recovered_match=None):
+              inferred=False, recovered_match=None, table_recovered=False):
         value = target[key]
         matches = [(raw, blocks) for raw, blocks in choices if value is not None and _equal(key, value, raw)]
         flags = ["CONFIDENCE_UNCALIBRATED", "MODEL_VALUE_UNVERIFIED"]
@@ -137,9 +141,13 @@ def verify(payload, page, prepared):
             raw, blocks = selected
             if recovered_match is not None:
                 # Bind the actual full block, never invent a substring rectangle.
-                meta.update(recovered_match, raw_value=raw, evidence_text=blocks[0].text)
-                flags.extend(('OCR_SCALAR_RECOVERED', 'SOURCE_REGION_FULL_BLOCK'))
-                issue('OCR_SCALAR_RECOVERED', path)
+                meta.update(recovered_match, path=path, raw_value=raw, evidence_text=blocks[0].text)
+                if table_recovered:
+                    flags.append('OCR_TABLE_RECOVERED')
+                    issue('OCR_TABLE_RECOVERED', '/items')
+                else:
+                    flags.extend(('OCR_SCALAR_RECOVERED', 'SOURCE_REGION_FULL_BLOCK'))
+                    issue('OCR_SCALAR_RECOVERED', path)
             elif matcher is not None:
                 match = matcher(path, raw, tuple(b.block_id for b in blocks))
                 if match["source_regions"]:
@@ -231,7 +239,7 @@ def verify(payload, page, prepared):
                 for blocks in row.values():
                     for block in blocks:
                         source_claims.setdefault(block.block_id, set()).add(idx)
-    accepted = []
+    accepted_by_row = {}
     for original_index, (item, (candidates, requires_corroboration, matched_rows)) in enumerate(zip(payload["items"], candidates_by_item)):
         if (len(candidates) != 1 or claims[candidates[0][0]] != 1
                 or (requires_corroboration and candidates[0][0] not in matched_rows)
@@ -243,22 +251,50 @@ def verify(payload, page, prepared):
             dropped.append({"index": original_index, "code": code})
             issue(code, "/items")
             continue
-        _, row = candidates[0]
+        idx, row = candidates[0]
+        accepted_by_row[idx] = (item, row, original_index)
+    from vietdoc.ml.qwen_table_recovery import COLUMNS, observed_rows
+    recoverable = observed_rows(layout, matcher, lambda text: _role(text) is not None or norm(text) in HEADERS)
+    recovered_cells, item_recoveries = {}, []
+    for idx, (values, matches) in recoverable.items():
+        item, row, original_index = accepted_by_row.get(idx, (dict.fromkeys(COLUMNS), rows[idx], None))
+        changes = {}
+        for key, value in values.items():
+            block = row[key][0]
+            if item.get(key) is None or not _equal(key, item[key], block.text):
+                changes[key] = dict(model_value=item.get(key), observed_text=block.text,
+                                    value=value, ocr_block_ids=[block.block_id])
+                item[key] = value
+                recovered_cells[idx, key] = matches[key]
+        if changes:
+            item_recoveries.append(dict(source_row=idx, model_index=original_index,
+                method='observed-five-header-ocr.v1', fields=changes))
+        accepted_by_row[idx] = (item, row, original_index)
+    accepted = []
+    order = sorted(accepted_by_row) if recoverable else list(accepted_by_row)
+    for idx in order:
+        item, row, _ = accepted_by_row[idx]
         if infer_roles:
             issue('COLUMN_ROLES_INFERRED', '/items')
         index = len(accepted)
         accepted.append(item)
+        for recovery in item_recoveries:
+            if recovery['source_row'] == idx:
+                recovery['path'] = f'/items/{index}'
         for key in item:
             blocks = row.get(key, ())
             choices = [(" ".join(b.text for b in blocks), tuple(blocks))] if key == "description" and blocks else [(b.text, (b,)) for b in blocks]
             field(f"/items/{index}/{key}", key, item, choices, require_unique_scope=True,
-                  inferred=infer_roles)
+                  inferred=infer_roles, recovered_match=recovered_cells.get((idx, key)),
+                  table_recovered=(idx, key) in recovered_cells)
     payload["items"] = accepted
     if infer_roles and accepted:
         states['/items'] = 'present'
     for code in ["MODEL_OUTPUT_REQUIRES_REVIEW", *source.review_flags]:
         issue(code, "/")
     raw_candidates = {"model_output": original, "dropped_items": dropped}
+    if item_recoveries:
+        raw_candidates['item_recoveries'] = item_recoveries
     if recoveries:
         raw_candidates['scalar_recoveries'] = recoveries
     return payload, raw_candidates, metadata, issues, states

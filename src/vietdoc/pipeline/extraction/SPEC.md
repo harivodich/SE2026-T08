@@ -25,7 +25,7 @@ Các hàng dùng vai trò model phải có `COLUMN_ROLE_INFERRED` và issue warn
 trước approve; không tự duyệt. B0 không có fallback suy luận vai trò. Thay đổi này
 không hạ ngưỡng chất lượng hay sửa kết quả final đã mở.
 
-Scalar Qwen dùng policy `schema-canonical-inline-ocr-recovery.v4`: chỉ sau khi raw
+Scalar Qwen giữ quy tắc v4 trong policy mới `schema-canonical-header-ocr-recovery.v5`: chỉ sau khi raw
 model đã qua parse/schema, scalar null hoặc không khớp nguồn mới có thể lấy lại
 giá trị từ đúng một nhãn có giá trị ngay trong cùng block OCR. Chuẩn hóa bằng
 `vi-VND.v2`; giữ nguyên cách viết decimal của giá trị model đã được nguồn hỗ trợ.
@@ -36,7 +36,19 @@ Recovery gắn bằng chứng của **toàn block thật**, không bịa bbox ph
 `SOURCE_REGION_FULL_BLOCK` nêu rõ giới hạn này. `value_origin=prediction`, confidence
 null, flag/issue `OCR_SCALAR_RECOVERED` và yêu cầu review giữ nguyên. Raw model bất
 biến; `raw_candidates.scalar_recoveries` ghi nguồn và giá trị đã khôi phục. Không
-đổi quy tắc ghép hàng/cột hoặc coi output recovery là raw JSON generation.
+coi output recovery là raw JSON generation. Quy tắc scalar không đổi khi thêm recovery bảng.
+
+Recovery bảng v5 chỉ xét bảng có đủ năm vai trò header thực sự quan sát được,
+không trùng/chồng cột, geometry hợp lệ. Ô phải nằm dưới toàn bộ header, cùng
+hàng, tách ngang, không tái dùng block nguồn. Chỉ chuẩn hóa chuỗi OCR quan sát
+được; không tính tiền, suy giá trị thiếu hoặc tạo bbox/confidence. Dòng partial
+vẫn giữ ô đọc được, ô chưa có nguồn để null/unknown. Giữ giá trị model đã khớp
+nguồn và cách viết decimal; ghép theo identity hàng nguồn, không zip theo index.
+`raw_candidates.item_recoveries` giữ attribution nguồn; `OCR_TABLE_RECOVERED`
+là flag/issue warning bắt buộc review trước approve. Raw model/schema metric
+bất biến, không sửa raw JSON lỗi. B0 giữ API table_rows; parser hình học chung
+phải dùng ranh giới header vật lý thay vì thứ tự OCR để chặn nội dung phía trên.
+Đây là thay đổi serving có phiên bản; không biến final đã mở thành kiểm định mới.
 
 ## Workflow và kết quả cần kiểm
 

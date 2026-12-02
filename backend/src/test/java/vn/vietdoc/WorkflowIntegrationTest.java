@@ -386,9 +386,9 @@ class WorkflowIntegrationTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"COLUMN_ROLES_INFERRED", "OCR_SCALAR_RECOVERED"})
+  @ValueSource(strings = {"COLUMN_ROLES_INFERRED", "OCR_SCALAR_RECOVERED", "OCR_TABLE_RECOVERED"})
   void modelAssistedValuesRequireExplicitReviewAndWarningAcknowledgement(String code) throws Exception {
-    String path = code.equals("COLUMN_ROLES_INFERRED") ? "/items" : "/total_amount";
+    String path = code.equals("OCR_SCALAR_RECOVERED") ? "/total_amount" : "/items";
     String warningId = code + ":" + path;
     var uploaded = documents.upload(owner.id(), sample("receipt", "png"), "receipt", Store.id());
     var job = jobs.create(uploaded.id(), owner.id(), Store.id());
