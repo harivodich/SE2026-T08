@@ -1,0 +1,39 @@
+{
+  "status": "PASS",
+  "source_archive_sha256": "71eb86db40f808d6a7ce1540ed3257123eb11f2835d01e5376cad57f64cc41ef",
+  "scope": "Controller disposition for source29 DEV/native candidate qualification only, never independent final/V1/main release or fabricated human acceptance.",
+  "independent_reviews": [
+    {
+      "receipt": "cb413d45f1a9d67f50262560263ffbd28f5099581c862ea48ca3ce7b905524d9",
+      "verdict": "changes-requested",
+      "finding": "Recovery allowed above-header cells",
+      "resolution": "RED reproduced, physical-bound guard, focused tests and exact rerun of DEV replay"
+    },
+    {
+      "receipt": "0eaa34262ce9b83b4bd051a47474b88674b1321db6609727f60a27a23ba72951",
+      "verdict": "insufficient-evidence",
+      "finding_closure": "closed-by-source",
+      "remaining_evidence_gap": "Legacy rendering parity was not injected; controller then verified60samecatalog/geometry/RGB/PNGbytecases against immutable source28, plus native exactsource29PASS"
+    }
+  ],
+  "legacy_rendering_parity_sha256": "3d78e29b03d1383f7c844cd3c584378867ec43d0d6b29427b48507079adb0ec5",
+  "checks": {
+    "AI_tests": 1515,
+    "AI_subtests": 611,
+    "local_skips": 2,
+    "skipped_cases_reran_on_Linux": "2PASS",
+    "Java_warning_cases": 3,
+    "data_tests": 43,
+    "data_subtests": 127,
+    "focused_tests": 739,
+    "focused_subtests": 319,
+    "additional_header_edge_tests": 21
+  },
+  "replay_summary_sha256": "6b63e070d01c8b2ee48842cdac1ccfaf61ada129e9cd15ff652114f9410d2cce",
+  "current_B0_nonregression_sha256": "7520f962b8fd5f0e42ebdf47acc4a7ba289997f97e9ac1554397d8c6021a7da7",
+  "remaining": [
+    "Genuinely new final after candidate/protocol freeze, unchanged10floors",
+    "Exact publication CI and human merge/release acceptance",
+    "GPU/full-model container not tested; native evidence does not establish16GB CPU/p95<=5s"
+  ]
+}
