@@ -177,8 +177,10 @@ class HoldoutSourceTest(unittest.TestCase):
                 aliases = read_json(base/'packet/transfer.json')['leakage']['masked_annotation_hash_aliases']
                 self.assertIn(crop['sample_id'], {entry['sample_id'] for entry in aliases})
                 packed_calls = list(replay.call_args_list)
-                self.assertTrue(any(call.args[1] == source/holdout_packet.MANIFEST for call in packed_calls))
-                self.assertTrue(any(call.args[1] != source/holdout_packet.MANIFEST for call in packed_calls))
+                source_manifest = (source/holdout_packet.MANIFEST).resolve()
+                replayed_manifests = [Path(call.args[1]).resolve() for call in packed_calls]
+                self.assertIn(source_manifest, replayed_manifests)
+                self.assertTrue(any(path != source_manifest for path in replayed_manifests))
                 checked = holdout_packet.verify(base/'packet', base/'received', transfer_sha256=packed['transfer_sha256'])
                 self.assertTrue(checked['verified'])
                 self.assertGreater(replay.call_count, len(packed_calls))
