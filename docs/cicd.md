@@ -11,6 +11,11 @@ PR → main:    các kiểm tra trên + application release checks → ci-gate
 
 PR vào `develop`/`main`, push lên hai branch và manual dispatch đều được xử lý. Không paths filter, nên docs-only PR vẫn có required check. Push lên feature branch không chạy thêm một bản trùng với PR. Manual dispatch chỉ chẩn đoán, không thay check PR. Workflow dispatch cần workflow trên default branch mới được GitHub cho gọi; không tự merge lên main để kích hoạt nút này.
 
+Gate lấy branch authority từ event thật: PR dùng base `develop`/`main`; push hoặc
+manual dispatch chỉ nhận ref `develop`/`main`. Dispatch trên feature/fix branch
+không có ngữ cảnh base PR và bị từ chối, kể cả các job riêng lẻ đã xanh. Không
+đổi environment hoặc ghi status thủ công để gọi lượt đó là required PR check.
+
 ## Jobs và environments
 
 | Job ID | Check hiển thị | Nội dung |
@@ -226,11 +231,25 @@ Candidate pins retain explicit `decoding-profile` when schema-guided generation
 is selected. Unknown decoder profiles, omitted or mismatched browser checks and
 reports from a different candidate/source/JAR fail the release gate.
 
-The packet retains the original D3.2 `quality` report and a separate `raw_schema`
-report. Metric pointers are fixed by `scripts/ci/acceptance.py`; reported ratios
+The packet retains exact D3.2 aggregate counts and a separate `raw_schema`
+report. R5 publishes a projection with all 800 sample identities and the required
+per-type table metrics; document values, raw OCR/model text and per-cell evidence
+stay in the immutable private report, whose original SHA-256 is recorded. This
+projection is not a new scoring run or a substitute for retained raw replay.
+Metric pointers are fixed by `scripts/ci/acceptance.py`; reported ratios
 must match their numerators/denominators, including failed and missing cases.
 The received `final_protocol`, `final_controls`, `final_scores`, `custody`,
 `final_manifest`, `source_inventory` and `ocr_identity` reports must agree on
 hashes, exact sample IDs, document types and the native E2E source/OCR identity.
 These checks bind the received evidence; actual inference and raw replay still
 require the recorded runtime checks and Lead review.
+
+## Snapshot R5 — 03/12/2026
+
+[Final R5](reviews/v1-final-r5-report.md) đạt đủ 10 ngưỡng và
+[packet source-bound](reviews/v1-acceptance/index.json) đã qua validator thực tế.
+Các bước owner review, merge develop/main và hosted release checks vẫn riêng;
+không dùng CI source31 trước publication làm CI của một commit mới. Khi chỉ cập
+nhật báo cáo và fingerprint runtime còn nguyên, giữ lại model/native/Docker/DEV
+evidence đã kiểm thay vì chạy lại inference. Main-only jobs phải chạy trong
+release PR/main thực tế; hai job skip trên development PR không phải main PASS.
