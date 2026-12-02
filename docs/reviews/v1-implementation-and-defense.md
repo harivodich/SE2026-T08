@@ -33,6 +33,15 @@ Tests được kiểm trên snapshot tích hợp; không khẳng định từng 
 | `684038407442` | Dựng wheel source28 và kiểm runtime handoff từ root mới; sửa gói bàn giao thiếu inventory của base. | [Gói và phép khôi phục](v1-runtime-handoff.md), 119 payload wheel và loader/hash checks; #60. |
 | `8d8d580ee141` | Chạy strict positive/negative D22 validation đồng thời trên hai cây file độc lập; kiểm bytes trước khi sửa manifest âm tính. | 10 tests D22 đạt; CI đúng head đạt trên cả Windows 3.11/3.12; #95. |
 
+| `58c70a2f173d` | Lưu exposure ledger R3 để chặn dùng lại dữ liệu đã mở cho final tương lai. | 800 identities/200 gốc, alias cùng bytes bị từ chối; #54. |
+| `881d372ad373` | Hoàn tất đối chiếu thay đổi với bằng chứng và câu hỏi bảo vệ. | Nhật ký implementation; không tính tài liệu là model quality. |
+| `5074125` | Công bố R3 thất bại 8/10 cùng coverage/unmatched; giữ nguyên mười ngưỡng. | Báo cáo R3 và hash báo cáo đầy đủ; #66. |
+| `91874eb` | Dùng ranh giới header vật lý thay thứ tự OCR để chặn dòng phía trên bảng. | Test đỏ từ review và ca upper/lower thực thi; #57/#59. |
+| `79abd96` | Khôi phục ô từ bảng OCR đủ header, nguồn thật, warning và metadata, giữ raw output. | DEV/native/review evidence, normalizer v5; #57/#59. |
+| `3cc8b4b` | Thêm bốn bố cục mới h07/h08, source replay và guard chín ledger cho final tương lai. | 43 tests/127 subtests, 60 ca parity layout cũ; #102. |
+| `a445443` | Khóa quy tắc Git cho năm file source đã kiểm bytes. | Byte identity giữa archive/native và Git; #96. |
+| `354d534` | Lưu đúng bytes source29 vào Git, không đổi logic hoặc khẳng định toàn PR cũ đồng nhất. | Kiểm 195 runtime payload byte-exact; #96. |
+
 ## Kết quả đang có và giới hạn của kết luận
 
 - Snapshot source28: `6c588f4fc0ee41fb1efc63bb4fa5d1d8c11478880d2408a6162bccec25fe0727`.
@@ -166,8 +175,8 @@ bằng chứng chạy model native và giới hạn phần cứng được ghi r
 
 ## Điều kiện còn lại trước khi gọi là V1
 
-1. Khắc phục mất dòng hàng trên DEV, giữ nguyên nguồn OCR và kiểm tra grounding;
-   không dùng R3 đã mở làm kiểm định độc lập của bản sửa.
+1. Bản sửa mất dòng hàng đã kiểm DEV/native; xem [báo cáo](v1-row-recovery-report.md).
+   Không dùng R3 đã mở làm kiểm định độc lập của bản sửa.
 2. Nghiệm thu runtime/source mới và final mới độc lập dưới cùng mười ngưỡng;
    chỉ tạo acceptance index khi đủ 10/10. Giữ mọi báo cáo thất bại.
 3. CI đúng head PR xanh; người sở hữu review/merge develop và release main bằng
