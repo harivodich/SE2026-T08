@@ -67,7 +67,7 @@ def build(root, output, *, seed, bases_per_family, dataset_version, purpose, fon
     """Write a new asset root atomically, with a complete plan before any values."""
     root, output = Path(root).resolve(strict=True), Path(output).absolute()
     require(type(recipe_revision) is int and recipe_revision in (1, 2)
-            and (recipe_revision == 1 or layout_revision in (2,3)), 'unknown source recipe revision')
+            and (recipe_revision == 1 or layout_revision in (2,3,4)), 'unknown source recipe revision')
     require(purpose in ('rehearsal', 'holdout'), 'explicit source purpose required')
     require(type(seed) is int and 0 <= seed < 2**63, 'invalid source seed')
     require(type(bases_per_family) is int and 1 <= bases_per_family <= 50,

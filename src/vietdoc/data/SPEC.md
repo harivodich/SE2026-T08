@@ -121,3 +121,7 @@ identity/hash; không đưa ảnh/gold vào Git. Giữ nguyên bộ ledger của
 lịch sử để replay đúng snapshot, không sửa lịch sử hoặc coi dữ liệu đã lộ là
 untouched. Kiểm structural metadata không thay visual/source QA và quyền mở
 final sau khi candidate/protocol đã khóa.
+
+## Holdout layout revision4
+Revision4 tạo h07/h08 cho mỗi loại: panel metadata giữa/trên và totals footer hai cột; hoặc metadata footer ba cột, totals rail trái và bảng phía trên bên phải. Font18/page/vocabulary/row strata/variants/recipe2 giữ nguyên; revisions1-3 không đổi cách render. Khác luồng bố cục và thứ tự cột, không chỉ đổi tên family. Không dùng fixture bố cục mới để tune/OCR/model trước freeze candidate.
+Custody revision4 bắt buộc chín ledger đã pin: tám ledger R3 cộng ledger của final R3 đã mở. Giữ nguyên bộ ledger/protocol lịch sử để replay các lượt cũ; thiếu/thay ledger mới bị từ chối. QA tiny fixtures không phải final membership, quyền mở final hoặc chứng minh model đạt. Final200gốc chỉ sinh một lần sau candidate+protocol freeze; không reroll/drop hoặc đổi ngưỡng sau khi xem điểm.

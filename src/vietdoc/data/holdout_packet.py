@@ -39,6 +39,10 @@ LEDGER_PINS_R3 = LEDGER_PINS_R2 | {
     '8684a29b425dfc8324cd625c075d511adf18b95e8149b2ed7214098a8da5cb0b',  # R3 DEV80
 }
 
+LEDGER_PINS_R4 = LEDGER_PINS_R3 | {
+    'ded8d2ad519791257b39fe70dcf902fe8d91b86a0f61fe960bb5b662b931272d',  # opened R3 final
+}
+
 
 def _file(root, name):
     _safe_names([name])
@@ -166,9 +170,9 @@ def _inventory(root, purpose):
         plan = manifest.get('plan', {})
         require(isinstance(plan, dict), 'invalid holdout source plan')
         revision = plan.get('layout_revision', 1)
-        require(type(revision) is int and revision in (1,2,3),'unsupported holdout layout revision')
-        expected = {1:LEDGER_PINS_102,2:LEDGER_PINS_R2,3:LEDGER_PINS_R3}[revision]
-        count = {1:'four',2:'six',3:'eight'}[revision]
+        require(type(revision) is int and revision in (1,2,3,4),'unsupported holdout layout revision')
+        expected = {1:LEDGER_PINS_102,2:LEDGER_PINS_R2,3:LEDGER_PINS_R3,4:LEDGER_PINS_R4}[revision]
+        count = {1:'four',2:'six',3:'eight',4:'nine'}[revision]
         require(len(ledgers) == len(expected) and set(ledgers.values()) == expected,
                 f'holdout requires the {count} pinned exposure ledgers')
         from .generator.holdout_source import source_version
@@ -208,7 +212,7 @@ def _inventory(root, purpose):
         require(replay.get('semantic_replay') is True and replay.get('manifest_sha256') == sha(root / MANIFEST),
                 'masked annotation source replay mismatch')
     leakage = exposure.check(exposed, samples, layouts=layout, masked_gold_ids=masked_ids)
-    if purpose == 'holdout' and revision in (2,3):
+    if purpose == 'holdout' and revision in (2,3,4):
         require(not leakage['layout_check']['unprofiled_exposed_families'],
                 'unknown exposed physical layout definitions')
         from .generator.holdout_source import verify as verify_source

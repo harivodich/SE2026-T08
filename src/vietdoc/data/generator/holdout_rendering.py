@@ -13,8 +13,17 @@ _COLUMNS = ('description', 'quantity', 'unit', 'unit_price', 'line_total')
 
 
 def catalog(*, layout_revision=1):
-    if type(layout_revision) is not int or layout_revision not in (1, 2, 3):
+    if type(layout_revision) is not int or layout_revision not in (1, 2, 3, 4):
         raise ValueError('unknown holdout layout revision')
+    if layout_revision == 4:
+        return [dict(family_id=f'{kind}-h{i:02}',document_type=kind,index=i,
+                     source_group=f'holdout-{kind}-h{i:02}',split='final',
+                     header='centered single metadata panel' if i==7 else 'three-column metadata footer',
+                     totals='two-column totals footer' if i==7 else 'left totals rail with upper-right table',
+                     columns=list(('unit','description','line_total','unit_price','quantity') if i==7
+                                  else ('unit_price','description','quantity','line_total','unit')),
+                     vocabulary='standard')
+                for kind in ('receipt','invoice') for i in (7,8)]
     if layout_revision == 3:
         return [dict(family_id=f'{kind}-h{i:02}',document_type=kind,index=i,
                      source_group=f'holdout-{kind}-h{i:02}',split='final',
@@ -44,7 +53,7 @@ def catalog(*, layout_revision=1):
 
 def layout_version(layout_revision):
     catalog(layout_revision=layout_revision)
-    return {1:VERSION,2:'holdout-layouts-v2',3:'holdout-layouts-v3'}[layout_revision]
+    return {1:VERSION,2:'holdout-layouts-v2',3:'holdout-layouts-v3',4:'holdout-layouts-v4'}[layout_revision]
 
 
 def render_family(payload, family, font_path, *, layout_revision=1):
@@ -138,12 +147,31 @@ def render_family(payload, family, font_path, *, layout_revision=1):
         draw.line((45,2360,1450,2360),fill='#bbbbbb')
         x,y,bottom = 45,420,2350
         sizes = (540,120,140,300,300)
-    else:
+    elif index == 6:
         fields(scalars,45,130,1400,450)
         fields(totals,45,550,400,2490)
         draw.line((455,520,455,2490),fill='#bbbbbb')
         x,y,bottom = 480,550,2490
         sizes = (90,230,350,220,80)
+    elif index == 7:
+        fields(scalars,400,130,700,650)
+        y=2350
+        for offset in range(0,len(totals),2):
+            y=max(fields([key],45+column*710,y,680,2490)
+                  for column,key in enumerate(totals[offset:offset+2]))
+        draw.line((45,2310,1450,2310),fill='#bbbbbb')
+        x,y,bottom=45,700,2300
+        sizes=(120,540,300,300,140)
+    else:
+        y=2150
+        for offset in range(0,len(scalars),3):
+            y=max(fields([key],45+column*470,y,450,2490)
+                  for column,key in enumerate(scalars[offset:offset+3]))
+        fields(totals,45,155,350,2050)
+        draw.line((420,130,420,2100),fill='#bbbbbb')
+        draw.line((45,2120,1450,2120),fill='#bbbbbb')
+        x,y,bottom=450,155,2100
+        sizes=(220,390,90,230,70)
     columns = []
     for key, size in zip(family['columns'], sizes):
         columns.append((key, x, size - 16))
