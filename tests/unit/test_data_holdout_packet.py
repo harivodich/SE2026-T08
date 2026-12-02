@@ -87,6 +87,15 @@ class HoldoutPacketTest(unittest.TestCase):
             packet.pack(self.root, self.packet, purpose='holdout')
         self.assertFalse(self.packet.exists())
 
+    def test_revision2_holdout_requires_opened_final_and_rehearsal_exposure_pins(self):
+        manifest = read_json(self.root / packet.MANIFEST)
+        manifest['version'] = 'vietdoc.holdout-source.v2'
+        manifest['plan'] = dict(manifest.get('plan', {}), layout_revision=2)
+        (self.root / packet.MANIFEST).write_bytes(encoded(manifest))
+        with self.assertRaisesRegex(ValueError, 'six pinned exposure ledgers'):
+            packet.pack(self.root, self.packet, purpose='holdout')
+        self.assertFalse(self.packet.exists())
+
     def test_rebound_asset_hash_does_not_hide_bad_label(self):
         path = self.root / packet.MANIFEST
         manifest = read_json(path)
@@ -153,7 +162,7 @@ class HoldoutPacketTest(unittest.TestCase):
         original = first['assets']['png']['sha256']
         first['assets']['png']['sha256'] = ledger['entries'][0]['png_sha256']
         path.write_bytes(encoded(manifest))
-        with self.assertRaisesRegex(ValueError, 'exposed candidate metadata'):
+        with self.assertRaisesRegex(ValueError, 'sample asset hash mismatch'):
             packet.pack(self.root, self.packet, purpose='rehearsal')
         first['assets']['png']['sha256'] = original
         second.update(base_id=first['base_id'], quality='bounded')
