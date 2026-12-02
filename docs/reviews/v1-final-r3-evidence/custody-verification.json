@@ -1,0 +1,35 @@
+{
+  "verified": true,
+  "purpose": "holdout",
+  "counts": {
+    "samples": 800,
+    "bases": 200,
+    "bases_by_type": {
+      "receipt": 100,
+      "invoice": 100
+    },
+    "bases_by_family": {
+      "receipt-h05": 50,
+      "receipt-h06": 50,
+      "invoice-h05": 50,
+      "invoice-h06": 50
+    },
+    "quality": {
+      "clean": 200,
+      "bounded": 240,
+      "unreadable": 200,
+      "content-loss": 160
+    },
+    "rows": {
+      "0": 40,
+      "1": 40,
+      "3": 40,
+      "12": 40,
+      "30": 40
+    }
+  },
+  "seconds": 5999.740607500018,
+  "transfer_sha256": "01f72704d48837cfafe46edab38b6240bf8502d05292082f3ae3bee54626ec53",
+  "candidate_sha256": "45baaf69f659dc83f2d24e2a387e72bde3490590f8b62b52a6feceb7ae218436",
+  "final_open_permitted": false
+}

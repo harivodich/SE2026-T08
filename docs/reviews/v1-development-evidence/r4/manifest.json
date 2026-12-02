@@ -1,0 +1,15 @@
+{
+  "scope": "Source29 DEV/native boundary qualification. Exposed R3 diagnostic is NOT an independent final; original R3 FAIL8/10 unchanged. No raw samples/weights/credentials.",
+  "files": {
+    "checks.json": "d99580efe352d0c82301762952a2970693f9a8723ed35a6789ab874fb2253b7e",
+    "co-resident-DEV.json": "a470d1528638d178d5b7dd7b2645e7055c86baa97368e9067eb476cd75f66818",
+    "controller-review-disposition.json": "d9ca938dc1458a80f5ab8795ef832a9851d7f2434fefc3335f28decc7cb24f36",
+    "current-B0-nonregression.json": "7520f962b8fd5f0e42ebdf47acc4a7ba289997f97e9ac1554397d8c6021a7da7",
+    "DEV-serving-replay.json": "6b63e070d01c8b2ee48842cdac1ccfaf61ada129e9cd15ff652114f9410d2cce",
+    "docker-build-import.json": "9aca8e6e2d18fa531aa7d29f652f0cd4e39156b2f302556c26fb4f7d9f3f48ba",
+    "docker-cleanup.json": "9d0f18f4368f84a1a622fc7b41641b43f2df1f39304eb1a57014fd245196e06e",
+    "legacy-renderer-parity.json": "3d78e29b03d1383f7c844cd3c584378867ec43d0d6b29427b48507079adb0ec5",
+    "native-summary.json": "d09cdc2c63323470f28772f5bf204398488c3a03b75bd887c336e02ffdc216cf",
+    "previous-JAR-restore.json": "5be0f5fa53b40426a2fbb3e7320ba0d1255f02c8f11c93c3adbbed01c81d9449"
+  }
+}

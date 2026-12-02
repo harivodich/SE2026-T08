@@ -1,0 +1,35 @@
+{
+  "status": "PASS",
+  "fresh_root": "D:\\SE\\tmp\\r5b-delivery-check",
+  "base_archive_sha256": "731a99a4a814f06e26c5dfea1e3049ad4bcad7fc8833cd0742d96560e086af33",
+  "overlay_archive_sha256": "9a58d63bc516d4d6aa29f3d3bdb34f489d7ac11bffcbb3acec064ee7cbc2f31c",
+  "source_archive_sha256": "e8848032c2384c8361692f56c59f72265e34f7911fd499731619d1ebc2eec367",
+  "source_runtime_files": 195,
+  "source_archive_files": 396,
+  "loader_results": {
+    "snapshot": {
+      "model_id": "Qwen/Qwen3-1.7B",
+      "revision": "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e",
+      "status": "ready",
+      "integrity": "verified",
+      "ready_scope": "offline_pretrained_snapshot_only",
+      "production_active": false
+    },
+    "checkpoint": {
+      "status": "verified",
+      "checkpoint_manifest_sha256": "517e46d2195a738c161e033fc6e26f50a5b453f5a2f0b9a26138666a6ebb076e",
+      "run_manifest_sha256": "bdb576b2d7a40d8aaebf7cd046fac455d2c17b56e7ea7e16329508d2248ff772",
+      "torch_weights_verified": false,
+      "adapter_only": true,
+      "adapter_verified": true,
+      "adapter_tensor_count": 224,
+      "parameter_count": 3211264,
+      "steps_completed": 400,
+      "seed": 2301,
+      "production_active": false
+    },
+    "release_profile": "PASS"
+  },
+  "seconds": 45.20501299999887,
+  "scope": "Fresh-root safe extraction and all source/base/adapter/OCR/wheel/JAR byte verification with installed-wheel loaders. No Torch deserialization, model inference, OS dependency install, quality acceptance or deployment."
+}

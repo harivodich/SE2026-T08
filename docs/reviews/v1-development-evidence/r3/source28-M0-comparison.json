@@ -1,0 +1,210 @@
+{
+  "status": "SCORED_DEV_CONTROLS",
+  "samples": 80,
+  "methods": {
+    "B0": {
+      "metrics": {
+        "receipt": {
+          "raw_schema_validity": {
+            "numerator": 40,
+            "denominator": 40,
+            "value": 1.0
+          },
+          "present_scalar_em": {
+            "value": 0.24390243902439024,
+            "numerator": 20,
+            "denominator": 82,
+            "support": 82,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 82
+            },
+            "zero_denominator": "null"
+          },
+          "total_em": {
+            "value": 0.0,
+            "numerator": 0,
+            "denominator": 20,
+            "support": 20,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 20
+            },
+            "zero_denominator": "null"
+          }
+        },
+        "invoice": {
+          "raw_schema_validity": {
+            "numerator": 40,
+            "denominator": 40,
+            "value": 1.0
+          },
+          "present_scalar_em": {
+            "value": 0.38961038961038963,
+            "numerator": 60,
+            "denominator": 154,
+            "support": 154,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 154
+            },
+            "zero_denominator": "null"
+          },
+          "total_em": {
+            "value": 0.0,
+            "numerator": 0,
+            "denominator": 20,
+            "support": 20,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 20
+            },
+            "zero_denominator": "null"
+          }
+        }
+      },
+      "predictions_sha256": "7a18af7f6347d5ce9afe70ee014da4d7037132d3d760be3b5f574b39cf3bb7c0",
+      "diagnostics_sha256": "001c255db3bb28f776a737aab196bc8c84bfc813b2483d6ef4b261266db136f4",
+      "failed_cases": 0,
+      "model_generation": "existing actual profile7 rule baseline"
+    },
+    "M0": {
+      "metrics": {
+        "receipt": {
+          "raw_schema_validity": {
+            "numerator": 37,
+            "denominator": 40,
+            "value": 0.925
+          },
+          "present_scalar_em": {
+            "value": 0.9024390243902439,
+            "numerator": 74,
+            "denominator": 82,
+            "support": 82,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 82
+            },
+            "zero_denominator": "null"
+          },
+          "total_em": {
+            "value": 0.9,
+            "numerator": 18,
+            "denominator": 20,
+            "support": 20,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 20
+            },
+            "zero_denominator": "null"
+          }
+        },
+        "invoice": {
+          "raw_schema_validity": {
+            "numerator": 38,
+            "denominator": 40,
+            "value": 0.95
+          },
+          "present_scalar_em": {
+            "value": 1.0,
+            "numerator": 154,
+            "denominator": 154,
+            "support": 154,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 154
+            },
+            "zero_denominator": "null"
+          },
+          "total_em": {
+            "value": 1.0,
+            "numerator": 20,
+            "denominator": 20,
+            "support": 20,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 20
+            },
+            "zero_denominator": "null"
+          }
+        }
+      },
+      "predictions_sha256": "26972bacd610c6c775bdce343c2f8430b1e2e2f8a40d0ffb0fc8efa89563f792",
+      "diagnostics_sha256": "aa06adafd08a048a64fe38f67e4f1d4f48bbaad35f4f5b0a3b97ccbce3b82d8a",
+      "failed_cases": 5,
+      "model_generation": "actual source28 base-model run without adapter"
+    },
+    "M1": {
+      "metrics": {
+        "receipt": {
+          "raw_schema_validity": {
+            "numerator": 40,
+            "denominator": 40,
+            "value": 1.0
+          },
+          "present_scalar_em": {
+            "value": 1.0,
+            "numerator": 82,
+            "denominator": 82,
+            "support": 82,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 82
+            },
+            "zero_denominator": "null"
+          },
+          "total_em": {
+            "value": 1.0,
+            "numerator": 20,
+            "denominator": 20,
+            "support": 20,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 20
+            },
+            "zero_denominator": "null"
+          }
+        },
+        "invoice": {
+          "raw_schema_validity": {
+            "numerator": 40,
+            "denominator": 40,
+            "value": 1.0
+          },
+          "present_scalar_em": {
+            "value": 1.0,
+            "numerator": 154,
+            "denominator": 154,
+            "support": 154,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 154
+            },
+            "zero_denominator": "null"
+          },
+          "total_em": {
+            "value": 1.0,
+            "numerator": 20,
+            "denominator": 20,
+            "support": 20,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 20
+            },
+            "zero_denominator": "null"
+          }
+        }
+      },
+      "predictions_sha256": "cdf5e5590bc8c23779352f84939572511e0fd77749b4fa83c99278e760bc0fdc",
+      "diagnostics_sha256": "788844744d6a74495ceec059b23234445b76926c8d687f0f347d7f0903f0e767",
+      "failed_cases": 0,
+      "model_generation": "source27 model generation retained, source28 scalar-only serving replay"
+    }
+  },
+  "same_manifest_sha256": "99a66a13f555892b61abb93272b582a042d26947bd0af45210ee50ad2319619d",
+  "same_ocr_index_sha256": "714caaa99790d248e222aed6b3e5584eb82c6f93447ec67e5f22e3593442f7c1",
+  "evaluator_source_sha256": "6b32c3fa66e58a2df0b2e8093f32da32fb78f370aa50c3308384c4e6045d3c69",
+  "source28_archive_sha256": "6c588f4fc0ee41fb1efc63bb4fa5d1d8c11478880d2408a6162bccec25fe0727",
+  "final_access": false,
+  "scope": "Supplemental DEV only; no candidate reselection or tuning after freeze. Historical M1 generation provenance retained."
+}

@@ -1,0 +1,31 @@
+{
+  "status": "PASS",
+  "files": {
+    "src/vietdoc/ml/__init__.py": "5cd90922ea7d848a730fe2737bfb33bd68fb813f31adacc829c4d41457d18c67",
+    "src/vietdoc/ml/compute_extractor.py": "fe94353a14e13b38e6404d48f81ae23b2e71619aaf5b9b117e7175c75a5ad6c7",
+    "src/vietdoc/ml/dev_evaluation.py": "9fc548cbd88eec221f872bf26ac9a8476f39d986b939dcc5cb16b20cb469f19b",
+    "src/vietdoc/ml/model_loading.py": "9863cf81a71df201fb78a6a0d8f740c7af9b1ee28d2b39849e3fdc0b79a80533",
+    "src/vietdoc/ml/model_provision.py": "1ed74d68ca899fa6a5e2e00c0d08ad56ac928b9c514878bf8882237af6316668",
+    "src/vietdoc/ml/ocr_adapter.py": "83d7a3324b396a4599bb69808873232a4a82d896b5b44811a8eaf99c1b691549",
+    "src/vietdoc/ml/ocr_handoff.py": "ef2700b5352d93125e371c58499895c242d1bea89b2a4d9001a028f9f54e7146",
+    "src/vietdoc/ml/qwen_config.py": "f2df8a172c69348fd6adfb0557b86c12996fc693b39da674e7fd2ee12201b131",
+    "src/vietdoc/ml/qwen_evidence.py": "61593316b277ab8c79be93c71f201e5db08e7a7874d01f4b5e513008f477620b",
+    "src/vietdoc/ml/qwen_inference.py": "d30f5e96ef68518a21fb5fd508b13e698edd5a4f3214052809a5dc27133d3bf4",
+    "src/vietdoc/ml/qwen_smoke.py": "018a74813d97a3b9f995e8e078d4a72a7c432152a4ce6ce6f96ed3cf21f0d280",
+    "src/vietdoc/ml/release_manifest.py": "e43d897f14e62af10162a15bef22b4e1c233075dbad95901d8350223f419e7a0",
+    "src/vietdoc/ml/training_dataset.py": "9a75d8884976008fffc74fde0e1c5c3072345d0ce4c20459eac975492d4e760f",
+    "src/vietdoc/ml/training_g0.py": "3f8cdeee69c36917e3cd99166f4e0a84d6b58d61da9a3b626708bf16f4d572be",
+    "src/vietdoc/pipeline/extraction/__init__.py": "375d0bd146c648e8a5785a86ab3b77c4fa1cfb8c3931363c0258559d3bd9d107",
+    "src/vietdoc/pipeline/extraction/baseline.py": "66e65f9498685b3299954dc937dddc521a295d5405dd21c9568fbeabc830adae",
+    "src/vietdoc/pipeline/extraction/evidence_adapter.py": "321efde95373fa998129bf695e8860b5a676a05675255902464877c6ce4f699f",
+    "src/vietdoc/pipeline/extraction/ocr_consumer.py": "4df9e797887878a131b5fccc141e2c2c40b97499c4d6aa67b8a63ef22175d2c6",
+    "src/vietdoc/pipeline/extraction/ocr_input.py": "3a970ef0191401fa24da831802c8845b9b0c0279b26f4b73f4cf2aa3c3d04271",
+    "src/vietdoc/pipeline/extraction/output_parser.py": "a32bf2d938530f9a0887fcf098267276e18d7ae765afd1067a15bc3947d2a199",
+    "src/vietdoc/pipeline/extraction/predictions.py": "6a63a3a6c4415e423384a0f7d6d49748340e8fccb410ed162f18d86971815192",
+    "src/vietdoc/pipeline/extraction/table.py": "12979f7544f23d38699ee2c14ed0c4cfb7d2eaf89d8a44668fb6dbaf794a97fc",
+    "src/vietdoc/pipeline/normalization.py": "57f79a65555e516d4624ed466c7310b251684ed801420c835bdfec569f426323"
+  },
+  "source18_archive": "712f4925e66df028b747ad6aad167411f7b16054be5d64c7de66d6dd42039e4a",
+  "source21_archive": "cd7bfd070b67f91cf9f29d83c8e7811cf7296683c4a98c80201425e8b58916d2",
+  "scope": "ML inference,serialization,verifier,table extraction,normalization source unchanged between witnessed DEV and candidate21; nativeOCR/input parity separately checked"
+}

@@ -1,0 +1,94 @@
+{
+  "artifact_version": "vietdoc.final-evaluation-pins.v1",
+  "dataset_manifest": {
+    "path": "dataset/manifest.json",
+    "sha256": "eb7db6adadd9cdd7598590f5761758c7659c4bef74610a7d59aff63b754d1b4d"
+  },
+  "schema": {
+    "path": "specs/contracts/business.schema.json",
+    "sha256": "0948307b0c274d565fbe89b25d69f1692d0d6a4241352939f424ce0eba6b3ded"
+  },
+  "evaluator_source_sha256": "6b32c3fa66e58a2df0b2e8093f32da32fb78f370aa50c3308384c4e6045d3c69",
+  "candidates": {
+    "M1": {
+      "release": [
+        {
+          "path": "freeze/release-manifest.json",
+          "sha256": "f21cbc16f7358c7d62f1d23841f1196bf8e6ec04cbaed32a90dc2fc1018e18ad"
+        },
+        {
+          "path": "freeze/pipeline.json",
+          "sha256": "eaf240fd47601ed59aa17b4e32e53f32098894720fe0b28ab94d34b59960b426"
+        },
+        {
+          "path": "freeze/extractor.json",
+          "sha256": "30226aaaea78bea70c97328eb85235c3ec835d2bfd33edbd3a4d581da5b569cd"
+        }
+      ],
+      "config": [
+        {
+          "path": "freeze/config.yaml",
+          "sha256": "e2f9b16461158294c930590702d82e0d083f105c0e5bd0da4ff9c7cb45f46c6a"
+        }
+      ],
+      "source": [
+        {
+          "path": "freeze/source-inventory.json",
+          "sha256": "c3e4f7854439df9aba947d03d008ada932e2d459dabbb3c681a3b1fe8d0c58e0"
+        },
+        {
+          "path": "freeze/source-receipt.json",
+          "sha256": "9401013d339188e0c78d644eb2649c60be4e10e6adcc4c960d417aa9ac6c1a68"
+        },
+        {
+          "path": "freeze/candidate-before-membership.json",
+          "sha256": "f3f8928797d07be18a3b6802bb4c3acc572c98cf39e97bc46826c79d84c20588"
+        },
+        {
+          "path": "freeze/DEV-qualification.json",
+          "sha256": "3dc3264e79983f8e1b42f66dd6fce35849b55daaa8777284e334391e95d2664f"
+        },
+        {
+          "path": "freeze/review-disposition.json",
+          "sha256": "1cd91aa5345291ca67c66d3d643cb971dedda31a33251ee3eda13e3da6d85d01"
+        },
+        {
+          "path": "freeze/docker-build-import.json",
+          "sha256": "a26a9c7ed94fbd26e66fb17d1fd99c550ca4c7792184f7799d4aab89904ac9a5"
+        },
+        {
+          "path": "freeze/docker-cleanup.json",
+          "sha256": "9d0f18f4368f84a1a622fc7b41641b43f2df1f39304eb1a57014fd245196e06e"
+        },
+        {
+          "path": "freeze/legacy-renderer-parity.json",
+          "sha256": "58d7050e92fcdebbfa3a0a166e66cc7350bf9a00e44757242050718d2e12ff0a"
+        },
+        {
+          "path": "freeze/current-B0-nonregression.json",
+          "sha256": "7520f962b8fd5f0e42ebdf47acc4a7ba289997f97e9ac1554397d8c6021a7da7"
+        }
+      ],
+      "model": [
+        {
+          "path": "freeze/base-manifest.json",
+          "sha256": "c8870c05ff050e288b18b39a819996b356d3d3268108c04ccbd2f287530e041f"
+        },
+        {
+          "path": "freeze/run-manifest.json",
+          "sha256": "bdb576b2d7a40d8aaebf7cd046fac455d2c17b56e7ea7e16329508d2248ff772"
+        },
+        {
+          "path": "freeze/checkpoint-manifest.json",
+          "sha256": "517e46d2195a738c161e033fc6e26f50a5b453f5a2f0b9a26138666a6ebb076e"
+        }
+      ],
+      "ocr": [
+        {
+          "path": "freeze/ocr-identity.json",
+          "sha256": "1356ac97bac8a849de9ec06d04b4646c51b25cf521346048f9ae96430c1c3896"
+        }
+      ]
+    }
+  }
+}

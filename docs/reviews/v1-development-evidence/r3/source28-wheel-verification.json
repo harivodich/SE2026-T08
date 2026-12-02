@@ -1,0 +1,10 @@
+{
+  "status": "PASS",
+  "source_archive_sha256": "6c588f4fc0ee41fb1efc63bb4fa5d1d8c11478880d2408a6162bccec25fe0727",
+  "wheel": "vietdoc-0.0.1-py3-none-any.whl",
+  "wheel_sha256": "fd5c4be27ac3caacdd4e93198b676612731f806372037b04a212594a9c97a504",
+  "wheel_bytes": 320878,
+  "exact_package_files": 119,
+  "installed_modules_from_target": true,
+  "scope": "Offline build, every package payload equals immutable source28, installed import smoke only. No new model generation or final quality claim."
+}

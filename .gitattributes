@@ -6,3 +6,24 @@ docs/design/v1/** -text
 *.jpeg -text
 *.pdf -text
 *.zip -text
+
+# Keep byte-attested V1 source/evidence identical across check-in and checkout.
+docs/reviews/v1-acceptance/** -text whitespace=trailing-space,space-before-tab,cr-at-eol
+docs/reviews/v1-development-evidence/** -text whitespace=trailing-space,space-before-tab,cr-at-eol
+docs/reviews/v1-final-evidence/** -text whitespace=trailing-space,space-before-tab,cr-at-eol
+docs/reviews/v1-final-r2-evidence/** -text whitespace=trailing-space,space-before-tab,cr-at-eol
+docs/reviews/v1-final-r3-evidence/** -text whitespace=trailing-space,space-before-tab,cr-at-eol
+infra/ai-train.Dockerfile -text whitespace=trailing-space,space-before-tab,cr-at-eol
+infra/qwen-inference.Dockerfile -text whitespace=trailing-space,space-before-tab,cr-at-eol
+pyproject.toml -text whitespace=trailing-space,space-before-tab,cr-at-eol
+scripts/serve_compute_candidate.py -text whitespace=trailing-space,space-before-tab,cr-at-eol
+src/vietdoc/data/generator/holdout_source.py -text whitespace=trailing-space,space-before-tab,cr-at-eol
+infra/ai-service.Dockerfile -text whitespace=trailing-space,space-before-tab,cr-at-eol
+src/vietdoc/data/holdout_packet.py -text whitespace=trailing-space,space-before-tab,cr-at-eol
+src/vietdoc/pipeline/ocr/neural_runtime.py -text whitespace=trailing-space,space-before-tab,cr-at-eol
+src/vietdoc/pipeline/ocr/vietocr-source.json -text whitespace=trailing-space,space-before-tab,cr-at-eol
+src/vietdoc/data/generator/holdout_rendering.py -text whitespace=trailing-space,space-before-tab,cr-at-eol
+src/vietdoc/ml/compute_extractor.py -text whitespace=trailing-space,space-before-tab,cr-at-eol
+src/vietdoc/ml/qwen_evidence.py -text whitespace=trailing-space,space-before-tab,cr-at-eol
+src/vietdoc/ml/qwen_table_recovery.py -text whitespace=trailing-space,space-before-tab,cr-at-eol
+src/vietdoc/pipeline/extraction/table.py -text whitespace=trailing-space,space-before-tab,cr-at-eol

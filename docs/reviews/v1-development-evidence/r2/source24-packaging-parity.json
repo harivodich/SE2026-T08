@@ -1,0 +1,13 @@
+{
+  "status": "PASS",
+  "original_archive": "8e52e0a2d36329b1570ebc4d909708118658379b640194b675879cf862501153",
+  "new_archive": "16f84fda2ddd1a31ccf33af83c925f232d24407dd1b63c33cd5c1de6073616e4",
+  "changed_files": [
+    "src/vietdoc/pipeline/ocr/neural_runtime.py",
+    "tests/unit/pipeline/test_neural_runtime.py"
+  ],
+  "all_inference_AST_except_wheel_builder_identical": true,
+  "canonical_wheel_sha256": "419618c8c98bfc87352baa885892977f7d538d51bd701e98d8d5aa5e80db6c84",
+  "tests": "r2-wheel-platform-green.log23PASS",
+  "final_model_started": false
+}

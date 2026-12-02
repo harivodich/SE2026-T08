@@ -1,0 +1,10 @@
+{
+  "status": "PASS",
+  "archive_sha256": "0897c91737cd546be525ab9f2863a6fd290bfc15d2b4faee71c3491c53308b8d",
+  "manifest_sha256": "8253f1ce5289dd99f2d747c04823e72b6e9db2ebac0cfad4f3d15b9f9f7642bf",
+  "samples": 800,
+  "payload_files": 5601,
+  "payload_bytes": 592057607,
+  "source_archive_sha256": "e8848032c2384c8361692f56c59f72265e34f7911fd499731619d1ebc2eec367",
+  "scope": "All completed native OCR observations exported/privateallmemberhashesverified; no new inference, gold labels, model weights, credentials or numericquality claim. Host not deleted."
+}

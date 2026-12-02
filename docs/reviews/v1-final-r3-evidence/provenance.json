@@ -1,0 +1,27 @@
+{
+  "full_quality_sha256": "de436b728520a21d869fc303155df8f329896ece0bed21c471c4fd9405e9534e",
+  "public_summary_sha256": "0a82d4d025c7c835d32c49e2a75d81f7764a68e9672d6d7931c084137869e177",
+  "raw_schema_sha256": "202a249d12e4f8bb296ed53d01edc2a20d36f3e60eae43fedbdcb0ea05bdc0bf",
+  "freeze_record_sha256": "939590141163a30baa501c5ce9c36355c4fa5b250bd3f4ef897b17eeae053c8a",
+  "predictions_sha256": "91f095f76d6b1d43c0908d00513028e0d1f56a665faefe2d192e946910714fab",
+  "diagnostics_sha256": "a8ce235724b656d94bb6117163b05c6681d0d271c33c86f6546bab4a8eaf091c",
+  "protocol_sha256": "b6a30e1dfadc396a4a0ad483b1f12a7482ec1bce51777534fe119b50a63b6a19",
+  "controls_sha256": "1b19f2898f2d7dd404ed1a3b32e070377533ed62f17b522367012fb2577f79c3",
+  "source_archive_sha256": "6c588f4fc0ee41fb1efc63bb4fa5d1d8c11478880d2408a6162bccec25fe0727",
+  "automated_quality_status": "FAIL_8_OF_10",
+  "main_release": false,
+  "omitted": [
+    "sample-level gold/predictions/text/regions",
+    "errors",
+    "correctness_labels",
+    "table_evidence_samples",
+    "raw model/OCR diagnostics"
+  ],
+  "no_model_rerun": true,
+  "no_threshold_changes": true,
+  "historical_results_preserved": [
+    "first_final_FAIL_4_OF_10",
+    "R2_final_FAIL_8_OF_10"
+  ],
+  "scope": "Aggregate export of actual immutable original score; no raw samples in Git. R3 is exposed for later DEV diagnosis only."
+}

@@ -1,0 +1,39 @@
+{
+  "status": "PASS",
+  "previous_source_sha": "0bf1275e9884309e0ae7dd4001b40af6c5401cc1",
+  "previous_jar_sha256": "71c96ca60ff859c5d0c8a1ca651296adbf5122d9bceed83b7e775ed533c58f0d",
+  "current_qualified_jar_sha256": "d5356dd66f6c0b25967b05cbad976e74c333987da2070422899e4a36cd791a6a",
+  "backup_sha256": "7869574ea28d402bf86f05c0d1d0e4da55929e700431bbd22c8b0577900124a9",
+  "schema_migrations": {
+    "V1__application.sql": "20a3cacc0d3f61a22ce196563f2ff5644c60259869f2505495c8c33c62d17419",
+    "V2__canonical_run_assets.sql": "1cf319a3d0df0a062da6ebfc14532a32541dc1cce57fd22a7b3f33c157bcd87c",
+    "V3__document_scoped_references.sql": "a2378e18bc47fb6890b8f49d50915fd7748b6122120fce84e5372709cfc90547",
+    "V4__review_mutation_receipts.sql": "1c06b801285bdfd636be5b84f51f6a3e5cc756603db1c17de08452bcc6293187"
+  },
+  "cases": [
+    {
+      "type": "receipt",
+      "document_id": "b04dc2b8-e7e4-4092-9a54-fdbcf8dddd89",
+      "revision_id": "a7f02aff-89f2-4417-83ef-66a2283d7c37",
+      "export_id": "5e8b84d1-0de9-4e2a-9d0e-5e9094bc4218",
+      "canonical_sha256": "7270f322376836f4d6c90f227f6405e1b97bbf2b7607f58e58dbdbaad511a230",
+      "export_sha256": "09f0e9088ca28e81e40ef9e1f95f7c8617754b027af51fab23ebfd3574d5b488"
+    },
+    {
+      "type": "invoice",
+      "document_id": "f80c0e80-1e64-4685-a576-ea2c3c730240",
+      "revision_id": "a4cc64d6-0273-4188-af29-8674e46a85f9",
+      "export_id": "f35d2ccd-d29d-40d9-ba57-e7f95712d963",
+      "canonical_sha256": "4499a1d16e61d8aca3bdd9e9fc507267935150f459f33a7d7e9ff3aaf114fc11",
+      "export_sha256": "6d6cdc00e7702fbde9a5a7bda0b58af7f9736be2b20707049e9b43264f6f46a9"
+    }
+  ],
+  "storage_files": 38,
+  "scope": "Actual previous hosted Java artifact reading approved heads/canonical/export from fresh DB/storage restore. Read-only business verification, worker disabled; not old-model quality, write/compute acceptance, or compatibility across untested future migrations. No final dataset/model access.",
+  "cleanup": {
+    "owned_java_stopped": true,
+    "owned_pg_stopped": true,
+    "test_auth_removed": true,
+    "only_fresh_restored_database_dropped": true
+  }
+}

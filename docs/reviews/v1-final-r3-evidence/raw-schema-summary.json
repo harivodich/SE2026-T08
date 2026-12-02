@@ -1,0 +1,18 @@
+{
+  "receipt": {
+    "raw_schema_validity": {
+      "numerator": 400,
+      "denominator": 400,
+      "support": 400,
+      "value": 1.0
+    }
+  },
+  "invoice": {
+    "raw_schema_validity": {
+      "numerator": 400,
+      "denominator": 400,
+      "support": 400,
+      "value": 1.0
+    }
+  }
+}

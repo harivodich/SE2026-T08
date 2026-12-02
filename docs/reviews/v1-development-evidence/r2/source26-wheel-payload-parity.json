@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "changed_payloads": [
+    "vietdoc/evaluation/extended.py",
+    "vietdoc/evaluation/gold_validation.py",
+    "vietdoc/evaluation/scalar_ocr.py",
+    "vietdoc-0.0.1.dist-info/RECORD"
+  ],
+  "inference_code_weights_contracts_unchanged": true,
+  "source26_wheel_sha256": "8e09dd01595d44f489baeaaee1ed7136cffaa6c3ff4dc8c2d040fa4f7e325fa7"
+}
