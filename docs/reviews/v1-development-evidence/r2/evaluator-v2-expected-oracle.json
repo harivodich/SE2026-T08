@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "nonfinal_samples": 32,
+  "scalar_present_oracle": 141,
+  "fully_labeled_row_oracle": 12,
+  "complete_renderer_replay": true,
+  "model_calls": 0,
+  "scope": "All-gold synthetic unit predictions only; not model/final accuracy"
+}

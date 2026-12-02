@@ -1,0 +1,9 @@
+{
+  "pid": 3263490,
+  "script_sha256": "d5811c86b19442a5f985d33c2d402584b64c242dc7e4ac9f183da71f4b79e853",
+  "protocol_sha256": "b6a30e1dfadc396a4a0ad483b1f12a7482ec1bce51777534fe119b50a63b6a19",
+  "freeze_sha256": "1b19f2898f2d7dd404ed1a3b32e070377533ed62f17b522367012fb2577f79c3",
+  "source_archive_sha256": "6c588f4fc0ee41fb1efc63bb4fa5d1d8c11478880d2408a6162bccec25fe0727",
+  "budget_seconds": 21600,
+  "scope": "One new frozen800samplefinal, no annotation/score reads or tuning; keep all failures"
+}

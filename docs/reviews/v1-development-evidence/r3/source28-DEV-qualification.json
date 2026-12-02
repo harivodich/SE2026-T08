@@ -1,0 +1,825 @@
+{
+  "status": "PASS",
+  "passed": 30,
+  "total": 30,
+  "results": {
+    "original": {
+      "status": "PASS",
+      "passed": 10,
+      "total": 10,
+      "results": {
+        "receipt": {
+          "metrics": {
+            "raw_schema_validity": {
+              "numerator": 40,
+              "denominator": 40,
+              "value": 1.0
+            },
+            "present_scalar_em": {
+              "value": 1.0,
+              "numerator": 82,
+              "denominator": 82,
+              "support": 82,
+              "exclusions": {
+                "unlabeled": 0,
+                "obscured": 82
+              },
+              "zero_denominator": "null"
+            },
+            "total_em": {
+              "value": 1.0,
+              "numerator": 20,
+              "denominator": 20,
+              "support": 20,
+              "exclusions": {
+                "unlabeled": 0,
+                "obscured": 20
+              },
+              "zero_denominator": "null"
+            },
+            "matched_cell_accuracy": {
+              "numerator": 908,
+              "denominator": 912,
+              "value": 0.9956140350877193,
+              "support": 1288,
+              "exclusions": {
+                "obscured": 552,
+                "unlabeled": 0,
+                "unmatched_labeled_cells": 376
+              },
+              "zero_denominator": "null"
+            },
+            "exact_row_accuracy": {
+              "numerator": 175,
+              "denominator": 184,
+              "value": 0.9510869565217391,
+              "support": 184,
+              "exclusions": {
+                "partial_rows": 184
+              },
+              "zero_denominator": "null"
+            }
+          },
+          "gates": {
+            "raw_schema_validity": {
+              "numerator": 40,
+              "denominator": 40,
+              "value": 1.0,
+              "minimum": 0.98,
+              "passed": true
+            },
+            "present_scalar_em": {
+              "value": 1.0,
+              "numerator": 82,
+              "denominator": 82,
+              "support": 82,
+              "exclusions": {
+                "unlabeled": 0,
+                "obscured": 82
+              },
+              "zero_denominator": "null",
+              "minimum": 0.85,
+              "passed": true
+            },
+            "total_em": {
+              "value": 1.0,
+              "numerator": 20,
+              "denominator": 20,
+              "support": 20,
+              "exclusions": {
+                "unlabeled": 0,
+                "obscured": 20
+              },
+              "zero_denominator": "null",
+              "minimum": 0.95,
+              "passed": true
+            },
+            "matched_cell_accuracy": {
+              "numerator": 908,
+              "denominator": 912,
+              "value": 0.9956140350877193,
+              "support": 1288,
+              "exclusions": {
+                "obscured": 552,
+                "unlabeled": 0,
+                "unmatched_labeled_cells": 376
+              },
+              "zero_denominator": "null",
+              "minimum": 0.85,
+              "passed": true
+            },
+            "exact_row_accuracy": {
+              "numerator": 175,
+              "denominator": 184,
+              "value": 0.9510869565217391,
+              "support": 184,
+              "exclusions": {
+                "partial_rows": 184
+              },
+              "zero_denominator": "null",
+              "minimum": 0.75,
+              "passed": true
+            }
+          },
+          "baseline_total": {
+            "value": 0.0,
+            "numerator": 0,
+            "denominator": 20,
+            "support": 20,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 20
+            },
+            "zero_denominator": "null"
+          },
+          "total_nonregression": true
+        },
+        "invoice": {
+          "metrics": {
+            "raw_schema_validity": {
+              "numerator": 40,
+              "denominator": 40,
+              "value": 1.0
+            },
+            "present_scalar_em": {
+              "value": 1.0,
+              "numerator": 154,
+              "denominator": 154,
+              "support": 154,
+              "exclusions": {
+                "unlabeled": 0,
+                "obscured": 154
+              },
+              "zero_denominator": "null"
+            },
+            "total_em": {
+              "value": 1.0,
+              "numerator": 20,
+              "denominator": 20,
+              "support": 20,
+              "exclusions": {
+                "unlabeled": 0,
+                "obscured": 20
+              },
+              "zero_denominator": "null"
+            },
+            "matched_cell_accuracy": {
+              "numerator": 913,
+              "denominator": 917,
+              "value": 0.9956379498364231,
+              "support": 1288,
+              "exclusions": {
+                "obscured": 552,
+                "unlabeled": 0,
+                "unmatched_labeled_cells": 371
+              },
+              "zero_denominator": "null"
+            },
+            "exact_row_accuracy": {
+              "numerator": 174,
+              "denominator": 184,
+              "value": 0.9456521739130435,
+              "support": 184,
+              "exclusions": {
+                "partial_rows": 184
+              },
+              "zero_denominator": "null"
+            }
+          },
+          "gates": {
+            "raw_schema_validity": {
+              "numerator": 40,
+              "denominator": 40,
+              "value": 1.0,
+              "minimum": 0.98,
+              "passed": true
+            },
+            "present_scalar_em": {
+              "value": 1.0,
+              "numerator": 154,
+              "denominator": 154,
+              "support": 154,
+              "exclusions": {
+                "unlabeled": 0,
+                "obscured": 154
+              },
+              "zero_denominator": "null",
+              "minimum": 0.85,
+              "passed": true
+            },
+            "total_em": {
+              "value": 1.0,
+              "numerator": 20,
+              "denominator": 20,
+              "support": 20,
+              "exclusions": {
+                "unlabeled": 0,
+                "obscured": 20
+              },
+              "zero_denominator": "null",
+              "minimum": 0.95,
+              "passed": true
+            },
+            "matched_cell_accuracy": {
+              "numerator": 913,
+              "denominator": 917,
+              "value": 0.9956379498364231,
+              "support": 1288,
+              "exclusions": {
+                "obscured": 552,
+                "unlabeled": 0,
+                "unmatched_labeled_cells": 371
+              },
+              "zero_denominator": "null",
+              "minimum": 0.85,
+              "passed": true
+            },
+            "exact_row_accuracy": {
+              "numerator": 174,
+              "denominator": 184,
+              "value": 0.9456521739130435,
+              "support": 184,
+              "exclusions": {
+                "partial_rows": 184
+              },
+              "zero_denominator": "null",
+              "minimum": 0.75,
+              "passed": true
+            }
+          },
+          "baseline_total": {
+            "value": 0.0,
+            "numerator": 0,
+            "denominator": 20,
+            "support": 20,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 20
+            },
+            "zero_denominator": "null"
+          },
+          "total_nonregression": true
+        }
+      },
+      "predictions_sha256": "cdf5e5590bc8c23779352f84939572511e0fd77749b4fa83c99278e760bc0fdc",
+      "original_generation_sha256": "9027e38a6e13c73a9182ffd8fc84945cbdb2ee3169c9eaa673a4995a5f280b2c",
+      "postprocessor_source_files": {
+        "src/vietdoc/ml/qwen_evidence.py": "6b9cc6045ede2358a2649e01f4ddaf09431ce82ad7a2f12dc48daa8459055fca",
+        "src/vietdoc/ml/compute_extractor.py": "cb87f193c2d657d6240aed8a44176371ff5d4f2f15414c22d90526592177065e",
+        "src/vietdoc/pipeline/normalization.py": "57f79a65555e516d4624ed466c7310b251684ed801420c835bdfec569f426323",
+        "src/vietdoc/pipeline/extraction/table.py": "bb08ae17d02efae30d95eb608852dff9bed066b0972695cd764a8e1af1900103",
+        "src/vietdoc/pipeline/extraction/evidence_adapter.py": "321efde95373fa998129bf695e8860b5a676a05675255902464877c6ce4f699f"
+      },
+      "scope": "DEV scalar-only serving replay, no model generation/final"
+    },
+    "H01H02": {
+      "status": "PASS",
+      "passed": 10,
+      "total": 10,
+      "results": {
+        "receipt": {
+          "metrics": {
+            "raw_schema_validity": {
+              "numerator": 40,
+              "denominator": 40,
+              "value": 1.0
+            },
+            "present_scalar_em": {
+              "value": 1.0,
+              "numerator": 133,
+              "denominator": 133,
+              "support": 133,
+              "exclusions": {
+                "unlabeled": 0,
+                "obscured": 51
+              },
+              "zero_denominator": "null"
+            },
+            "total_em": {
+              "value": 1.0,
+              "numerator": 30,
+              "denominator": 30,
+              "support": 30,
+              "exclusions": {
+                "unlabeled": 0,
+                "obscured": 10
+              },
+              "zero_denominator": "null"
+            },
+            "matched_cell_accuracy": {
+              "numerator": 1332,
+              "denominator": 1335,
+              "value": 0.9977528089887641,
+              "support": 1380,
+              "exclusions": {
+                "obscured": 460,
+                "unlabeled": 0,
+                "unmatched_labeled_cells": 45
+              },
+              "zero_denominator": "null"
+            },
+            "exact_row_accuracy": {
+              "numerator": 264,
+              "denominator": 276,
+              "value": 0.9565217391304348,
+              "support": 276,
+              "exclusions": {
+                "partial_rows": 92
+              },
+              "zero_denominator": "null"
+            }
+          },
+          "gates": {
+            "raw_schema_validity": {
+              "numerator": 40,
+              "denominator": 40,
+              "value": 1.0,
+              "minimum": 0.98,
+              "passed": true
+            },
+            "present_scalar_em": {
+              "value": 1.0,
+              "numerator": 133,
+              "denominator": 133,
+              "support": 133,
+              "exclusions": {
+                "unlabeled": 0,
+                "obscured": 51
+              },
+              "zero_denominator": "null",
+              "minimum": 0.85,
+              "passed": true
+            },
+            "total_em": {
+              "value": 1.0,
+              "numerator": 30,
+              "denominator": 30,
+              "support": 30,
+              "exclusions": {
+                "unlabeled": 0,
+                "obscured": 10
+              },
+              "zero_denominator": "null",
+              "minimum": 0.95,
+              "passed": true
+            },
+            "matched_cell_accuracy": {
+              "numerator": 1332,
+              "denominator": 1335,
+              "value": 0.9977528089887641,
+              "support": 1380,
+              "exclusions": {
+                "obscured": 460,
+                "unlabeled": 0,
+                "unmatched_labeled_cells": 45
+              },
+              "zero_denominator": "null",
+              "minimum": 0.85,
+              "passed": true
+            },
+            "exact_row_accuracy": {
+              "numerator": 264,
+              "denominator": 276,
+              "value": 0.9565217391304348,
+              "support": 276,
+              "exclusions": {
+                "partial_rows": 92
+              },
+              "zero_denominator": "null",
+              "minimum": 0.75,
+              "passed": true
+            }
+          },
+          "baseline_total": {
+            "value": 1.0,
+            "numerator": 30,
+            "denominator": 30,
+            "support": 30,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 10
+            },
+            "zero_denominator": "null"
+          },
+          "total_nonregression": true
+        },
+        "invoice": {
+          "metrics": {
+            "raw_schema_validity": {
+              "numerator": 40,
+              "denominator": 40,
+              "value": 1.0
+            },
+            "present_scalar_em": {
+              "value": 1.0,
+              "numerator": 216,
+              "denominator": 216,
+              "support": 216,
+              "exclusions": {
+                "unlabeled": 0,
+                "obscured": 92
+              },
+              "zero_denominator": "null"
+            },
+            "total_em": {
+              "value": 1.0,
+              "numerator": 30,
+              "denominator": 30,
+              "support": 30,
+              "exclusions": {
+                "unlabeled": 0,
+                "obscured": 10
+              },
+              "zero_denominator": "null"
+            },
+            "matched_cell_accuracy": {
+              "numerator": 1362,
+              "denominator": 1365,
+              "value": 0.9978021978021978,
+              "support": 1380,
+              "exclusions": {
+                "obscured": 460,
+                "unlabeled": 0,
+                "unmatched_labeled_cells": 15
+              },
+              "zero_denominator": "null"
+            },
+            "exact_row_accuracy": {
+              "numerator": 271,
+              "denominator": 276,
+              "value": 0.9818840579710145,
+              "support": 276,
+              "exclusions": {
+                "partial_rows": 92
+              },
+              "zero_denominator": "null"
+            }
+          },
+          "gates": {
+            "raw_schema_validity": {
+              "numerator": 40,
+              "denominator": 40,
+              "value": 1.0,
+              "minimum": 0.98,
+              "passed": true
+            },
+            "present_scalar_em": {
+              "value": 1.0,
+              "numerator": 216,
+              "denominator": 216,
+              "support": 216,
+              "exclusions": {
+                "unlabeled": 0,
+                "obscured": 92
+              },
+              "zero_denominator": "null",
+              "minimum": 0.85,
+              "passed": true
+            },
+            "total_em": {
+              "value": 1.0,
+              "numerator": 30,
+              "denominator": 30,
+              "support": 30,
+              "exclusions": {
+                "unlabeled": 0,
+                "obscured": 10
+              },
+              "zero_denominator": "null",
+              "minimum": 0.95,
+              "passed": true
+            },
+            "matched_cell_accuracy": {
+              "numerator": 1362,
+              "denominator": 1365,
+              "value": 0.9978021978021978,
+              "support": 1380,
+              "exclusions": {
+                "obscured": 460,
+                "unlabeled": 0,
+                "unmatched_labeled_cells": 15
+              },
+              "zero_denominator": "null",
+              "minimum": 0.85,
+              "passed": true
+            },
+            "exact_row_accuracy": {
+              "numerator": 271,
+              "denominator": 276,
+              "value": 0.9818840579710145,
+              "support": 276,
+              "exclusions": {
+                "partial_rows": 92
+              },
+              "zero_denominator": "null",
+              "minimum": 0.75,
+              "passed": true
+            }
+          },
+          "baseline_total": {
+            "value": 1.0,
+            "numerator": 30,
+            "denominator": 30,
+            "support": 30,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 10
+            },
+            "zero_denominator": "null"
+          },
+          "total_nonregression": true
+        }
+      },
+      "predictions_sha256": "8ad0a81deef4f96bbe25e2322e93bda17c53a7305a7f1466d71be78d6bc3e4eb",
+      "original_generation_sha256": "30f31e11bce8b76b9036dd44941c00c567535bd09ab55c518dabdb949fd3574c",
+      "postprocessor_source_files": {
+        "src/vietdoc/ml/qwen_evidence.py": "6b9cc6045ede2358a2649e01f4ddaf09431ce82ad7a2f12dc48daa8459055fca",
+        "src/vietdoc/ml/compute_extractor.py": "cb87f193c2d657d6240aed8a44176371ff5d4f2f15414c22d90526592177065e",
+        "src/vietdoc/pipeline/normalization.py": "57f79a65555e516d4624ed466c7310b251684ed801420c835bdfec569f426323",
+        "src/vietdoc/pipeline/extraction/table.py": "bb08ae17d02efae30d95eb608852dff9bed066b0972695cd764a8e1af1900103",
+        "src/vietdoc/pipeline/extraction/evidence_adapter.py": "321efde95373fa998129bf695e8860b5a676a05675255902464877c6ce4f699f"
+      },
+      "scope": "DEV scalar-only serving replay, no model generation/final"
+    },
+    "H03H04": {
+      "status": "PASS",
+      "passed": 10,
+      "total": 10,
+      "results": {
+        "receipt": {
+          "metrics": {
+            "raw_schema_validity": {
+              "numerator": 40,
+              "denominator": 40,
+              "value": 1.0
+            },
+            "present_scalar_em": {
+              "value": 1.0,
+              "numerator": 107,
+              "denominator": 107,
+              "support": 107,
+              "exclusions": {
+                "unlabeled": 0,
+                "obscured": 57
+              },
+              "zero_denominator": "null"
+            },
+            "total_em": {
+              "value": 1.0,
+              "numerator": 26,
+              "denominator": 26,
+              "support": 26,
+              "exclusions": {
+                "unlabeled": 0,
+                "obscured": 14
+              },
+              "zero_denominator": "null"
+            },
+            "matched_cell_accuracy": {
+              "numerator": 1207,
+              "denominator": 1210,
+              "value": 0.9975206611570248,
+              "support": 1380,
+              "exclusions": {
+                "obscured": 460,
+                "unlabeled": 0,
+                "unmatched_labeled_cells": 170
+              },
+              "zero_denominator": "null"
+            },
+            "exact_row_accuracy": {
+              "numerator": 239,
+              "denominator": 276,
+              "value": 0.8659420289855072,
+              "support": 276,
+              "exclusions": {
+                "partial_rows": 92
+              },
+              "zero_denominator": "null"
+            }
+          },
+          "gates": {
+            "raw_schema_validity": {
+              "numerator": 40,
+              "denominator": 40,
+              "value": 1.0,
+              "minimum": 0.98,
+              "passed": true
+            },
+            "present_scalar_em": {
+              "value": 1.0,
+              "numerator": 107,
+              "denominator": 107,
+              "support": 107,
+              "exclusions": {
+                "unlabeled": 0,
+                "obscured": 57
+              },
+              "zero_denominator": "null",
+              "minimum": 0.85,
+              "passed": true
+            },
+            "total_em": {
+              "value": 1.0,
+              "numerator": 26,
+              "denominator": 26,
+              "support": 26,
+              "exclusions": {
+                "unlabeled": 0,
+                "obscured": 14
+              },
+              "zero_denominator": "null",
+              "minimum": 0.95,
+              "passed": true
+            },
+            "matched_cell_accuracy": {
+              "numerator": 1207,
+              "denominator": 1210,
+              "value": 0.9975206611570248,
+              "support": 1380,
+              "exclusions": {
+                "obscured": 460,
+                "unlabeled": 0,
+                "unmatched_labeled_cells": 170
+              },
+              "zero_denominator": "null",
+              "minimum": 0.85,
+              "passed": true
+            },
+            "exact_row_accuracy": {
+              "numerator": 239,
+              "denominator": 276,
+              "value": 0.8659420289855072,
+              "support": 276,
+              "exclusions": {
+                "partial_rows": 92
+              },
+              "zero_denominator": "null",
+              "minimum": 0.75,
+              "passed": true
+            }
+          },
+          "baseline_total": {
+            "value": 1.0,
+            "numerator": 26,
+            "denominator": 26,
+            "support": 26,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 14
+            },
+            "zero_denominator": "null"
+          },
+          "total_nonregression": true
+        },
+        "invoice": {
+          "metrics": {
+            "raw_schema_validity": {
+              "numerator": 40,
+              "denominator": 40,
+              "value": 1.0
+            },
+            "present_scalar_em": {
+              "value": 1.0,
+              "numerator": 211,
+              "denominator": 211,
+              "support": 211,
+              "exclusions": {
+                "unlabeled": 0,
+                "obscured": 97
+              },
+              "zero_denominator": "null"
+            },
+            "total_em": {
+              "value": 1.0,
+              "numerator": 30,
+              "denominator": 30,
+              "support": 30,
+              "exclusions": {
+                "unlabeled": 0,
+                "obscured": 10
+              },
+              "zero_denominator": "null"
+            },
+            "matched_cell_accuracy": {
+              "numerator": 1139,
+              "denominator": 1145,
+              "value": 0.994759825327511,
+              "support": 1380,
+              "exclusions": {
+                "obscured": 460,
+                "unlabeled": 0,
+                "unmatched_labeled_cells": 235
+              },
+              "zero_denominator": "null"
+            },
+            "exact_row_accuracy": {
+              "numerator": 226,
+              "denominator": 276,
+              "value": 0.8188405797101449,
+              "support": 276,
+              "exclusions": {
+                "partial_rows": 92
+              },
+              "zero_denominator": "null"
+            }
+          },
+          "gates": {
+            "raw_schema_validity": {
+              "numerator": 40,
+              "denominator": 40,
+              "value": 1.0,
+              "minimum": 0.98,
+              "passed": true
+            },
+            "present_scalar_em": {
+              "value": 1.0,
+              "numerator": 211,
+              "denominator": 211,
+              "support": 211,
+              "exclusions": {
+                "unlabeled": 0,
+                "obscured": 97
+              },
+              "zero_denominator": "null",
+              "minimum": 0.85,
+              "passed": true
+            },
+            "total_em": {
+              "value": 1.0,
+              "numerator": 30,
+              "denominator": 30,
+              "support": 30,
+              "exclusions": {
+                "unlabeled": 0,
+                "obscured": 10
+              },
+              "zero_denominator": "null",
+              "minimum": 0.95,
+              "passed": true
+            },
+            "matched_cell_accuracy": {
+              "numerator": 1139,
+              "denominator": 1145,
+              "value": 0.994759825327511,
+              "support": 1380,
+              "exclusions": {
+                "obscured": 460,
+                "unlabeled": 0,
+                "unmatched_labeled_cells": 235
+              },
+              "zero_denominator": "null",
+              "minimum": 0.85,
+              "passed": true
+            },
+            "exact_row_accuracy": {
+              "numerator": 226,
+              "denominator": 276,
+              "value": 0.8188405797101449,
+              "support": 276,
+              "exclusions": {
+                "partial_rows": 92
+              },
+              "zero_denominator": "null",
+              "minimum": 0.75,
+              "passed": true
+            }
+          },
+          "baseline_total": {
+            "value": 1.0,
+            "numerator": 30,
+            "denominator": 30,
+            "support": 30,
+            "exclusions": {
+              "unlabeled": 0,
+              "obscured": 10
+            },
+            "zero_denominator": "null"
+          },
+          "total_nonregression": true
+        }
+      },
+      "predictions_sha256": "3bd8f2d7750b855f378ff8582feb98f72b32a04fd9792ac37490b61cf75eaf6e",
+      "original_generation_sha256": "68c422ffe60f472347c39f1b74a9c10f174a26223b52693252e6feb43c819dd5",
+      "postprocessor_source_files": {
+        "src/vietdoc/ml/qwen_evidence.py": "6b9cc6045ede2358a2649e01f4ddaf09431ce82ad7a2f12dc48daa8459055fca",
+        "src/vietdoc/ml/compute_extractor.py": "cb87f193c2d657d6240aed8a44176371ff5d4f2f15414c22d90526592177065e",
+        "src/vietdoc/pipeline/normalization.py": "57f79a65555e516d4624ed466c7310b251684ed801420c835bdfec569f426323",
+        "src/vietdoc/pipeline/extraction/table.py": "bb08ae17d02efae30d95eb608852dff9bed066b0972695cd764a8e1af1900103",
+        "src/vietdoc/pipeline/extraction/evidence_adapter.py": "321efde95373fa998129bf695e8860b5a676a05675255902464877c6ce4f699f"
+      },
+      "scope": "DEV scalar-only serving replay, no model generation/final"
+    }
+  },
+  "source_files": {
+    "src/vietdoc/ml/qwen_evidence.py": "6b9cc6045ede2358a2649e01f4ddaf09431ce82ad7a2f12dc48daa8459055fca",
+    "src/vietdoc/ml/compute_extractor.py": "cb87f193c2d657d6240aed8a44176371ff5d4f2f15414c22d90526592177065e",
+    "src/vietdoc/pipeline/normalization.py": "57f79a65555e516d4624ed466c7310b251684ed801420c835bdfec569f426323",
+    "src/vietdoc/pipeline/extraction/table.py": "bb08ae17d02efae30d95eb608852dff9bed066b0972695cd764a8e1af1900103",
+    "src/vietdoc/pipeline/extraction/evidence_adapter.py": "321efde95373fa998129bf695e8860b5a676a05675255902464877c6ce4f699f"
+  },
+  "seconds": 132.47118809999665,
+  "model_generation_repeated": false,
+  "final_access": false,
+  "source_archive_sha256": "6c588f4fc0ee41fb1efc63bb4fa5d1d8c11478880d2408a6162bccec25fe0727"
+}

@@ -1,0 +1,68 @@
+{
+  "status": "PASS",
+  "cases": [
+    {
+      "cohort": "original",
+      "document_type": "receipt",
+      "sample_id": "v0-2-pilot-20261126-receipt-f07-b0002-clean",
+      "input_tokens": 7229,
+      "output_tokens": 1199,
+      "seconds": 33.322442380012944,
+      "error": null,
+      "raw_schema_valid": true,
+      "same_witnessed_raw_output": true,
+      "raw_output_sha256": "db101c93e554e9ec41d96a45682ab6f72178b5bb8b4a42358071e96e46c1388f"
+    },
+    {
+      "cohort": "original",
+      "document_type": "invoice",
+      "sample_id": "v0-2-pilot-20261126-invoice-f07-b0002-clean",
+      "input_tokens": 7555,
+      "output_tokens": 1272,
+      "seconds": 35.56126943399431,
+      "error": null,
+      "raw_schema_valid": true,
+      "same_witnessed_raw_output": true,
+      "raw_output_sha256": "3a1216e18b19339f505d71261d628703060628d711b628c7210be1e27391bc9e"
+    },
+    {
+      "cohort": "rehearsal",
+      "document_type": "receipt",
+      "sample_id": "v1-r2-rehearsal-20261201-receipt-h01-b0004-mild",
+      "input_tokens": 7284,
+      "output_tokens": 1206,
+      "seconds": 33.28167385299457,
+      "error": null,
+      "raw_schema_valid": true,
+      "same_witnessed_raw_output": true,
+      "raw_output_sha256": "03ffa1f78700de288a9c6dedb85e36a73871e415ffc6ef9c0e689b521dba405b"
+    },
+    {
+      "cohort": "rehearsal",
+      "document_type": "invoice",
+      "sample_id": "v1-r2-rehearsal-20261201-invoice-h01-b0004-clean",
+      "input_tokens": 7617,
+      "output_tokens": 1276,
+      "seconds": 35.75232194503769,
+      "error": null,
+      "raw_schema_valid": true,
+      "same_witnessed_raw_output": true,
+      "raw_output_sha256": "1e57c9061f2687fdbc906164821745c32228d7f5115e5f63d97d7e73ec229008"
+    }
+  ],
+  "source_archive_sha256": "cd7bfd070b67f91cf9f29d83c8e7811cf7296683c4a98c80201425e8b58916d2",
+  "release_manifest_sha256": "60a07848440fd2aa79f1c73477d1ddd7e97e2b7dabfa011b991d4ed7b4ec9f41",
+  "seconds": 149.76009230600903,
+  "max_Torch_allocated_bytes": 4839428096,
+  "max_Torch_reserved_bytes": 5259657216,
+  "sampled_process_NV_MiB": [
+    3544,
+    4884,
+    5154,
+    5154,
+    5154
+  ],
+  "after_close_Torch_allocated_bytes": 8519680,
+  "final_access": false,
+  "scope": "Both actual OCR and Qwen models loaded, longest DEV prompt per cohort/type,180s/case. NV observations are samples, not continuous peak. No gold/final read."
+}

@@ -1,0 +1,205 @@
+{
+  "status": "historical_dev_rescore_verified",
+  "dataset": {
+    "version": "v0.1-d22-smoke",
+    "local_manifest": "datasets/processed/d22-smoke-c/manifest.json",
+    "manifest_sha256": "eaabf08f5511de0db7bfdf9b7f087716cd0acf197bb00bca9fcb34341f8314db",
+    "schema_sha256": "0948307b0c274d565fbe89b25d69f1692d0d6a4241352939f424ce0eba6b3ded",
+    "selection": "dev",
+    "variants": 16,
+    "base_documents": 4,
+    "variants_by_type": {
+      "receipt": 8,
+      "invoice": 8
+    },
+    "verified_assets": 96
+  },
+  "historical_handoff": {
+    "pull_request": "https://github.com/harivodich/SE2026-T08/pull/92",
+    "index": "docs/team/AI-2/2026-11-26-model-dev-acceptance.md",
+    "handoff_bundle": "VietDoc-AI2-handoff-20261126.zip",
+    "host_evidence_archive": "acceptance-evidence.tar.gz",
+    "host_evidence_archive_sha256": "67e55e656f5d023d2a7e09b625b4acb6da6f0e181ce39faf9b19b6f7248a18a3",
+    "received_packet": "VietDoc-AI2-M0-M1-ket-qua-chi-tiet-20261126",
+    "zip_sha256": "63d316af761262b9310022de5daa623de51c9d22cdca6a6ed0be4544a0e5fd85",
+    "inventory_sha256": "37e82f94b0a0d2a3bd87a197d3f21a295ff96b63aeeaaf4acbce1131a3969b8a",
+    "inventory_files_verified": 15,
+    "zip_folder_files_equal": 16,
+    "original_comparison_sha256": "226ac3a4bd0d6c4951c5d6134de509d622829fb51d7563083afba93989f89ec0",
+    "pin_scope": "The attached inventory matches the attached ZIP and folder. Original producer archive digest was not independently reverified."
+  },
+  "runner_check": {
+    "source_commit": "1c167797d91d0972969939e8523b36a6d7697814",
+    "evaluator_version": "d3.2.v4",
+    "evaluator_source_sha256": "050ca9c2bc75c049b5264b65b7bc3dad2d1f94c015f7e184b81dae987d0c4690",
+    "scope": "Replay saved B0/M0/M1 outputs on the 16 pinned D22 dev variants. Raw validity counts are recomputed from archived flags.",
+    "test_command": "PYTHONPATH=src python3 -B -m unittest discover -s tests/unit -p 'test_evaluation*.py'",
+    "tests_passed": 62,
+    "tests_passed_with_pythonoptimize_1": 62,
+    "output_files_byte_identical_in_optimized_replay": 14,
+    "historical_comparison_equal": true,
+    "historical_metric_and_error_records_equal": true,
+    "historical_metadata_differences": [
+      "Unicode 15.0.0 to 16.0.0 in policy environment",
+      "Current evaluator SHA-256 and added candidate/prediction/dataset provenance on correctness labels",
+      "New input provenance section in each report"
+    ],
+    "historical_serving_contract_replay": {
+      "M0": "0/16",
+      "M1": "0/16",
+      "rerun": false
+    }
+  },
+  "historical_replay_command_template": "PYTHONPATH=src python3 -B -m vietdoc.evaluation --root . --manifest datasets/processed/d22-smoke-c/manifest.json --manifest-sha256 eaabf08f5511de0db7bfdf9b7f087716cd0acf197bb00bca9fcb34341f8314db --dev-only --candidate B0=VietDoc-AI2-M0-M1-ket-qua-chi-tiet-20261126/host-evidence/evaluation/dev-inference-v1/B0/predictions.json --prediction-sha256 B0=dd2b3a68ce0e4085cecbb8abbdb685f172c76c04136a4fe2120e11dd32becca8 --candidate M0=VietDoc-AI2-M0-M1-ket-qua-chi-tiet-20261126/host-evidence/evaluation/dev-inference-v1/M0/predictions.json --prediction-sha256 M0=94a3e08af229ced8cb2063e2051ab6be1199ca3c0fff48bbc483e130b3dd9f36 --candidate M1=VietDoc-AI2-M0-M1-ket-qua-chi-tiet-20261126/host-evidence/evaluation/dev-inference-v1/M1/predictions.json --prediction-sha256 M1=b433b5a2c4391d56003fb3b5ca951593f9e0e8ca06212487ab2a8a2a2800e64e --output NEW_REPORT",
+  "candidates": {
+    "B0": {
+      "predictions_sha256": "dd2b3a68ce0e4085cecbb8abbdb685f172c76c04136a4fe2120e11dd32becca8",
+      "report_sha256": "9b4df2d91cd9a72416f0699fd77dd7653995608c2d2089ea220e7b7ad098c870",
+      "scalar_exact_match": {
+        "numerator": 16,
+        "denominator": 48
+      },
+      "critical_total_exact_match": {
+        "numerator": 0,
+        "denominator": 8
+      },
+      "table_e2e_cell_accuracy": {
+        "numerator": 0,
+        "denominator": 112
+      },
+      "outcomes": {
+        "ok": 16
+      },
+      "raw_validity_from_archived_samples": {
+        "raw_json_valid": {
+          "numerator": 16,
+          "denominator": 16
+        },
+        "raw_schema_valid": {
+          "numerator": 16,
+          "denominator": 16
+        },
+        "normalized_schema_valid": {
+          "numerator": 16,
+          "denominator": 16
+        }
+      },
+      "failed_sample_ids": [],
+      "scalar_error_counts": {
+        "present_missing": 0,
+        "present_null": 32,
+        "present_empty": 0,
+        "false_fill": 0
+      },
+      "historical_slices_matching": 16
+    },
+    "M0": {
+      "predictions_sha256": "94a3e08af229ced8cb2063e2051ab6be1199ca3c0fff48bbc483e130b3dd9f36",
+      "report_sha256": "1ef5888dadfd2b91af781c8fc75387adf2c4c468bdd72200aa1616227c22fbcf",
+      "scalar_exact_match": {
+        "numerator": 15,
+        "denominator": 48
+      },
+      "critical_total_exact_match": {
+        "numerator": 3,
+        "denominator": 8
+      },
+      "table_e2e_cell_accuracy": {
+        "numerator": 37,
+        "denominator": 112
+      },
+      "outcomes": {
+        "failed": 10,
+        "ok": 6
+      },
+      "raw_validity_from_archived_samples": {
+        "raw_json_valid": {
+          "numerator": 13,
+          "denominator": 16
+        },
+        "raw_schema_valid": {
+          "numerator": 0,
+          "denominator": 16
+        },
+        "normalized_schema_valid": {
+          "numerator": 6,
+          "denominator": 16
+        }
+      },
+      "failed_sample_ids": [
+        "v0-1-d22-smoke-receipt-f06-b0000-clean",
+        "v0-1-d22-smoke-receipt-f06-b0000-mild",
+        "v0-1-d22-smoke-receipt-f06-b0000-unreadable",
+        "v0-1-d22-smoke-receipt-f07-b0000-crop",
+        "v0-1-d22-smoke-receipt-f07-b0000-unreadable",
+        "v0-1-d22-smoke-invoice-f06-b0000-mild",
+        "v0-1-d22-smoke-invoice-f06-b0000-unreadable",
+        "v0-1-d22-smoke-invoice-f07-b0000-clean",
+        "v0-1-d22-smoke-invoice-f07-b0000-mild",
+        "v0-1-d22-smoke-invoice-f07-b0000-unreadable"
+      ],
+      "scalar_error_counts": {
+        "present_missing": 32,
+        "present_null": 0,
+        "present_empty": 0,
+        "false_fill": 1
+      },
+      "historical_slices_matching": 16
+    },
+    "M1": {
+      "predictions_sha256": "b433b5a2c4391d56003fb3b5ca951593f9e0e8ca06212487ab2a8a2a2800e64e",
+      "report_sha256": "e5f895ffdb01fe3fe649252c5db69ee13d13f627929a52376040bd3e853b3e07",
+      "scalar_exact_match": {
+        "numerator": 17,
+        "denominator": 48
+      },
+      "critical_total_exact_match": {
+        "numerator": 3,
+        "denominator": 8
+      },
+      "table_e2e_cell_accuracy": {
+        "numerator": 13,
+        "denominator": 112
+      },
+      "outcomes": {
+        "ok": 4,
+        "failed": 12
+      },
+      "raw_validity_from_archived_samples": {
+        "raw_json_valid": {
+          "numerator": 8,
+          "denominator": 16
+        },
+        "raw_schema_valid": {
+          "numerator": 0,
+          "denominator": 16
+        },
+        "normalized_schema_valid": {
+          "numerator": 4,
+          "denominator": 16
+        }
+      },
+      "failed_sample_ids": [
+        "v0-1-d22-smoke-receipt-f06-b0000-crop",
+        "v0-1-d22-smoke-receipt-f06-b0000-unreadable",
+        "v0-1-d22-smoke-receipt-f07-b0000-clean",
+        "v0-1-d22-smoke-receipt-f07-b0000-mild",
+        "v0-1-d22-smoke-receipt-f07-b0000-crop",
+        "v0-1-d22-smoke-receipt-f07-b0000-unreadable",
+        "v0-1-d22-smoke-invoice-f06-b0000-mild",
+        "v0-1-d22-smoke-invoice-f06-b0000-crop",
+        "v0-1-d22-smoke-invoice-f06-b0000-unreadable",
+        "v0-1-d22-smoke-invoice-f07-b0000-clean",
+        "v0-1-d22-smoke-invoice-f07-b0000-mild",
+        "v0-1-d22-smoke-invoice-f07-b0000-unreadable"
+      ],
+      "scalar_error_counts": {
+        "present_missing": 30,
+        "present_null": 0,
+        "present_empty": 0,
+        "false_fill": 0
+      },
+      "historical_slices_matching": 16
+    }
+  }
+}

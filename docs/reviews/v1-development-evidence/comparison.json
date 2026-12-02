@@ -1,0 +1,28 @@
+{
+  "comparison": {
+    "fair": true,
+    "missing_candidates": [],
+    "mismatches": [],
+    "evaluator_version": "d3.2.v4",
+    "policy_version": "d32-table-evidence-v1-proposed",
+    "note": "Same evaluator and policy used for all supplied candidates; no full comparison unless all pins and B0/M0/M1 present."
+  },
+  "actual_samples_per_method": 80,
+  "ordered_membership_identical": true,
+  "final_access": false,
+  "artifacts": {
+    "B0": {
+      "path": "dev/B0/predictions.json",
+      "sha256": "f4ecc6af472790ab8699a4e20a02299eb92a5aa287207411ed38dc5c4dff2fe4"
+    },
+    "M0": {
+      "path": "dev/M0/predictions.json",
+      "sha256": "656ea4ba98461b2d2bcad1eeca7b2886fa3e2d391fbb0f6e917c56f1be796453"
+    },
+    "M1": {
+      "path": "dev/M1/predictions.json",
+      "sha256": "81e3c6e85a1823f4daa8b576d1551bea075da15e3324ff92288eae67beba28da"
+    }
+  },
+  "M0_adaptation": "none; actual base model without PeftConfig; no training-run metadata claimed"
+}

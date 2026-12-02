@@ -1,0 +1,160 @@
+{
+  "status": "FAIL",
+  "samples": 800,
+  "independent_bases": 200,
+  "checks": {
+    "receipt/raw_schema_validity": {
+      "value": 1.0,
+      "numerator": 400,
+      "denominator": 400,
+      "support": 400,
+      "minimum": 0.98,
+      "passed": true
+    },
+    "receipt/present_scalar_em": {
+      "value": 0.9911268855368234,
+      "numerator": 1117,
+      "denominator": 1127,
+      "support": 1127,
+      "exclusions": {
+        "unlabeled": 0,
+        "obscured": 589
+      },
+      "zero_denominator": "null",
+      "minimum": 0.85,
+      "passed": true
+    },
+    "receipt/total_em": {
+      "value": 1.0,
+      "numerator": 260,
+      "denominator": 260,
+      "support": 260,
+      "exclusions": {
+        "unlabeled": 0,
+        "obscured": 140
+      },
+      "zero_denominator": "null",
+      "minimum": 0.95,
+      "passed": true
+    },
+    "receipt/matched_cell_accuracy": {
+      "numerator": 8319,
+      "denominator": 8470,
+      "value": 0.982172373081464,
+      "support": 13800,
+      "exclusions": {
+        "obscured": 4600,
+        "unlabeled": 0,
+        "unmatched_labeled_cells": 5330
+      },
+      "zero_denominator": "null",
+      "minimum": 0.85,
+      "passed": true
+    },
+    "receipt/exact_row_accuracy": {
+      "numerator": 1618,
+      "denominator": 2760,
+      "value": 0.586231884057971,
+      "support": 2760,
+      "exclusions": {
+        "partial_rows": 920
+      },
+      "zero_denominator": "null",
+      "minimum": 0.75,
+      "passed": false
+    },
+    "invoice/raw_schema_validity": {
+      "value": 1.0,
+      "numerator": 400,
+      "denominator": 400,
+      "support": 400,
+      "minimum": 0.98,
+      "passed": true
+    },
+    "invoice/present_scalar_em": {
+      "value": 0.9865964576352322,
+      "numerator": 2061,
+      "denominator": 2089,
+      "support": 2089,
+      "exclusions": {
+        "unlabeled": 0,
+        "obscured": 963
+      },
+      "zero_denominator": "null",
+      "minimum": 0.85,
+      "passed": true
+    },
+    "invoice/total_em": {
+      "value": 0.98,
+      "numerator": 294,
+      "denominator": 300,
+      "support": 300,
+      "exclusions": {
+        "unlabeled": 0,
+        "obscured": 100
+      },
+      "zero_denominator": "null",
+      "minimum": 0.95,
+      "passed": true
+    },
+    "invoice/matched_cell_accuracy": {
+      "numerator": 8624,
+      "denominator": 8760,
+      "value": 0.9844748858447488,
+      "support": 13800,
+      "exclusions": {
+        "obscured": 4600,
+        "unlabeled": 0,
+        "unmatched_labeled_cells": 5040
+      },
+      "zero_denominator": "null",
+      "minimum": 0.85,
+      "passed": true
+    },
+    "invoice/exact_row_accuracy": {
+      "numerator": 1693,
+      "denominator": 2760,
+      "value": 0.6134057971014493,
+      "support": 2760,
+      "exclusions": {
+        "partial_rows": 920
+      },
+      "zero_denominator": "null",
+      "minimum": 0.75,
+      "passed": false
+    }
+  },
+  "predictions_sha256": "6720686b917dc5346795a6892bdc14294ec80000a0570bfd9d43c43518fe15fb",
+  "diagnostics_sha256": "761b2fa6ff7f0fcf1b3b62103b573b541411372eeaadb063b2cfef08bd32b846",
+  "quality_sha256": "8dfcd9d4d77b45908c191aa6e56a2f79f31150edae9a1c7c59049e41b38e9066",
+  "raw_schema_sha256": "fb2678c9a421bf69feeafda3ff16d4a9cff4180c62866a902374f53d3f475535",
+  "freeze_record_sha256": "45c7c099ea09131c1cc91f3b7c7924daf24ebb94c45342589d9f3673d5326c30",
+  "protocol_sha256": "5d3f169cd504535114880f26d2065d640230310ed77420b04908add2e9331078",
+  "controls_sha256": "4ccdcf893ec9a03d39f9f58d15aec67db3e987219a34aa1b0a58aab937e42b82",
+  "seconds": 2947.186149200017,
+  "no_model_rerun": true,
+  "original_inference_protocol_sha256": "3ea3962e3b798b5310faf5e7906a62eb2b0da10f11867dcb299d12f164eaf2ee",
+  "original_inference_controls_sha256": "6dbaf8ccdc0805a045507835712692d4582e4cdbf7fc4368e3ce573cc2e507c5",
+  "inference_source_archive_sha256": "367d992a42c21d677ca68aaeeb4342968a4d268273aab2fbd3455ce3be45b220",
+  "evaluator_only_amendment_sha256": "bb6dd9c7806740099d7119225e1a0715da856d2c21fa0a87f19237940bcb6660",
+  "no_source_or_threshold_changes": false,
+  "scoring_environment": {
+    "python": "3.13.15",
+    "platform": "win32",
+    "pillow": "12.0.0",
+    "jsonschema": "4.26.0",
+    "freetype": "2.14.1",
+    "raqm": null,
+    "harfbuzz": null,
+    "fribidi": null,
+    "zlib": "1.3.1",
+    "renderer_binaries": {
+      "_imaging.cp313-win_amd64.pyd": "11b767175caa89e296d45d3dc029c9f299db5be5dcccc815baef97534937d762",
+      "_imagingft.cp313-win_amd64.pyd": "948c9f338409979f34d4dda544b4c178f41626daed584e448287c68de2efa3b7"
+    }
+  },
+  "font_sha256": "edfbd22a3d088fc2f5d7c79b8c9c732df6dc878a60f0a80be0f92a3c7a634404",
+  "no_inference_code_model_data_or_threshold_changes": true,
+  "evaluator_IO_compatibility_change_explicit": true,
+  "metadata_erratum": "Overbroad source-unchanged label corrected; original private gate retained with identical measurements."
+}
