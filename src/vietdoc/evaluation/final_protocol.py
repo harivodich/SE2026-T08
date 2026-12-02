@@ -10,6 +10,9 @@ from .extended import evaluate_files, source_hash
 from .scalar_ocr import json_snapshot
 
 VERSION = 'vietdoc.final-evaluation-pins.v1'
+FINAL_VERSION = 'vietdoc.frozen-final-controls.v1'
+QUALITY_METRICS = ('raw_schema_validity', 'present_scalar_em', 'total_em',
+                   'matched_cell_accuracy', 'exact_row_accuracy')
 CANDIDATE_ROLES = ('release', 'config', 'source', 'model', 'ocr')
 
 
@@ -92,6 +95,100 @@ def rehearse(root, protocol_path, *, protocol_sha256, manifest_path, prediction_
         'pins_verified': True,
         'selection': 'dev',
     }
+    return bundle
+
+
+def verify_final(root, protocol_path, *, protocol_sha256, freeze_path, freeze_sha256):
+    """Verify frozen controls and custody before final inference or scoring.
+
+    The caller supplies the separately approved freeze digest. A matching JSON
+    file is not proof of a human signature; actor/reference attribution is kept.
+    """
+    from collections import Counter
+    from vietdoc.data import holdout_packet
+
+    receipt = verify(root, protocol_path, protocol_sha256=protocol_sha256)
+    root = Path(root).resolve(strict=True)
+    _sha256(freeze_sha256, 'freeze')
+    frozen, _ = json_snapshot(freeze_path, freeze_sha256)
+    require(isinstance(frozen, dict) and frozen.get('artifact_version') == FINAL_VERSION
+            and frozen.get('protocol_sha256') == receipt['protocol_sha256'], 'final freeze/protocol mismatch')
+    decision = frozen.get('decision', {})
+    require(isinstance(decision, dict) and decision.get('final_open_permitted') is True
+            and all(isinstance(decision.get(k), str) and decision[k].strip()
+                    for k in ('actor', 'authority_reference')), 'explicit final-open decision required')
+    for key in ('policy', 'custody'):
+        _verify_file(root, frozen.get(key), key)
+    policy, _ = json_snapshot(root / frozen['policy']['path'], frozen['policy']['sha256'])
+    custody, _ = json_snapshot(root / frozen['custody']['path'], frozen['custody']['sha256'])
+    required = {f'{kind}/{metric}' for kind in ('receipt', 'invoice') for metric in QUALITY_METRICS}
+    minimums = policy.get('minimums', {})
+    require(policy.get('status') == 'frozen' and policy.get('final_open_permitted') is True
+            and isinstance(minimums, dict) and set(minimums) == required
+            and all(type(v) in (int, float) and 0 < v <= 1 for v in minimums.values()),
+            'frozen numeric per-type quality policy required')
+    manifest_pin = receipt['dataset_manifest']
+    manifest, _ = json_snapshot(root / manifest_pin['path'], manifest_pin['sha256'])
+    samples = manifest.get('samples')
+    require(isinstance(samples, list) and samples and all(isinstance(s, dict)
+            and s.get('split') == 'final' for s in samples), 'final-only membership required')
+    ids = [s.get('sample_id') for s in samples]
+    require(all(isinstance(s, str) and s for s in ids) and len(set(ids)) == len(ids),
+            'invalid or duplicate final membership')
+    clean = [s for s in samples if s.get('quality') == 'clean']
+    counts = dict(Counter(s['document_type'] for s in clean))
+    population = policy.get('population', {})
+    require(set(counts) == {'receipt', 'invoice'} and len(clean) == population.get('base_documents')
+            and len({s.get('base_id') for s in clean}) == len(clean), 'final base population mismatch')
+    if 'bases_per_type' in population:
+        require(all(n == population['bases_per_type'] for n in counts.values()), 'final type support mismatch')
+    provenance = frozen.get('prediction_provenance', {})
+    require(isinstance(provenance, dict) and set(provenance) == set(receipt['candidates']),
+            'frozen prediction candidate inventory mismatch')
+    for name, expected in provenance.items():
+        roles = receipt['candidates'][name]
+        require(isinstance(expected, dict) and expected.get('output_semantics') ==
+                'serving-raw-schema-and-evidence.v1', f'{name}: serving output semantics required')
+        require(expected.get('config_file_sha256') in {p['sha256'] for p in roles['config']},
+                f'{name}: frozen config pin mismatch')
+        model_pins = {p['sha256'] for p in roles['model']}
+        require(expected.get('snapshot_manifest_sha256') in model_pins
+                and 'run_manifest_sha256' in expected
+                and (expected['run_manifest_sha256'] is None or expected['run_manifest_sha256'] in model_pins),
+                f'{name}: frozen model/adapter pins mismatch')
+    require(custody.get('artifact_version') == holdout_packet.VERSION and custody.get('purpose') == 'holdout',
+            'final requires a holdout custody transfer')
+    actual_counts, _, actual_files = holdout_packet._inventory(root, 'holdout')
+    require(actual_counts == custody.get('counts') and actual_files == custody.get('files'),
+            'final custody bytes or counts changed')
+    require(custody['files'].get(manifest_pin['path'], {}).get('sha256') == manifest_pin['sha256'],
+            'final custody/manifest pin mismatch')
+    return dict(receipt, final_inputs_verified=True, freeze_sha256=freeze_sha256,
+                frozen_controls=frozen, decision=decision)
+
+
+def evaluate_final(root, protocol_path, *, protocol_sha256, freeze_path, freeze_sha256,
+                   prediction_paths, prediction_sha256, diagnostics_paths=None):
+    """Score the frozen final set without granting quality acceptance or tuning."""
+    receipt = verify_final(root, protocol_path, protocol_sha256=protocol_sha256,
+                           freeze_path=freeze_path, freeze_sha256=freeze_sha256)
+    require(prediction_paths.keys() == receipt['candidates'].keys()
+            and prediction_sha256.keys() == prediction_paths.keys(), 'final prediction inventory mismatch')
+    for name, path in prediction_paths.items():
+        artifact, _ = json_snapshot(path, prediction_sha256[name])
+        require(all(artifact.get(k) == v for k, v in
+                    receipt['frozen_controls']['prediction_provenance'][name].items()),
+                f'{name}: final prediction provenance mismatch')
+    bundle = evaluate_files(root, Path(root) / receipt['dataset_manifest']['path'], prediction_paths,
+        manifest_sha256=receipt['dataset_manifest']['sha256'], prediction_sha256=prediction_sha256,
+        final_only=True, diagnostics_paths=diagnostics_paths,
+        expected_schema_sha256=receipt['schema']['sha256'],
+        expected_evaluator_sha256=receipt['evaluator_source_sha256'])
+    bundle['freeze_record']['final_protocol'] = dict(protocol_sha256=protocol_sha256,
+        freeze_sha256=freeze_sha256, policy_sha256=receipt['frozen_controls']['policy']['sha256'],
+        custody_sha256=receipt['frozen_controls']['custody']['sha256'], selection='final',
+        scope='Frozen-set scoring; quality thresholds and release acceptance remain separate')
+    bundle['freeze_record']['status'] = 'scored_frozen_final'
     return bundle
 
 

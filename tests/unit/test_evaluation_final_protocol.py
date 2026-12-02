@@ -122,6 +122,77 @@ class FinalPinPreflightTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'linked artifact path: fixture-model.txt'):
                     self.verify()
 
+    def final_fixture(self):
+        members = [dict(sample_id=k, base_id=k, document_type=k, quality='clean', split='final')
+                   for k in ('receipt', 'invoice')]
+        (self.root / 'dataset').mkdir()
+        self.protocol['dataset_manifest'] = self.file_pin(
+            'dataset/manifest.json', encoded(dict(samples=members)))
+        protocol_sha = self.write_protocol()
+        policy = dict(status='frozen', final_open_permitted=True, population=dict(base_documents=2),
+                      minimums={f'{kind}/{metric}': .9 for kind in ('receipt', 'invoice')
+                                for metric in final_protocol.QUALITY_METRICS})
+        self.final_counts = dict(bases=2, bases_by_type={'receipt': 1, 'invoice': 1})
+        self.final_files = {'dataset/manifest.json': dict(
+            size=(self.root / 'dataset/manifest.json').stat().st_size,
+            sha256=self.protocol['dataset_manifest']['sha256'])}
+        custody = dict(artifact_version='vietdoc.holdout-custody-packet.v1', purpose='holdout',
+                       counts=self.final_counts, files=self.final_files)
+        self.freeze = dict(artifact_version=final_protocol.FINAL_VERSION,
+            protocol_sha256=protocol_sha,
+            policy=self.file_pin('accepted-policy.json', encoded(policy)),
+            custody=self.file_pin('custody.json', encoded(custody)),
+            decision=dict(final_open_permitted=True, actor='fictional unit control',
+                          authority_reference='not a real final-open approval'),
+            prediction_provenance={'fixture': dict(config_file_sha256=self.protocol['candidates']['fixture']['config'][0]['sha256'],
+                snapshot_manifest_sha256=self.protocol['candidates']['fixture']['model'][0]['sha256'],
+                run_manifest_sha256=None, output_semantics='serving-raw-schema-and-evidence.v1')})
+        self.freeze_path = self.root / 'freeze.json'
+
+    def final_preflight(self):
+        self.freeze_path.write_bytes(encoded(self.freeze))
+        return final_protocol.verify_final(self.root, self.protocol_path,
+            protocol_sha256=sha(self.protocol_path), freeze_path=self.freeze_path,
+            freeze_sha256=sha(self.freeze_path))
+
+    def test_final_preflight_binds_policy_custody_and_final_only_membership(self):
+        self.final_fixture()
+        from vietdoc.data import holdout_packet
+        with patch.object(holdout_packet, '_inventory', return_value=(
+                self.final_counts, {'status':'fixture'}, self.final_files)) as inventory:
+            result = self.final_preflight()
+            self.assertTrue(result['final_inputs_verified'])
+            inventory.assert_called_once_with(self.root.resolve(), 'holdout')
+        for key, value in (('decision', {}), ('protocol_sha256', '0'*64)):
+            original = self.freeze[key]
+            self.freeze[key] = value
+            try:
+                with self.subTest(key=key), patch.object(holdout_packet, '_inventory') as inventory:
+                    with self.assertRaises(ValueError):
+                        self.final_preflight()
+                    inventory.assert_not_called()
+            finally:
+                self.freeze[key] = original
+        self.freeze['prediction_provenance']['fixture']['config_file_sha256'] = '0'*64
+        with self.assertRaisesRegex(ValueError, 'config pin'):
+            self.final_preflight()
+
+    def test_final_scoring_records_frozen_identity_without_granting_quality_acceptance(self):
+        self.final_fixture()
+        prediction=self.root/'fictional-prediction.json'
+        prediction.write_bytes(encoded(self.freeze['prediction_provenance']['fixture']))
+        receipt=dict(self.protocol,protocol_sha256=sha(self.protocol_path),frozen_controls=self.freeze)
+        with patch.object(final_protocol,'verify_final',return_value=receipt), patch.object(
+                final_protocol,'evaluate_files',return_value={'freeze_record':{}}):
+            result=final_protocol.evaluate_final(self.root,self.protocol_path,
+                protocol_sha256=sha(self.protocol_path),freeze_path=self.freeze_path,freeze_sha256='a'*64,
+                prediction_paths={'fixture':prediction},prediction_sha256={'fixture':sha(prediction)})
+        recorded=result['freeze_record']
+        self.assertEqual(recorded['status'],'scored_frozen_final')
+        self.assertEqual(recorded['final_protocol']['freeze_sha256'],'a'*64)
+        self.assertEqual(recorded['final_protocol']['policy_sha256'],self.freeze['policy']['sha256'])
+        self.assertNotIn('accepted',recorded)
+
     def test_non_final_rehearsal_scores_dev_and_refuses_bad_inputs(self):
         from vietdoc.data.generator import d22, integration
 
