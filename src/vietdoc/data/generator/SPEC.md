@@ -65,3 +65,7 @@ Plan/template version phân biệt rõ với h01–h04; wire format vẫn là
 `vietdoc.holdout-source.v2`. Không đổi vocabulary, seed/value policy, biến thể
 hay ngưỡng chất lượng để làm bộ mới dễ hơn. Unit/rehearsal fixtures và kiểm
 capacity/geometry không phải final population hoặc bằng chứng model đạt.
+
+## Holdout layout revision4
+Revision4 tạo h07/h08 cho mỗi loại: panel metadata giữa/trên và totals footer hai cột; hoặc metadata footer ba cột, totals rail trái và bảng phía trên bên phải. Font18/page/vocabulary/row strata/variants/recipe2 giữ nguyên; revisions1-3 không đổi cách render. Khác luồng bố cục và thứ tự cột, không chỉ đổi tên family. Không dùng fixture bố cục mới để tune/OCR/model trước freeze candidate.
+Custody revision4 bắt buộc chín ledger đã pin: tám ledger R3 cộng ledger của final R3 đã mở. Giữ nguyên bộ ledger/protocol lịch sử để replay các lượt cũ; thiếu/thay ledger mới bị từ chối. QA tiny fixtures không phải final membership, quyền mở final hoặc chứng minh model đạt. Final200gốc chỉ sinh một lần sau candidate+protocol freeze; không reroll/drop hoặc đổi ngưỡng sau khi xem điểm.

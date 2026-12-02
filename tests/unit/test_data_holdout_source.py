@@ -15,6 +15,34 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class HoldoutSourceTest(unittest.TestCase):
+    def test_revision4_source_semantic_replay_and_nine_ledger_guard(self):
+        from vietdoc.evaluation import extended
+        from vietdoc.data.generator import holdout_rendering
+        self.assertEqual(len(holdout_packet.LEDGER_PINS_R4),9)
+        self.assertTrue(holdout_packet.LEDGER_PINS_R3 < holdout_packet.LEDGER_PINS_R4)
+        self.assertIn('ded8d2ad519791257b39fe70dcf902fe8d91b86a0f61fe960bb5b662b931272d',holdout_packet.LEDGER_PINS_R4)
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);schema=root/holdout_packet.SCHEMA;schema.parent.mkdir(parents=True)
+            shutil.copyfile(ROOT/holdout_packet.SCHEMA,schema)
+            manifest=holdout_source.build(ROOT,root/'dataset',seed=9971,bases_per_family=1,
+                dataset_version='revision4-unit-only-not-final',purpose='rehearsal',layout_revision=4,recipe_revision=2)
+            path=root/'dataset/manifest.json'
+            self.assertEqual(manifest['plan']['layout_revision'],4)
+            actual,selected,_,validation=extended.load_bundle(root,path,manifest_sha256=sha(path),dev_only=True)
+            self.assertEqual(actual,manifest);self.assertEqual(len(selected),16)
+            self.assertTrue(validation['source_replay']['semantic_replay'])
+            self.assertTrue(all(s['template_id'].endswith('holdout-layouts-v4') for s in manifest['samples']))
+            manifest['plan']['layout_revision']=3;path.write_bytes(encoded(manifest))
+            with self.assertRaisesRegex(ValueError,'source plan|replay'):holdout_source.verify(ROOT,path)
+        schema=read_json(ROOT/holdout_packet.SCHEMA)
+        manifest=dict(schema_sha256='a'*64,samples=[],version='vietdoc.holdout-source.v2',plan=dict(layout_revision=4))
+        review=dict(ledgers={f'ledger-{i}.json':v for i,v in enumerate(sorted(holdout_packet.LEDGER_PINS_R3))})
+        with patch.object(holdout_packet,'_read',side_effect=[manifest,review,schema]), \
+             patch.object(holdout_packet,'_file',return_value=Path('unused')), \
+             patch.object(holdout_packet,'_file_sha',return_value='a'*64):
+            with self.assertRaisesRegex(ValueError,'nine pinned exposure ledgers'):
+                holdout_packet._inventory(Path('.'),'holdout')
+
     def test_revision3_pins_opened_final_and_latest_development_cohort(self):
         opened = ROOT/'datasets/manifests/v1-final-r2-exposure-20261202.json'
         development = ROOT/'datasets/manifests/v1-r3-development-exposure-20261202.json'

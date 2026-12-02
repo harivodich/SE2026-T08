@@ -27,12 +27,40 @@ class HoldoutRenderingTest(unittest.TestCase):
             self.assertEqual(family['split'], 'final')
             self.assertEqual(set(family['columns']), {'description', 'quantity', 'unit', 'unit_price', 'line_total'})
 
+    def test_revision4_catalog_and_long_rows_have_independent_physical_flow(self):
+        families=renderer.catalog(layout_revision=4)
+        self.assertEqual({f['family_id'] for f in families},
+                         {f'{kind}-h{i:02}' for kind in ('receipt','invoice') for i in (7,8)})
+        self.assertEqual(renderer.layout_version(4),'holdout-layouts-v4')
+        prior=renderer.catalog()+renderer.catalog(layout_revision=2)+renderer.catalog(layout_revision=3)
+        self.assertFalse({tuple(f['columns']) for f in families}&{tuple(f['columns']) for f in prior})
+        for family in families:
+            for count in (0,1,3,12,30):
+                with self.subTest(family=family['family_id'],rows=count):
+                    payload=dict(self.payloads[family['document_type']])
+                    row=dict(description='Bộ giấy nhiều màu dùng cho trang trí hư cấu',quantity='0.5',
+                             unit='quyển',unit_price='12345678',line_total='6172839')
+                    payload['items']=[dict(row) for _ in range(count)]
+                    image,geometry=renderer.render_family(payload,family,self.font,layout_revision=4)
+                    try:
+                        items=[r for r in geometry['regions'] if (r['pointer'] or '').startswith('/items/')]
+                        metadata=[r for r in geometry['regions'] if r['pointer'] and not r['pointer'].startswith('/items/')]
+                        self.assertTrue({f'/items/{i}/{key}' for i in range(count) for key in row}<={r['pointer'] for r in items})
+                        for a in geometry['regions']:
+                            x1,y1,x2,y2=a['bbox_px']
+                            self.assertTrue(0<=x1<x2<image.width and 0<=y1<y2<image.height)
+                        for a in items:
+                            for b in metadata:
+                                x1,y1,x2,y2=a['bbox_px'];u1,v1,u2,v2=b['bbox_px']
+                                self.assertFalse(max(x1,u1)<min(x2,u2) and max(y1,v1)<min(y2,v2))
+                    finally:image.close()
+
     def test_revision2_selects_four_different_physical_families_explicitly(self):
         families = renderer.catalog(layout_revision=2)
         self.assertEqual({f['family_id'] for f in families},
                          {f'{kind}-h{i:02}' for kind in ('receipt', 'invoice') for i in (3,4)})
         self.assertEqual(len({tuple(f['columns']) for f in families}), 2)
-        for revision in (0, 4, True, 1.0, '2'):
+        for revision in (0, 5, True, 1.0, '2'):
             with self.subTest(revision=revision), self.assertRaises(ValueError):
                 renderer.catalog(layout_revision=revision)
         with self.assertRaises(ValueError):
