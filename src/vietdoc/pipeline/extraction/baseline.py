@@ -14,7 +14,7 @@ from vietdoc.pipeline.normalization import normalize_date, normalize_money, norm
 from .ocr_input import BaselineError, Block, horizontally_separate, norm, same_visual_row, snapshot_page
 from .table import HEADERS, NUMBER, table_rows
 
-BASELINE_VERSION = "vi-label-header-b0.v3"
+BASELINE_VERSION = "vi-label-header-b0.v4"
 LABELS = {
     "merchant_name": ("cửa hàng", "tên cửa hàng"),
     "merchant_address": ("địa chỉ", "địa chỉ cửa hàng"),
