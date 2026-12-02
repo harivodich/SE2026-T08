@@ -10,6 +10,10 @@ Luồng native receipt/invoice, sửa/nhận candidate, lịch sử, duyệt/xu�
 
 **Candidate R3 đạt 8/10 ngưỡng final, chưa đạt nghiệm thu V1.** Hai loại đều chưa đạt ngưỡng dòng hàng 75%; receipt 31,81%, invoice 32,50%. Xem [báo cáo R3](docs/reviews/v1-final-r3-report.md), [model card](docs/reviews/v1-model-card.md) và [thẻ dữ liệu](docs/reviews/v1-dataset-card.md). Các kết quả thất bại [R2](docs/reviews/v1-final-r2-report.md) và [final đầu](docs/reviews/v1-final-report.md) giữ nguyên. PR107 vẫn Draft; CI develop không thay thế nghiệm thu chất lượng hoặc main release.
 
+R4 bị kiểm tra chống rò rỉ từ chối trước khi chạy model, không có điểm chất lượng R4.
+Giữ nguyên mẫu và lỗi cũ; [kế hoạch R5](docs/reviews/v1-final-r4-preflight-and-r5-plan.md)
+chốt miền dữ liệu mới cho toàn bộ quần thể, giữ seed toàn cục và các ngưỡng nghiệm thu.
+
 UI Thymeleaf được người dùng chọn. Chi tiết job/transport/persistence được đề xuất trong [ADR-0009](docs/adr/0009-java-python-thymeleaf.md), cần Lead duyệt; không đổi Proposed thành Accepted vì đã có docs.
 
 ## Mở đúng hướng dẫn
