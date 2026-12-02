@@ -6,3 +6,18 @@ docs/design/v1/** -text
 *.jpeg -text
 *.pdf -text
 *.zip -text
+
+# Keep byte-attested V1 source/evidence identical across check-in and checkout.
+docs/reviews/v1-acceptance/** -text
+docs/reviews/v1-development-evidence/** -text
+docs/reviews/v1-final-evidence/** -text
+docs/reviews/v1-final-r2-evidence/** -text
+infra/ai-train.Dockerfile -text whitespace=trailing-space,space-before-tab,cr-at-eol
+infra/qwen-inference.Dockerfile -text whitespace=trailing-space,space-before-tab,cr-at-eol
+pyproject.toml -text whitespace=trailing-space,space-before-tab,cr-at-eol
+scripts/serve_compute_candidate.py -text whitespace=trailing-space,space-before-tab,cr-at-eol
+src/vietdoc/data/generator/holdout_source.py -text whitespace=trailing-space,space-before-tab,cr-at-eol
+infra/ai-service.Dockerfile -text whitespace=trailing-space,space-before-tab,cr-at-eol
+src/vietdoc/data/holdout_packet.py -text whitespace=trailing-space,space-before-tab,cr-at-eol
+src/vietdoc/pipeline/ocr/neural_runtime.py -text whitespace=trailing-space,space-before-tab,cr-at-eol
+src/vietdoc/pipeline/ocr/vietocr-source.json -text whitespace=trailing-space,space-before-tab,cr-at-eol
