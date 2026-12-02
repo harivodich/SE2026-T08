@@ -1,6 +1,6 @@
 # Scope v1
 
-Reference đầy đủ: [scope/workflows gốc](../docs/design/v1/01-scope-workflows.md). Bản này quy định phạm vi và yêu cầu; không thay thế bằng chứng thực thi. Kiến trúc Java/Thymeleaf + Python ở [architecture](../docs/architecture.md), [public API](contracts/public-api.md) và [compute API](contracts/compute-api.md); snapshot thiết kế gốc chỉ để đối chiếu. Implementation hiện có các lượt nghiệm thu ứng dụng, nhưng candidate model R2 chỉ đạt 8/10 ngưỡng và chưa đạt V1; xem [báo cáo phát triển](../docs/reviews/v1-development-report.md) và [kết quả R2](../docs/reviews/v1-final-r2-report.md).
+Reference đầy đủ: [scope/workflows gốc](../docs/design/v1/01-scope-workflows.md). Bản này quy định phạm vi và yêu cầu; không thay thế bằng chứng thực thi. Kiến trúc Java/Thymeleaf + Python ở [architecture](../docs/architecture.md), [public API](contracts/public-api.md) và [compute API](contracts/compute-api.md); snapshot thiết kế gốc chỉ để đối chiếu. Implementation hiện có các lượt nghiệm thu ứng dụng, nhưng candidate model R3 chỉ đạt 8/10 ngưỡng và chưa đạt V1; xem [báo cáo phát triển](../docs/reviews/v1-development-report.md) và [kết quả R3](../docs/reviews/v1-final-r3-report.md).
 
 ## Input/output
 

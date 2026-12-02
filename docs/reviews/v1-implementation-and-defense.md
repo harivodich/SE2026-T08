@@ -2,7 +2,7 @@
 
 Ngày lập: 02/12/2026. Phạm vi là receipt/invoice tiếng Việt, một trang, chữ in,
 tối đa 30 dòng hàng. Đây là bản giải thích implementation và bằng chứng; không
-thay thế kết quả nghiệm thu. **R3 đã hoàn tất inference, đang chấm; chưa xác nhận V1 đạt.**
+thay thế kết quả nghiệm thu. **R3 đã chấm đủ 800 mẫu, chỉ đạt 8/10 ngưỡng; chưa đạt V1. Hai exact-row đạt 31,81%/32,50%, dưới ngưỡng 75%.**
 
 ## Các thay đổi đã thực hiện
 
@@ -53,11 +53,10 @@ Tests được kiểm trên snapshot tích hợp; không khẳng định từng 
   giữ nguyên. [Đối chứng](v1-development-evidence/r3/source28-M0-comparison.json).
 - Final đầu đạt **4/10** ngưỡng; R2 đạt **8/10**. Giữ nguyên thất bại, không đổi
   ngưỡng hoặc dùng lại chúng như kiểm định độc lập sau khi sửa model.
-- R3 gồm 200 chứng từ gốc thuộc bốn bố cục mới, 800 biến thể cùng gốc; đã khóa
-  seed, model, source, evaluator, policy và membership trước inference. Gold giữ
-  ở máy chấm, runtime chỉ nhận PNG và metadata. Đã hoàn tất inference 800/800,
-  kiểm/tải 2.406 replay members; bộ chấm chạy trên renderer/font gốc. Chưa có
-  điểm R3 tại bản ghi này.
+- R3 đã chạy và chấm đủ 800 mẫu: **8/10 ngưỡng đạt**. Exact-row receipt
+  878/2760 = 31,81%; invoice 897/2760 = 32,50%, dưới ngưỡng 75%. Dự đoán,
+  nguồn và bộ tiêu chuẩn giữ nguyên; [báo cáo R3](v1-final-r3-report.md) lưu đầy
+  đủ giới hạn. R3 đã mở, chỉ dùng chẩn đoán DEV cho candidate tiếp theo.
 
 ## Câu hỏi kỹ thuật và ý cần giải thích
 
@@ -167,9 +166,9 @@ bằng chứng chạy model native và giới hạn phần cứng được ghi r
 
 ## Điều kiện còn lại trước khi gọi là V1
 
-1. Hoàn tất một lượt R3, tải/kiểm hash replay và chấm đủ 800 mẫu bằng evaluator
-   đã khóa, giữ nguyên mười ngưỡng.
-2. Nếu đạt, gắn đúng packet vào release gate và cập nhật card/report. Nếu không
-   đạt, giữ thất bại; chưa nhận V1 hoặc đóng Issue quality.
+1. Khắc phục mất dòng hàng trên DEV, giữ nguyên nguồn OCR và kiểm tra grounding;
+   không dùng R3 đã mở làm kiểm định độc lập của bản sửa.
+2. Nghiệm thu runtime/source mới và final mới độc lập dưới cùng mười ngưỡng;
+   chỉ tạo acceptance index khi đủ 10/10. Giữ mọi báo cáo thất bại.
 3. CI đúng head PR xanh; người sở hữu review/merge develop và release main bằng
    merge commit. Kiểm clone/history và cập nhật Issue/Project theo evidence.

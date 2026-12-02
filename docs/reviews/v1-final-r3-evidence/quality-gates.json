@@ -1,0 +1,155 @@
+{
+  "status": "FAIL",
+  "samples": 800,
+  "independent_bases": 200,
+  "checks": {
+    "receipt/raw_schema_validity": {
+      "numerator": 400,
+      "denominator": 400,
+      "support": 400,
+      "value": 1.0,
+      "minimum": 0.98,
+      "passed": true
+    },
+    "receipt/present_scalar_em": {
+      "value": 1.0,
+      "numerator": 1080,
+      "denominator": 1080,
+      "support": 1080,
+      "exclusions": {
+        "unlabeled": 0,
+        "obscured": 644
+      },
+      "zero_denominator": "null",
+      "minimum": 0.85,
+      "passed": true
+    },
+    "receipt/total_em": {
+      "value": 1.0,
+      "numerator": 300,
+      "denominator": 300,
+      "support": 300,
+      "exclusions": {
+        "unlabeled": 0,
+        "obscured": 100
+      },
+      "zero_denominator": "null",
+      "minimum": 0.95,
+      "passed": true
+    },
+    "receipt/matched_cell_accuracy": {
+      "numerator": 4591,
+      "denominator": 4710,
+      "value": 0.9747346072186837,
+      "support": 13800,
+      "exclusions": {
+        "obscured": 4600,
+        "unlabeled": 0,
+        "unmatched_labeled_cells": 9090
+      },
+      "zero_denominator": "null",
+      "minimum": 0.85,
+      "passed": true
+    },
+    "receipt/exact_row_accuracy": {
+      "numerator": 878,
+      "denominator": 2760,
+      "value": 0.3181159420289855,
+      "support": 2760,
+      "exclusions": {
+        "partial_rows": 920
+      },
+      "zero_denominator": "null",
+      "minimum": 0.75,
+      "passed": false
+    },
+    "invoice/raw_schema_validity": {
+      "numerator": 400,
+      "denominator": 400,
+      "support": 400,
+      "value": 1.0,
+      "minimum": 0.98,
+      "passed": true
+    },
+    "invoice/present_scalar_em": {
+      "value": 1.0,
+      "numerator": 2071,
+      "denominator": 2071,
+      "support": 2071,
+      "exclusions": {
+        "unlabeled": 0,
+        "obscured": 993
+      },
+      "zero_denominator": "null",
+      "minimum": 0.85,
+      "passed": true
+    },
+    "invoice/total_em": {
+      "value": 1.0,
+      "numerator": 300,
+      "denominator": 300,
+      "support": 300,
+      "exclusions": {
+        "unlabeled": 0,
+        "obscured": 100
+      },
+      "zero_denominator": "null",
+      "minimum": 0.95,
+      "passed": true
+    },
+    "invoice/matched_cell_accuracy": {
+      "numerator": 4739,
+      "denominator": 4880,
+      "value": 0.9711065573770492,
+      "support": 13800,
+      "exclusions": {
+        "obscured": 4600,
+        "unlabeled": 0,
+        "unmatched_labeled_cells": 8920
+      },
+      "zero_denominator": "null",
+      "minimum": 0.85,
+      "passed": true
+    },
+    "invoice/exact_row_accuracy": {
+      "numerator": 897,
+      "denominator": 2760,
+      "value": 0.325,
+      "support": 2760,
+      "exclusions": {
+        "partial_rows": 920
+      },
+      "zero_denominator": "null",
+      "minimum": 0.75,
+      "passed": false
+    }
+  },
+  "predictions_sha256": "91f095f76d6b1d43c0908d00513028e0d1f56a665faefe2d192e946910714fab",
+  "diagnostics_sha256": "a8ce235724b656d94bb6117163b05c6681d0d271c33c86f6546bab4a8eaf091c",
+  "quality_sha256": "de436b728520a21d869fc303155df8f329896ece0bed21c471c4fd9405e9534e",
+  "raw_schema_sha256": "202a249d12e4f8bb296ed53d01edc2a20d36f3e60eae43fedbdcb0ea05bdc0bf",
+  "freeze_record_sha256": "939590141163a30baa501c5ce9c36355c4fa5b250bd3f4ef897b17eeae053c8a",
+  "protocol_sha256": "b6a30e1dfadc396a4a0ad483b1f12a7482ec1bce51777534fe119b50a63b6a19",
+  "controls_sha256": "1b19f2898f2d7dd404ed1a3b32e070377533ed62f17b522367012fb2577f79c3",
+  "source_archive_sha256": "6c588f4fc0ee41fb1efc63bb4fa5d1d8c11478880d2408a6162bccec25fe0727",
+  "seconds": 3104.951405400003,
+  "no_model_rerun": true,
+  "no_source_or_threshold_changes": true,
+  "scoring_environment": {
+    "python": "3.13.15",
+    "platform": "win32",
+    "pillow": "12.0.0",
+    "jsonschema": "4.26.0",
+    "freetype": "2.14.1",
+    "raqm": null,
+    "harfbuzz": null,
+    "fribidi": null,
+    "zlib": "1.3.1",
+    "renderer_binaries": {
+      "_imaging.cp313-win_amd64.pyd": "11b767175caa89e296d45d3dc029c9f299db5be5dcccc815baef97534937d762",
+      "_imagingft.cp313-win_amd64.pyd": "948c9f338409979f34d4dda544b4c178f41626daed584e448287c68de2efa3b7"
+    }
+  },
+  "font_sha256": "edfbd22a3d088fc2f5d7c79b8c9c732df6dc878a60f0a80be0f92a3c7a634404",
+  "scope": "One independent synthetic final,200base clusters/4physicalfamilies/800correlatedvariants; no real-world generalization claim."
+}

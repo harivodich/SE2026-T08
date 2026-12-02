@@ -1,6 +1,6 @@
 # Bộ dữ liệu và kiểm soát đánh giá V1
 
-## Vòng R3 — nguồn final mới đang kiểm custody
+## Vòng R3 — final đã chấm, chỉ dùng DEV cho candidate tiếp theo
 
 Candidate source28 đã khóa trước membership. Nguồn mới gồm 200 chứng từ gốc,
 800 biến thể từ bốn bố cục receipt-h05/h06, invoice-h05/h06; mỗi họ 50 gốc,
@@ -9,9 +9,9 @@ giữ các tầng 0/1/3/12/30 dòng. Layout revision3, crop recipe revision2, se
 đã mở và DEV H03/H04; không dùng lại chúng làm kiểm định độc lập.
 
 Manifest `ca5c3eb28f3ff5b9e4d46e49bdf210031665e6afb6221e7e6ad7f33dcec719ca`.
-Đang kiểm source replay, archive và receiver mới trước inference. Ảnh và metadata
+Source replay, archive, receiver mới và frozen controls đã được kiểm trước inference. Ảnh và metadata
 được chuyển riêng cho runtime; gold/labels/transcript/PDF giữ ở máy chấm gốc.
-Chưa có điểm final R3; không suy ra nghiệm thu từ số lượng mẫu hoặc QA cấu trúc.
+**R3 đạt 8/10 ngưỡng, chưa đạt V1**; xem [báo cáo](v1-final-r3-report.md). Bộ này đã mở: thêm [ledger R3](../../datasets/manifests/v1-final-r3-exposure-20261202.json) vào các lần chọn final tương lai; giữ nguyên tám ledger trong protocol lịch sử. Không suy nghiệm thu từ QA/CI.
 
 ## Vòng R2 — final đã chấm, chỉ dùng phát triển cho candidate tiếp theo
 
