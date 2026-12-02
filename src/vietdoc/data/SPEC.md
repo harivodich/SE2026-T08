@@ -68,7 +68,20 @@ PYTHONPATH=src python -m vietdoc.data.holdout_packet verify \
 ```
 
 Use `rehearsal` for dev fixtures. `holdout` requires a final-only manifest
-and all four exact exposure-ledger pins from #102. Packet creation reruns
+and all four exact exposure-ledger pins from #102 for source revision 1.
+Source revision 2 requires those four plus the pinned opened-first-final and
+exposed-rehearsal ledgers. It rejects unresolved exposed physical definitions
+and rebuilds the source from its plan during both pack and fresh-root verify.
+An annotation-only gold-hash alias is allowed for fully masked `unreadable` or
+`content-loss` crop variants only after exact clean-source/policy/seed replay of
+pixels, gold, labels, regions and transcript. The replayed status counts must
+match the manifest, with no present or unlabeled fields and positive obscured
+support. Known image, original content/source, lineage or exposed-family overlap
+is still rejected. This narrow crop exception was explicitly approved by the
+repository owner on 01/12/2026; it grants neither final-open nor model acceptance.
+The matching font and producer environment are required; differing renderer
+binaries must not be called an asset-validator bug or silently accepted replay.
+Packet creation reruns
 QA against the archived bytes before publishing. The receiver checks the
 separately supplied transfer pin, archive and member hashes, then reruns
 membership, exposure, label/schema, geometry and raster QA in a fresh root.
@@ -76,6 +89,13 @@ The ZIP is plaintext. Visual layout/content review, source approval, access
 control and the final-open decision remain with the custodian and Lead.
 
 ## Ranh giới và dữ liệu
+
+Scanner exposure mặc định vẫn từ chối mọi identity/hash đã lộ. Riêng custody có
+thể nhận hash annotation toàn null trùng nhau sau khi kiểm đủ assets, định danh
+clean và tái tạo chính xác ảnh/sidecars của biến thể unreadable từ bản clean.
+Ngoại lệ chỉ áp dụng hash gold đã che; trùng nguồn, PNG, content hoặc lineage vẫn
+bị chặn. Mọi alias được ghi riêng, không được gọi là không có overlap hay quyền
+mở final. `test_data_exposure.py` và `test_data_holdout_source.py` kiểm các biên này.
 
 Không predictions làm gold hoặc random variant splits qua tập Scope chung: receipt/invoice tiếng Việt, chữ in một trang; prediction/revision bất biến, human approve trước export. File đích chưa có logic là task cần implement, không tự thêm fake implementation.
 
@@ -93,3 +113,11 @@ Không predictions làm gold hoặc random variant splits qua tập Scope chung:
 - [generator](generator/SPEC.md)
 
 SPEC.md là hướng dẫn local, không chứng minh app/model/CI đang chạy. .git/verification tooling/caches và immutable design snapshot không phải folders để team viết application code.
+
+Custody cho layout revision3 phải pin đủ tám exposure ledgers: bốn nguồn ban
+đầu, final đầu đã mở, rehearsal H01/H02, final R2 đã mở và DEV H03/H04 mới dùng
+để phát triển R3. Thiếu/thay một ledger phải bị từ chối. Ledger mới chỉ chứa
+identity/hash; không đưa ảnh/gold vào Git. Giữ nguyên bộ ledger của protocol
+lịch sử để replay đúng snapshot, không sửa lịch sử hoặc coi dữ liệu đã lộ là
+untouched. Kiểm structural metadata không thay visual/source QA và quyền mở
+final sau khi candidate/protocol đã khóa.
