@@ -1,5 +1,21 @@
 # Bộ dữ liệu và kiểm soát đánh giá V1
 
+## Vòng R5 — final đã chấm, đạt 10/10 ngưỡng
+
+R5 gồm200 gốc/800 biến thể, bốn họ receipt/invoice-h07/h08 mới, mỗi họ50 gốc;
+chín exposure ledger được kiểm trước inference. Layout revision4/value revision2
+đã chốt trước membership; không tái dùng hai gốc R4 bị trùng hoặc chỉ đổi tên/hash.
+Giữ GLOBAL seed nhưng namespace R5 mới tạo per-base seeds/values mới; không nói
+R4 vàR5 có cùng values. Miền giá/ngày synthetic mới áp dụng toàn bộ quần thể,
+được công bố rõ trong [báo cáo R5](v1-final-r5-report.md) và [kế hoạch trước sinh](v1-final-r4-preflight-and-r5-plan.md).
+
+Bộ chấm giữ đủ 800 records/200 baseclusters, mọi lỗi/missing/obscured và mẫu số;
+không train/tune trên R5. [Ledger R5](../../datasets/manifests/v1-final-r5-exposure-20261203.json)
+loại bộ đã mở này khỏi final độc lập tương lai. [Manifest đã pin](v1-acceptance/r5/final_manifest.json)
+và [custody](v1-acceptance/r5/custody.json) kiểm được membership/sourcechain;
+raw ảnh/gold/labels/transcript vẫn giữ ngoài Git. Synthetic PASS không là
+nghiệm thu hóa đơn thật hoặc permission deploy. Các vòng lịch sử dưới đây giữ nguyên.
+
 ## Vòng R3 — final đã chấm, chỉ dùng DEV cho candidate tiếp theo
 
 Candidate source28 đã khóa trước membership. Nguồn mới gồm 200 chứng từ gốc,

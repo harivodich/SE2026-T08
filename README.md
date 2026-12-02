@@ -4,15 +4,13 @@ Trích xuất và kiểm duyệt receipt/invoice tiếng Việt một trang: ả
 
 ## Trạng thái và stack
 
-Ứng dụng dùng Java 17/Spring Boot/Thymeleaf cho giao diện, phân quyền, revision, duyệt và xuất dữ liệu; PostgreSQL lưu business state và durable jobs. Python cung cấp OCR tiếng Việt và extraction riêng qua private HTTP compute. Model Qwen3-1.7B nhận văn bản cùng vị trí từ OCR; không nhận ảnh trực tiếp. Data generator, training và evaluator chạy offline, tách khỏi business database.
+Ứng dụng dùng Java 17/Spring Boot/Thymeleaf cho giao diện, phân quyền, revision, duyệt và xuất dữ liệu; PostgreSQL lưu business state và durable jobs. Python cung cấp OCR tiếng Việt và extraction riêng qua private HTTP compute. Model Qwen3-1.7 B nhận văn bản cùng vị trí từ OCR; không nhận ảnh trực tiếp. Data generator, training và evaluator chạy offline, tách khỏi business database.
 
 Luồng native receipt/invoice, sửa/nhận candidate, lịch sử, duyệt/xuất, restart và backup/restore đã có bộ nghiệm thu thực thi. Kiểm thử ứng dụng và chất lượng model là hai cổng riêng: CI xanh hoặc chạy được demo không đồng nghĩa đạt final. Xem [CI/release gates](docs/cicd.md) và [chính sách confidence](docs/reviews/v1-confidence-policy.md). Kết quả dev và tài nguyên đo thực tế ở [báo cáo phát triển V1](docs/reviews/v1-development-report.md).
 
-**Candidate R3 đạt 8/10 ngưỡng final, chưa đạt nghiệm thu V1.** Hai loại đều chưa đạt ngưỡng dòng hàng 75%; receipt 31,81%, invoice 32,50%. Xem [báo cáo R3](docs/reviews/v1-final-r3-report.md), [model card](docs/reviews/v1-model-card.md) và [thẻ dữ liệu](docs/reviews/v1-dataset-card.md). Các kết quả thất bại [R2](docs/reviews/v1-final-r2-report.md) và [final đầu](docs/reviews/v1-final-report.md) giữ nguyên. PR107 vẫn Draft; CI develop không thay thế nghiệm thu chất lượng hoặc main release.
+**Final R5 đạt 10/10 ngưỡng nghiệm thu V1** trên200 chứng từ gốc/800 biến thể synthetic độc lập với dữ liệu phát triển: schema/scalar/total100% ở cả hai loại; dòng đúng đủ5 ô đạt83,99%receipt/81,01%invoice. [Báo cáo R5](docs/reviews/v1-final-r5-report.md), [model card](docs/reviews/v1-model-card.md), [thẻ dữ liệu](docs/reviews/v1-dataset-card.md) và [acceptance packet](docs/reviews/v1-acceptance/index.json) giữ số đếm, nguồn và giới hạn. Owner review/merge cùng main release vẫn là bước riêng; chưa deploy.
 
-R4 bị kiểm tra chống rò rỉ từ chối trước khi chạy model, không có điểm chất lượng R4.
-Giữ nguyên mẫu và lỗi cũ; [kế hoạch R5](docs/reviews/v1-final-r4-preflight-and-r5-plan.md)
-chốt miền dữ liệu mới cho toàn bộ quần thể, giữ seed toàn cục và các ngưỡng nghiệm thu.
+Các final [đầu4/10](docs/reviews/v1-final-report.md), [R2 8/10](docs/reviews/v1-final-r2-report.md), [R3 8/10](docs/reviews/v1-final-r3-report.md) và[R4 invalid-unopened](docs/reviews/v1-final-r4-preflight-and-r5-plan.md) giữ nguyên. Điểm synthetic không chứng minh mọi hóa đơn thực tế đều đúng. Confidence vẫn null/flags, bắt buộc kiểm trước duyệt; CPU16 GB/GPUcontainer/p95 toànpipeline ≤5 giây chưa nghiệm thu.
 
 UI Thymeleaf được người dùng chọn. Chi tiết job/transport/persistence được đề xuất trong [ADR-0009](docs/adr/0009-java-python-thymeleaf.md), cần Lead duyệt; không đổi Proposed thành Accepted vì đã có docs.
 
