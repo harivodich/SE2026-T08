@@ -1,0 +1,16 @@
+{
+  "status": "PASS_WITH_LOCAL_SKIPS",
+  "command": "python -m pytest -q tests/unit/ml tests/unit/pipeline tests/contract tests/architecture tests/unit/test_ci_gate.py tests/unit/test_ci_release.py",
+  "passed": 1354,
+  "subtests_passed": 611,
+  "skipped": 2,
+  "failures": 0,
+  "seconds": 251.3,
+  "source_archive_sha256": "6c588f4fc0ee41fb1efc63bb4fa5d1d8c11478880d2408a6162bccec25fe0727",
+  "log_sha256": "2c2785b0ab44b6d7a94229e457fa8b4388029c3383b91125990907bbedaf10ac",
+  "limits": [
+    "compact training test lacks local Torch",
+    "symlink test lacks local Windows privilege",
+    "Not hosted CI or final model acceptance"
+  ]
+}

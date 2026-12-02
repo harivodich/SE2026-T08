@@ -1,0 +1,10 @@
+{
+  "status": "PASS_SOURCE_PARITY_ONLY",
+  "source24_archive": "16f84fda2ddd1a31ccf33af83c925f232d24407dd1b63c33cd5c1de6073616e4",
+  "source25_archive": "367d992a42c21d677ca68aaeeb4342968a4d268273aab2fbd3455ce3be45b220",
+  "changed_files": [
+    "infra/ai-service.Dockerfile"
+  ],
+  "all_Python_Java_model_data_evaluator_bytes_unchanged": true,
+  "container_actual_validation": "pending"
+}

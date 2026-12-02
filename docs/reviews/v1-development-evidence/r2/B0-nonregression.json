@@ -1,0 +1,42 @@
+{
+  "status": "PASS",
+  "samples": 160,
+  "cohorts": {
+    "original": {
+      "scores": {
+        "receipt": {
+          "B0_total_em": 0.0,
+          "M1_total_em": 1.0,
+          "critical_total_nonregression": true
+        },
+        "invoice": {
+          "B0_total_em": 0.0,
+          "M1_total_em": 1.0,
+          "critical_total_nonregression": true
+        }
+      },
+      "B0_predictions_sha256": "9708a67f7b21c3749c972b18a92a4022b446a574d34245644486ecb8e5095fd1",
+      "M1_quality_summary_sha256": "47b0b657703194e9d42274cebeaea45f49cc41838fb1a7c2809913f6220d9765",
+      "input_parity_sha256": "d9a4769458d38dd615cea2694f47c9350523bf314097b65fdc78c72526ae88ff"
+    },
+    "rehearsal": {
+      "scores": {
+        "receipt": {
+          "B0_total_em": 1.0,
+          "M1_total_em": 1.0,
+          "critical_total_nonregression": true
+        },
+        "invoice": {
+          "B0_total_em": 1.0,
+          "M1_total_em": 1.0,
+          "critical_total_nonregression": true
+        }
+      },
+      "B0_predictions_sha256": "90ea6d1a3860aa37e37ad0791c7d65f630f2967a020de6cb8181466a4353a619",
+      "M1_quality_summary_sha256": "3910aa26466d26b6a0553f487e831e27baf6d8d01837f649178ee2ca4e344252",
+      "input_parity_sha256": "d9a4769458d38dd615cea2694f47c9350523bf314097b65fdc78c72526ae88ff"
+    }
+  },
+  "final_access": false,
+  "scope": "B0 actual native profile6 versus witnessed M1 DEV on exact token/text/quad/RGB equivalent inputs. Native clears one raw score; identities remain distinct, historical M1 predictions are not rewritten or called new native inference."
+}

@@ -1,0 +1,241 @@
+{
+  "status": "PASS",
+  "passed": 10,
+  "total": 10,
+  "scope": "DEV ONLY, never independent final or V1 acceptance",
+  "cohort": "H01H02",
+  "source_archive_sha256": "ea6eced905ba68e2b1fa841755a404b4c267616565466b2ca246697e1d0e6db0",
+  "evaluator_source_sha256": "6b32c3fa66e58a2df0b2e8093f32da32fb78f370aa50c3308384c4e6045d3c69",
+  "predictions_sha256": "8a438e130f94470c53c7ca93e6d6d8ee77bdc062f372611d8303b7d25360603b",
+  "results": {
+    "receipt": {
+      "metrics": {
+        "raw_schema_validity": {
+          "numerator": 40,
+          "denominator": 40,
+          "value": 1.0
+        },
+        "present_scalar_em": {
+          "value": 0.9849624060150376,
+          "numerator": 131,
+          "denominator": 133,
+          "support": 133,
+          "exclusions": {
+            "unlabeled": 0,
+            "obscured": 51
+          },
+          "zero_denominator": "null"
+        },
+        "total_em": {
+          "value": 1.0,
+          "numerator": 30,
+          "denominator": 30,
+          "support": 30,
+          "exclusions": {
+            "unlabeled": 0,
+            "obscured": 10
+          },
+          "zero_denominator": "null"
+        },
+        "matched_cell_accuracy": {
+          "numerator": 1332,
+          "denominator": 1335,
+          "value": 0.9977528089887641,
+          "support": 1380,
+          "exclusions": {
+            "obscured": 460,
+            "unlabeled": 0,
+            "unmatched_labeled_cells": 45
+          },
+          "zero_denominator": "null"
+        },
+        "exact_row_accuracy": {
+          "numerator": 264,
+          "denominator": 276,
+          "value": 0.9565217391304348,
+          "support": 276,
+          "exclusions": {
+            "partial_rows": 92
+          },
+          "zero_denominator": "null"
+        }
+      },
+      "gates": {
+        "raw_schema_validity": {
+          "numerator": 40,
+          "denominator": 40,
+          "value": 1.0,
+          "minimum": 0.98,
+          "passed": true
+        },
+        "present_scalar_em": {
+          "value": 0.9849624060150376,
+          "numerator": 131,
+          "denominator": 133,
+          "support": 133,
+          "exclusions": {
+            "unlabeled": 0,
+            "obscured": 51
+          },
+          "zero_denominator": "null",
+          "minimum": 0.85,
+          "passed": true
+        },
+        "total_em": {
+          "value": 1.0,
+          "numerator": 30,
+          "denominator": 30,
+          "support": 30,
+          "exclusions": {
+            "unlabeled": 0,
+            "obscured": 10
+          },
+          "zero_denominator": "null",
+          "minimum": 0.95,
+          "passed": true
+        },
+        "matched_cell_accuracy": {
+          "numerator": 1332,
+          "denominator": 1335,
+          "value": 0.9977528089887641,
+          "support": 1380,
+          "exclusions": {
+            "obscured": 460,
+            "unlabeled": 0,
+            "unmatched_labeled_cells": 45
+          },
+          "zero_denominator": "null",
+          "minimum": 0.85,
+          "passed": true
+        },
+        "exact_row_accuracy": {
+          "numerator": 264,
+          "denominator": 276,
+          "value": 0.9565217391304348,
+          "support": 276,
+          "exclusions": {
+            "partial_rows": 92
+          },
+          "zero_denominator": "null",
+          "minimum": 0.75,
+          "passed": true
+        }
+      }
+    },
+    "invoice": {
+      "metrics": {
+        "raw_schema_validity": {
+          "numerator": 40,
+          "denominator": 40,
+          "value": 1.0
+        },
+        "present_scalar_em": {
+          "value": 0.9907407407407407,
+          "numerator": 214,
+          "denominator": 216,
+          "support": 216,
+          "exclusions": {
+            "unlabeled": 0,
+            "obscured": 92
+          },
+          "zero_denominator": "null"
+        },
+        "total_em": {
+          "value": 1.0,
+          "numerator": 30,
+          "denominator": 30,
+          "support": 30,
+          "exclusions": {
+            "unlabeled": 0,
+            "obscured": 10
+          },
+          "zero_denominator": "null"
+        },
+        "matched_cell_accuracy": {
+          "numerator": 1362,
+          "denominator": 1365,
+          "value": 0.9978021978021978,
+          "support": 1380,
+          "exclusions": {
+            "obscured": 460,
+            "unlabeled": 0,
+            "unmatched_labeled_cells": 15
+          },
+          "zero_denominator": "null"
+        },
+        "exact_row_accuracy": {
+          "numerator": 271,
+          "denominator": 276,
+          "value": 0.9818840579710145,
+          "support": 276,
+          "exclusions": {
+            "partial_rows": 92
+          },
+          "zero_denominator": "null"
+        }
+      },
+      "gates": {
+        "raw_schema_validity": {
+          "numerator": 40,
+          "denominator": 40,
+          "value": 1.0,
+          "minimum": 0.98,
+          "passed": true
+        },
+        "present_scalar_em": {
+          "value": 0.9907407407407407,
+          "numerator": 214,
+          "denominator": 216,
+          "support": 216,
+          "exclusions": {
+            "unlabeled": 0,
+            "obscured": 92
+          },
+          "zero_denominator": "null",
+          "minimum": 0.85,
+          "passed": true
+        },
+        "total_em": {
+          "value": 1.0,
+          "numerator": 30,
+          "denominator": 30,
+          "support": 30,
+          "exclusions": {
+            "unlabeled": 0,
+            "obscured": 10
+          },
+          "zero_denominator": "null",
+          "minimum": 0.95,
+          "passed": true
+        },
+        "matched_cell_accuracy": {
+          "numerator": 1362,
+          "denominator": 1365,
+          "value": 0.9978021978021978,
+          "support": 1380,
+          "exclusions": {
+            "obscured": 460,
+            "unlabeled": 0,
+            "unmatched_labeled_cells": 15
+          },
+          "zero_denominator": "null",
+          "minimum": 0.85,
+          "passed": true
+        },
+        "exact_row_accuracy": {
+          "numerator": 271,
+          "denominator": 276,
+          "value": 0.9818840579710145,
+          "support": 276,
+          "exclusions": {
+            "partial_rows": 92
+          },
+          "zero_denominator": "null",
+          "minimum": 0.75,
+          "passed": true
+        }
+      }
+    }
+  },
+  "seconds": 53.16608200001065
+}

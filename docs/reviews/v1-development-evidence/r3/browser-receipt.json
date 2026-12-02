@@ -1,0 +1,19 @@
+{
+  "status": "PASS",
+  "actual_native_provider": true,
+  "candidate_id": "v1-r3-header-fragments-dev",
+  "source_sha": "0bf1275e9884309e0ae7dd4001b40af6c5401cc1",
+  "jar_sha256": "d5356dd66f6c0b25967b05cbad976e74c333987da2070422899e4a36cd791a6a",
+  "document_id": "c6d53f6c-726f-4458-82fc-161b88444d35",
+  "export_id": "1de00cff-1b56-4c36-b778-93b6e433a08a",
+  "export_sha256": "54867b3451e0afa5014ef6ca3d3b7159653f0ea83d3ee83855e411a18bb2b446",
+  "checks": [
+    "native-upload",
+    "edit-revision",
+    "rerun-preserves-head",
+    "adopt-revision",
+    "history-read-only",
+    "required-field-blocks-approval",
+    "approve-export"
+  ]
+}

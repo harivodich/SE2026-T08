@@ -1,0 +1,24 @@
+{
+  "full_quality_sha256": "8dfcd9d4d77b45908c191aa6e56a2f79f31150edae9a1c7c59049e41b38e9066",
+  "summary_sha256": "6da1375ae9e7b2f195a43282071ca7f6c1d7ae67a3c5d07cff5f2535b33cb3bb",
+  "private_gate_sha256": "36edbd4875d4d33e793c200ea0525975aa8ba5d195e3e1fe280be0ac5d41fa79",
+  "metadata_erratum_plan_sha256": "fcd127097f363a16ffe7860c1789d0a153493b85b2869a8af6640a83b3ac4801",
+  "omitted": [
+    "raw gold",
+    "raw predictions",
+    "correctness_labels",
+    "table_evidence_samples",
+    "error contents"
+  ],
+  "inference_source_archive_sha256": "367d992a42c21d677ca68aaeeb4342968a4d268273aab2fbd3455ce3be45b220",
+  "original_inference_protocol_sha256": "3ea3962e3b798b5310faf5e7906a62eb2b0da10f11867dcb299d12f164eaf2ee",
+  "original_inference_controls_sha256": "6dbaf8ccdc0805a045507835712692d4582e4cdbf7fc4368e3ce573cc2e507c5",
+  "evaluator_amendment_sha256": "bb6dd9c7806740099d7119225e1a0715da856d2c21fa0a87f19237940bcb6660",
+  "replay_archive_sha256": "c71e06e0983d77469f595fec9dcab1310e756ff76e7eeb6834866e739fe7629a",
+  "source_archive_sha256": "cf61fff43ca4452a18f573785b5a57a4e06dd66433b31186c8ac39b7575bed62",
+  "original_candidate_sha256": "804db4fa453d6d341da9315354d9d109e77c653d8f87b5544c052c99c18f2e7a",
+  "recipe_amendment_sha256": "6fb91e04ab7a59624e1f9ff679e599195e210589727cada64f0c7678c20f9a4f",
+  "historical_first_final_status": "FAIL_4_OF_10_UNCHANGED",
+  "automated_quality_status": "FAIL",
+  "main_release": false
+}
