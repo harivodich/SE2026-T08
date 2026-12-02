@@ -19,7 +19,9 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[2]
 SUITES = {
     'data': ('tests/unit', 'test_data*.py', {'test_data_values.py', 'test_data_integration.py',
-                                          'test_data_d21.py', 'test_data_d22.py'}),
+                                          'test_data_d21.py', 'test_data_d22.py',
+                                          'test_data_holdout_source.py', 'test_data_holdout_packet.py',
+                                          'test_data_holdout_rendering.py', 'test_data_exposure.py'}),
     'evaluation': ('tests/unit', 'test_evaluation*.py',
                    {'test_evaluation.py', 'test_evaluation_boundary.py',
                     'test_evaluation_tables.py', 'test_evaluation_diagnostics.py',
