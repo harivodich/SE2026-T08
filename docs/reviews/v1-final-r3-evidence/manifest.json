@@ -1,0 +1,10 @@
+{
+  "scope": "R3 custody/freeze/inference-start metadata only. No raw gold/images or quality result. Final inference running; not V1 acceptance.",
+  "files": {
+    "candidate-before-membership.json": "45baaf69f659dc83f2d24e2a387e72bde3490590f8b62b52a6feceb7ae218436",
+    "custody-verification.json": "298ce409c7cd71c7f2bce4e18c43d56eb75b6fce0d5894507e1538a338190372",
+    "local-preflight.json": "b7e9e7916dab69843a474e43ee6c734fbc6464a7c9e10b800991151c89d6ba99",
+    "freeze-pins.json": "4dd6b9e516645f2e0461568f57c97c3dbaa7f0ffb6a9391eed22b145b68d54a0",
+    "inference-start.json": "1fbb0f26e20fa8965e00c852b9da09ea14ee0a91edcbc9fddbe7033b811c53de"
+  }
+}
