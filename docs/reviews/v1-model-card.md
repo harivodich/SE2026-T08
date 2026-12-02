@@ -1,5 +1,17 @@
 # Model card — các candidate V1
 
+## Candidate hiện tại — R5 đạt ngưỡng V1
+
+`v1-r4-observed-header-dev`/source31 dùng OCR profile7/artifact2 và verifier
+`schema-canonical-header-ocr-recovery.v5`, Qwen3-1.7 B/LoRA400 updates giữ nguyên.
+Final độc lập R5 đạt 10/10 ngưỡng trên200 gốc/800 biến thể: schema/scalar/total100%
+ở cả hai loại; matched-cell97,33%/94,76%; exact-row83,99%/81,01%.
+[Báo cáo R5](v1-final-r5-report.md) giữ mẫu số, thiếu/sai, các lớp obscured và
+nguồn synthetic value revision2. Chưa xác nhận chất lượng hóa đơn thật,
+CPU16 GB, GPU container hay latency≤5 giây; confidence null/flags, bắt buộc review.
+[Bằng chứng release](v1-acceptance/index.json) đã qua validator thực tế;
+owner review/merge/main/deploy là bước riêng. Các candidate thất bại dưới đây giữ nguyên.
+
 ## Candidate R3 — final đã chấm, chưa đạt V1
 
 `v1-r3-inline-scalar-dev` dùng OCR profile7/artifact2, cùng Qwen/LoRA đã pin,
