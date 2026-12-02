@@ -3,6 +3,7 @@ import copy
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from pathlib import Path
+import shutil
 import tempfile
 import unittest
 
@@ -160,7 +161,7 @@ class DatasetTest(unittest.TestCase):
         cls.second = Path(cls.temp.name) / 'second'
         cls.config = Path(cls.temp.name) / 'portable-config.json'
         cls.config.write_bytes(encoded(dict(read_json(d22.DEFAULT_CONFIG), font_sha256=sha(FONT))))
-        pool = ThreadPoolExecutor(max_workers=2)
+        pool = ThreadPoolExecutor(max_workers=3)
         cls.addClassCleanup(pool.shutdown, wait=True, cancel_futures=True)
 
         def first():
@@ -169,7 +170,21 @@ class DatasetTest(unittest.TestCase):
 
         def second():
             manifest = d22.build(ROOT, cls.second, cls.config, font=FONT)
-            return manifest, d22.validate(ROOT, cls.second / 'manifest.json', font=FONT)
+            corrupt = Path(cls.temp.name) / 'corrupt'
+            shutil.copytree(cls.second, corrupt)
+            assert {p.name: sha(p) for p in corrupt.iterdir()} == {
+                p.name: sha(p) for p in cls.second.iterdir()}
+
+            def reject_corrupt():
+                broken = copy.deepcopy(manifest)
+                broken['samples'][0]['split'] = 'final'
+                path = corrupt / 'manifest.json'
+                path.write_bytes(encoded(broken))
+                return d22.validate(ROOT, path, font=FONT)
+
+            # Separate complete copy: corruption never races the positive validator.
+            rejected = pool.submit(reject_corrupt)
+            return manifest, d22.validate(ROOT, cls.second / 'manifest.json', font=FONT), rejected
 
         # Independent directories/local RNGs; retain both complete renders and validations.
         first_result = pool.submit(first)
@@ -194,18 +209,14 @@ class DatasetTest(unittest.TestCase):
 
     def test_reproducibility_all_files_and_strict_verification(self):
         second = self.second
-        second_manifest, verified = self.second_result.result()
+        second_manifest, verified, rejected = self.second_result.result()
         self.assertEqual(self.manifest, second_manifest)
         self.assertEqual({p.name: sha(p) for p in self.output.iterdir()}, {p.name: sha(p) for p in second.iterdir()})
         self.assertTrue(verified['valid'])
         with self.assertRaises(FileExistsError):
             d22.build(ROOT, second, self.config, font=FONT)
-        broken = copy.deepcopy(self.manifest)
-        broken['samples'][0]['split'] = 'final'
-        path = second / 'manifest.json'
-        path.write_bytes(encoded(broken))
         with self.assertRaisesRegex(ValueError, 'metadata/lineage'):
-            d22.validate(ROOT, path, font=FONT)
+            rejected.result()
 
 
 if __name__ == '__main__':
