@@ -18,10 +18,13 @@ PINS = ('dataset_manifest_sha256', 'dataset_version', 'preprocess_version',
         'normalizer_version', 'ocr_version', 'schema_version')
 
 
-def load_bundle(root, manifest_path, *, gold_mode='renderer', manifest_sha256=None, dev_only=False):
+def load_bundle(root, manifest_path, *, gold_mode='renderer', manifest_sha256=None,
+                dev_only=False, final_only=False):
     manifest, samples, pins, validation = scalar_ocr.load_bundle(
-        root, manifest_path, gold_mode=gold_mode, manifest_sha256=manifest_sha256, dev_only=dev_only)
-    base = Path(manifest_path).parent if manifest['version'] in {'d2.1.v1', 'd2.2.v1'} else Path(root)
+        root, manifest_path, gold_mode=gold_mode, manifest_sha256=manifest_sha256,
+        dev_only=dev_only, final_only=final_only)
+    base = Path(manifest_path).parent if manifest['version'] in {
+        'd2.1.v1', 'd2.2.v1', 'vietdoc.holdout-source.v1', 'vietdoc.holdout-source.v2'} else Path(root)
     for sample, entry in zip(samples, manifest['samples']):
         for key in ('family_id', 'quality', 'split', 'dev_partition', 'base_id', 'row_count'):
             sample[key] = entry.get(key)
@@ -173,17 +176,20 @@ def compare(artifacts, *, extra_pins=()):
 
 
 def evaluate_files(root, manifest_path, prediction_paths, *, gold_mode='renderer', diagnostics_paths=None,
-                   manifest_sha256=None, prediction_sha256=None, dev_only=False,
+                   manifest_sha256=None, prediction_sha256=None, dev_only=False, final_only=False,
                    expected_schema_sha256=None, expected_evaluator_sha256=None):
     pinned = manifest_sha256 is not None
-    if pinned or prediction_sha256 is not None or dev_only:
+    require(not final_only or (pinned and not dev_only),
+            'final evaluation requires a manifest pin and exclusive final selection')
+    if pinned or prediction_sha256 is not None or dev_only or final_only:
         require(pinned and prediction_sha256 is not None and prediction_paths
                 and prediction_sha256.keys() == prediction_paths.keys(),
                 'pinned evaluation requires a manifest SHA-256 and one SHA-256 per candidate')
         require(all(isinstance(value, str) and re.fullmatch(r'[0-9a-f]{64}', value)
                     for value in (manifest_sha256, *prediction_sha256.values())), 'invalid SHA-256 pin')
     manifest, samples, pins, validation = load_bundle(
-        root, manifest_path, gold_mode=gold_mode, manifest_sha256=manifest_sha256, dev_only=dev_only)
+        root, manifest_path, gold_mode=gold_mode, manifest_sha256=manifest_sha256,
+        dev_only=dev_only, final_only=final_only)
     artifacts, reports = {}, {}
     prediction_hashes, companions = {}, {}
     gold_ids = {s['sample_id'] for s in samples}
@@ -256,7 +262,7 @@ def evaluate_files(root, manifest_path, prediction_paths, *, gold_mode='renderer
                   changes='Metric definition changes require evaluator/policy version bump and all candidates rescored.')
     extra_pins = ()
     if pinned:
-        freeze['evaluation_population'] = dict(selection='dev' if dev_only else 'manifest',
+        freeze['evaluation_population'] = dict(selection='final' if final_only else 'dev' if dev_only else 'manifest',
                                               sample_ids=sorted(gold_ids))
         extra_pins = tuple(key for key in ('schema_sha256', 'ocr_index_sha256', 'ocr_inputs_sha256')
                            if any(key in artifact for artifact in artifacts.values()))

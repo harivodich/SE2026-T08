@@ -224,6 +224,46 @@ class GoldBoundaryTest(unittest.TestCase):
                          {'selection': 'dev', 'sample_ids': [dev['sample_id']]})
         self.assertEqual(bundle['reports']['fixture']['accounting']['outcomes'], {'missing': 1})
 
+    def test_final_selection_requires_pins_and_a_wholly_final_population(self):
+        self.data['version'] = 'manual-annotations.v1'
+        for entry in self.data['samples']:
+            entry['split'] = 'final'
+        self.save()
+        options = dict(gold_mode='annotated', manifest_sha256=sha(self.manifest),
+                       prediction_sha256={'fixture': sha(self.predictions)})
+        result = extended.evaluate_files(self.root, self.manifest,
+                                        {'fixture': self.predictions}, final_only=True, **options)
+        self.assertEqual(result['freeze_record']['evaluation_population'],
+                         {'selection': 'final', 'sample_ids': sorted(
+                             s['sample_id'] for s in self.data['samples'])})
+        for invalid in (dict(manifest_sha256=None), dict(dev_only=True)):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, 'final'):
+                extended.evaluate_files(self.root, self.manifest, {'fixture': self.predictions},
+                                        final_only=True, **dict(options, **invalid))
+        for split in ('train', 'dev', None):
+            self.data['samples'][0]['split'] = split
+            self.save()
+            with self.subTest(split=split), patch.object(scalar_ocr, 'asset_path') as read_asset:
+                with self.assertRaisesRegex(ValueError, 'final-only'):
+                    extended.evaluate_files(self.root, self.manifest, {'fixture': self.predictions},
+                                            final_only=True, **dict(options,
+                                                manifest_sha256=sha(self.manifest),
+                                                prediction_sha256={'fixture': sha(self.predictions)}))
+                read_asset.assert_not_called()
+
+    def test_holdout_source_mixed_split_is_rejected_before_replay_reads_other_assets(self):
+        from vietdoc.data.generator import holdout_source
+
+        self.data.update(version=holdout_source.VERSION, purpose='rehearsal')
+        self.data['samples'][0]['split'] = 'dev'
+        self.data['samples'][1].update(split='final', assets={})
+        self.save()
+        with patch.object(holdout_source, 'verify') as replay:
+            with self.assertRaisesRegex(ValueError, 'one declared split'):
+                scalar_ocr.load_bundle(self.root, self.manifest,
+                                       manifest_sha256=sha(self.manifest), dev_only=True)
+            replay.assert_not_called()
+
     def test_pinned_cli_records_snapshot_hash_and_rejects_changed_file(self):
         output = self.root / 'report'
         prediction_pin = sha(self.predictions)

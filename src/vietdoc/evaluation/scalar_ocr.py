@@ -51,7 +51,10 @@ def json_snapshot(path, expected_sha256=None):
     return json.loads(raw.decode('utf-8'), object_pairs_hook=unique), digest
 
 
-def load_bundle(root, manifest_path, *, gold_mode='renderer', manifest_sha256=None, dev_only=False):
+def load_bundle(root, manifest_path, *, gold_mode='renderer', manifest_sha256=None,
+                dev_only=False, final_only=False):
+    require(not final_only or (manifest_sha256 is not None and not dev_only),
+            'final evaluation requires a manifest pin and exclusive final selection')
     manifest, manifest_hash = json_snapshot(manifest_path, manifest_sha256)
     require(isinstance(manifest, dict), 'manifest must be an object')
     require(isinstance(manifest.get('version'), str) and manifest['version'], 'manifest version required')
@@ -61,7 +64,10 @@ def load_bundle(root, manifest_path, *, gold_mode='renderer', manifest_sha256=No
         require(all(isinstance(entry, dict) for entry in entries), 'manifest sample must be an object')
         all_ids = [sample_id(entry.get('sample_id')) for entry in entries]
         require(len(set(all_ids)) == len(all_ids), 'duplicate gold IDs')
-        if dev_only:
+        if final_only:
+            require(all(entry.get('split') == 'final' for entry in entries),
+                    'final-only evaluation rejects a mixed or non-final population')
+        elif dev_only:
             entries = [entry for entry in entries if entry.get('split') == 'dev']
         else:
             require(all(entry.get('split') in (None, 'train', 'dev') for entry in entries),
@@ -69,7 +75,8 @@ def load_bundle(root, manifest_path, *, gold_mode='renderer', manifest_sha256=No
         require(entries, 'empty evaluation population')
         manifest = dict(manifest, samples=entries)
     # Historical producers have explicit, known path conventions; never guess by existence.
-    base = Path(manifest_path).parent if manifest['version'] in {'d2.1.v1', 'd2.2.v1'} else Path(root)
+    base = Path(manifest_path).parent if manifest['version'] in {
+        'd2.1.v1', 'd2.2.v1', 'vietdoc.holdout-source.v1', 'vietdoc.holdout-source.v2'} else Path(root)
     samples, pins, ids = [], [], set()
     for entry in manifest['samples']:
         require(isinstance(entry, dict), 'manifest sample must be an object')
