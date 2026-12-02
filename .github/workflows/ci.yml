@@ -77,7 +77,8 @@ jobs:
   data:
     name: data-${{ matrix.os }}-py${{ matrix.python }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    # Independent source/custody replays exceeded 15 minutes on Windows Python 3.11.
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
