@@ -44,11 +44,14 @@ def test_schema_invalid_raw_is_never_repaired(raw):
                           deadline=time.monotonic()+5)
 
 
-def test_literal_null_string_maps_to_output_invalid():
+def test_literal_null_string_maps_to_output_invalid(caplog):
     extractor = extractor_with_raw(json.dumps(dict(payload(), merchant_name='null')))
     with pytest.raises(ComputeFailure, match='OUTPUT_INVALID'):
         extractor.extract(OcrPage(0, 100, 100, 'fixture.v1', ()), None, {'document_type':'receipt', 'ocr_provenance':{}},
                           deadline=time.monotonic()+5)
+    record=next(r for r in caplog.records if r.getMessage()=='model_inference_rejected')
+    assert record.code=='LITERAL_NULL_STRING' and record.stage=='parse'
+    assert 'merchant_name' not in caplog.text and 'raw_output' not in caplog.text
 
 
 def test_duplicate_nested_key_and_truncation_are_rejected():
@@ -96,6 +99,19 @@ def test_unverified_local_selection_never_constructs_loader(monkeypatch):
         extractor.load()
     assert called == [] and extractor.ready_reasons() == ["MODEL_LOAD_FAILED"]
     extractor.close()
+
+
+def test_decoder_selection_is_bound_to_release_and_distinct_from_legacy_version():
+    from vietdoc.ml.compute_extractor import VERSION
+    args=dict(config=Path('fixed.yaml'),snapshot=Path('fixed-snapshot'),
+              config_sha256='a'*64,snapshot_manifest_sha256='b'*64)
+    legacy=QwenComputeExtractor(None,**args)
+    candidate=QwenComputeExtractor(None,**args,decoding_profile='xgrammar-json-schema.v1')
+    assert legacy.version==VERSION and candidate.version!=legacy.version
+    assert 'decoding_profile' not in legacy.pins
+    assert candidate.pins['decoding_profile']=='xgrammar-json-schema.v1'
+    with pytest.raises(ValueError):
+        QwenComputeExtractor(None,**args,decoding_profile='unconfigured')
 
 
 def test_explicit_extractor_failure_closes_engine_and_loader(tmp_path, monkeypatch):
