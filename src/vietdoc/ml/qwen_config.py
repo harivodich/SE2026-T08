@@ -17,6 +17,7 @@ LEGACY_SERIALIZATION = 'vietdoc_ocr_context_v1'
 COMPACT_SERIALIZATION = 'vietdoc_ocr_context_v2'
 CANDIDATE_SERIALIZATION = 'vietdoc_ocr_context_v3'
 SCHEMA_OUTPUT_SERIALIZATION = 'vietdoc_ocr_context_v4'
+ABSTENTION_SERIALIZATION = 'vietdoc_ocr_context_v5'
 
 
 class MLFailure(ValueError):
@@ -95,7 +96,8 @@ class QwenConfig:
                     or budgets[1] > budgets[0] or budgets[0] + budgets[2] > budgets[3]):
                 raise ValueError()
             serialization = inp['ocr_context'].get('serialization_version', LEGACY_SERIALIZATION)
-            if serialization not in (LEGACY_SERIALIZATION, COMPACT_SERIALIZATION, CANDIDATE_SERIALIZATION, SCHEMA_OUTPUT_SERIALIZATION):
+            if serialization not in (LEGACY_SERIALIZATION, COMPACT_SERIALIZATION, CANDIDATE_SERIALIZATION,
+                                     SCHEMA_OUTPUT_SERIALIZATION, ABSTENTION_SERIALIZATION):
                 raise ValueError()
             device, dtype = profile['device'], profile['dtype']
             if (not isinstance(device,str) or not re.fullmatch(r'cpu|cuda:(?:0|[1-9][0-9]{0,5})',device)

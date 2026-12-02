@@ -39,7 +39,7 @@ from vietdoc.ml.ocr_adapter import (
     prompt_version,
 )
 from vietdoc.ml.ocr_handoff import BUNDLE_VERSION, compute_profile_sha256
-from vietdoc.ml.qwen_config import MLFailure, QwenConfig
+from vietdoc.ml.qwen_config import ABSTENTION_SERIALIZATION, MLFailure, QwenConfig
 from vietdoc.pipeline.extraction.ocr_input import BaselineError, snapshot_page
 
 DATASET_ADAPTER_VERSION = "vietdoc.ai2-training-dataset.v1"
@@ -47,6 +47,7 @@ TARGET_SERIALIZATION_VERSION = "vietdoc.business-target-json.v1"
 FOUR_STATES: tuple[Status, ...] = ("present", "absent", "obscured", "unlabeled")
 ALLOWED_TRAINING_SPLITS: tuple[str, ...] = ("train", "dev")
 MAX_JSON_BYTES = 1024 * 1024
+MAX_INDEX_JSON_BYTES = 4 * 1024 * 1024
 LABEL_IGNORE_INDEX = -100
 
 _SAMPLE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,119}$")
@@ -495,7 +496,7 @@ def load_ocr_handoff_bundle(
         raise MLFailure("OCR_HANDOFF_MISSING", "ocr_handoff")
 
     index_path = _contained_file(root, "index.json", stage="ocr_handoff")
-    index, _, index_sha256 = _read_strict_json(index_path, stage="ocr_handoff")
+    index, _, index_sha256 = _read_strict_json(index_path, stage="ocr_handoff", max_bytes=MAX_INDEX_JSON_BYTES)
     if not isinstance(index, dict) or index.get("bundle_version") != BUNDLE_VERSION:
         raise MLFailure("OCR_HANDOFF_INVALID", "ocr_handoff")
 
@@ -521,6 +522,7 @@ def load_ocr_handoff_bundle(
         or not _is_sha256(profile_block.get("profile_sha256"))
         or not isinstance(samples_map, dict)
         or not samples_map
+        or len(samples_map) > 1000
     ):
         raise MLFailure("OCR_HANDOFF_INVALID", "ocr_handoff")
 
@@ -915,7 +917,8 @@ def join_training_dataset(
         ]
         labels_sha256 = hashlib.sha256(_canonical_json_bytes(labels_payload, stage="dataset")).hexdigest()
 
-        eligible = not obscured_ptrs and not unlabeled_ptrs
+        no_readable_ocr = config.serialization_version == ABSTENTION_SERIALIZATION and not ocr_rec.ocr['blocks']
+        eligible = not obscured_ptrs and not unlabeled_ptrs and not no_readable_ocr
         membership_entries.append(
             {
                 "sample_id": sid,
@@ -935,7 +938,9 @@ def join_training_dataset(
         )
 
         if not eligible:
-            if obscured_ptrs and unlabeled_ptrs:
+            if no_readable_ocr:
+                reason = "NO_READABLE_OCR_EXCLUDED"
+            elif obscured_ptrs and unlabeled_ptrs:
                 reason = "OBSCURED_AND_UNLABELED_FIELDS_EXCLUDED"
             elif obscured_ptrs:
                 reason = "OBSCURED_FIELDS_EXCLUDED"

@@ -521,6 +521,23 @@ def test_g0_config_rejects_forbidden_execution_modes(flag, value):
 # ---------------------------------------------------------------------------
 
 
+def test_large_aggregate_index_keeps_per_sample_limit_and_member_bound(tmp_path):
+    bundle,index,_,_=_build_verified_bundle_and_records(tmp_path)
+    path=bundle/'index.json'
+    original=path.read_bytes()
+    path.write_bytes(original+b' '*(1024*1024))
+    assert len(load_ocr_handoff_bundle(bundle).samples)==2
+    path.write_bytes(original+b' '*(4*1024*1024))
+    with pytest.raises(MLFailure,match='JSON_INVALID'):
+        load_ocr_handoff_bundle(bundle)
+    path.write_bytes(original)
+    sample=next(iter(index['samples'].values()))
+    ocr=bundle/sample['paths']['ocr']
+    ocr.write_bytes(ocr.read_bytes()+b' '*(1024*1024))
+    with pytest.raises(MLFailure,match='JSON_INVALID'):
+        load_ocr_handoff_bundle(bundle)
+
+
 def test_join_verified_handoff_and_data_records_with_four_state_and_prompt_parity(tmp_path, qwen_config):
     bundle_dir, index, records, canonical_shas = _build_verified_bundle_and_records(tmp_path)
     dataset = join_training_dataset(
@@ -1833,3 +1850,28 @@ def test_s03_peft_lora_entrypoint_adapter_only_save_clean_reload_and_tamper_dete
     assert blocked_final.status == "G0_NOT_RUN"
     assert blocked_final.error_code == "FINAL_SPLIT_FORBIDDEN"
     assert not (out_root / "lora-final-blocked").exists()
+
+
+def test_controlled_v1_training_budget_remains_bounded_at_400_updates():
+    G0TrainingConfig(max_optimizer_steps=400).validate()
+    for steps in (0, -1, True, 401):
+        with pytest.raises(MLFailure, match='CONFIG_INVALID'):
+            G0TrainingConfig(max_optimizer_steps=steps).validate()
+
+
+def test_abstention_profile_never_learns_present_gold_from_empty_observations(tmp_path, qwen_config):
+    bundle, metadata, records, _ = _build_verified_bundle_and_records(tmp_path)
+    index = load_ocr_handoff_bundle(bundle)
+    sid = records[0].sample_id
+    sample = index.samples[sid]
+    empty_sample = replace(sample, ocr=dict(sample.ocr, blocks=[]))
+    index = replace(index, samples=dict(index.samples, **{sid: empty_sample}))
+    cfg = replace(qwen_config, serialization_version='vietdoc_ocr_context_v5')
+    before_gold = deepcopy(records[0].gold)
+    result = join_training_dataset(index, records, cfg,
+        expected_engine_sha256=metadata['engine_manifest']['engine_sha256'],
+        expected_profile_sha256=metadata['profile']['profile_sha256'])
+    assert result.counts['eligible'] == 1 and result.counts['excluded'] == 1
+    assert result.excluded[0].reason == 'NO_READABLE_OCR_EXCLUDED'
+    assert result.excluded[0].status_counts['present'] > 0
+    assert records[0].gold == before_gold
