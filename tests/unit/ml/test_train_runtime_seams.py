@@ -4,10 +4,25 @@ from __future__ import annotations
 
 from pathlib import Path
 import tomllib
+import re
 
 import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
+
+
+def test_native_service_target_is_explicit_and_does_not_replace_cpu_default():
+    dockerfile = (ROOT/'infra/ai-service.Dockerfile').read_text(encoding='utf-8')
+    stages = re.findall(r'^FROM\s+.+?\s+AS\s+(\S+)\s*$', dockerfile, re.MULTILINE | re.IGNORECASE)
+    assert 'native' in stages
+    assert stages[-1] == 'runtime'
+    assert 'scripts/serve_compute_candidate.py' in dockerfile
+    assert 'scripts/provision_vietocr_runtime.py' in dockerfile
+    assert 'verified_runtime()' in dockerfile
+    assert 'COPY models' not in dockerfile and 'COPY datasets' not in dockerfile
+    context_rules = (ROOT/'.dockerignore').read_text(encoding='utf-8').splitlines()
+    for script in ('serve_compute_candidate.py', 'provision_vietocr_runtime.py'):
+        assert '!scripts/' + script in context_rules
 
 
 def test_s04_pyproject_train_extra_includes_pinned_pyyaml_without_weakening_other_extras():
@@ -16,8 +31,9 @@ def test_s04_pyproject_train_extra_includes_pinned_pyyaml_without_weakening_othe
     train = extras["train"]
     test = extras["test"]
 
-    assert "PyYAML==6.0.3" in train
-    assert "PyYAML==6.0.3" in test
+    # PaddleX's native OCR runtime requires this exact version.
+    assert "PyYAML==6.0.2" in train
+    assert "PyYAML==6.0.2" in test
     # Preserve existing core pins and Data isolation.
     assert "peft==0.21.2" in train
     assert "transformers==5.20.2" in train
@@ -25,10 +41,18 @@ def test_s04_pyproject_train_extra_includes_pinned_pyyaml_without_weakening_othe
     assert extras["data"] == ["Pillow==10.2.0", "jsonschema==4.10.3"]
 
 
+def test_qwen_and_native_ocr_runtime_share_the_image_dependency_pin():
+    extras = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))[
+        "project"]["optional-dependencies"]
+    pins = {name: [item.lower() for item in extras[name] if item.lower().startswith("pillow==")]
+            for name in ("train", "ai1", "ai1-ocr")}
+    assert pins["train"] == pins["ai1"] == pins["ai1-ocr"] == ["pillow==12.0.0"]
+
+
 def test_s04_ai_train_dockerfile_verifies_pyyaml_and_preserves_offline_hardening():
     dockerfile = (ROOT / "infra/ai-train.Dockerfile").read_text(encoding="utf-8")
     assert 'pip install ".[train]"' in dockerfile
-    assert "m.version('PyYAML') == '6.0.3'" in dockerfile
+    assert "m.version('PyYAML') == '6.0.2'" in dockerfile
     assert "HF_HUB_OFFLINE=1" in dockerfile
     assert "TRANSFORMERS_OFFLINE=1" in dockerfile
     assert "HF_HUB_DISABLE_IMPLICIT_TOKEN=1" in dockerfile

@@ -295,7 +295,7 @@ class G0TrainingConfig:
             or type(self.gradient_accumulation_steps) is not int
             or not 1 <= self.gradient_accumulation_steps <= 64
             or type(self.max_optimizer_steps) is not int
-            or not 1 <= self.max_optimizer_steps <= 100
+            or not 1 <= self.max_optimizer_steps <= 400
         ):
             raise MLFailure("CONFIG_INVALID", "config")
         if (
