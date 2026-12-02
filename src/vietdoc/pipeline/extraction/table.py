@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from dataclasses import dataclass
 import re
 from statistics import median
 from typing import Callable
@@ -12,12 +13,78 @@ from .ocr_input import BaselineError, Block, Page, horizontally_separate, norm, 
 HEADERS = {"tên hàng": "description", "hàng hóa": "description", "mô tả": "description",
            "sl": "quantity", "số lượng": "quantity", "đvt": "unit", "đơn vị": "unit",
            "đơn vị tính": "unit", "đơn giá": "unit_price", "thành tiền": "line_total"}
+HEADER_ALIASES = {"mặt hàng / dịch vụ": "tên hàng", "giá bán": "đơn giá", "cộng dòng": "thành tiền"}
 UNITS = {"kg", "g", "mét", "m", "hộp", "ly", "cái", "bộ", "chai", "gói", "tập", "quyển", "chiếc", "suất"}
 NUMBER = re.compile(r"^-?\d[\d., ]*(?:\s*(?:đ|₫|vnd|vnđ))?$", re.IGNORECASE)
 
 
-def _geometry_rows(headers: list[Block], cells: list[Block]) -> list[dict]:
-    anchors = sorted((HEADERS[norm(block.text)], block.x) for block in headers)
+@dataclass(frozen=True)
+class Header:
+    role: str
+    parts: tuple[tuple[int, Block], ...]
+
+    @property
+    def first(self) -> Block:
+        return self.parts[0][1]
+
+
+@dataclass(frozen=True)
+class TableLayout:
+    rows: list[dict]
+    headers: tuple[Header, ...]
+    geometric: bool
+    @property
+    def located(self) -> bool:
+        return bool(self.headers)
+
+
+def _compose_headers(headers: list[Header], blocks: tuple[Block, ...]) -> list[Header]:
+    if not all(h.first.quad is not None for h in headers):
+        return headers
+    fragments = [(i, b) for i, b in enumerate(blocks) if b.quad is not None
+                 and any(label.startswith(norm(b.text) + ' ') for label in HEADERS)
+                 and all(same_visual_row(b, h.first) for h in headers)]
+    # Five semantic columns cannot justify an unbounded set of competing headers.
+    if len(fragments) > len(HEADERS):
+        raise BaselineError('TABLE_LAYOUT_UNSUPPORTED')
+    result = list(headers)
+    claimed = set()
+    for i, first in fragments:
+        matches = []
+        for j, second in enumerate(blocks):
+            role = HEADERS.get(norm(first.text + ' ' + second.text))
+            if (not role or second.quad is None or second.y <= first.y
+                    or same_visual_row(first, second)):
+                continue
+            overlap = min(max(p[0] for p in first.quad), max(p[0] for p in second.quad)) - max(first.x, second.x)
+            width = min(max(p[0] for p in b.quad) - b.x for b in (first, second))
+            gap = min(p[1] for p in second.quad) - max(p[1] for p in first.quad)
+            if overlap >= width * .5 and gap <= median((first.height, second.height)):
+                matches.append((j, second, role))
+        if len(matches) > 1:
+            raise BaselineError('TABLE_LAYOUT_UNSUPPORTED')
+        if matches:
+            j, second, role = matches[0]
+            if {i, j} & claimed:
+                raise BaselineError('TABLE_LAYOUT_UNSUPPORTED')
+            claimed.update((i, j))
+            result = [h for h in result if h.parts != ((i, first),)]
+            result.append(Header(role, ((i, first), (j, second))))
+    if any(len(h.parts) > 1 for h in result):
+        top = min(p[1] for h in result for _, b in h.parts for p in b.quad)
+        bottom = max(p[1] for h in result for _, b in h.parts for p in b.quad)
+        used = {i for h in result for i, _ in h.parts}
+        for i, block in enumerate(blocks):
+            role = HEADERS.get(norm(block.text))
+            if (role and i not in used and block.quad is not None
+                    and min(p[1] for p in block.quad) >= top
+                    and max(p[1] for p in block.quad) <= bottom):
+                result.append(Header(role, ((i, block),)))
+    return sorted(result, key=lambda h: min(i for i, _ in h.parts))
+
+
+def _geometry_rows(headers: list[Header], cells: list[Block]) -> list[dict]:
+    anchors = sorted((header.role, min(b.x for _, b in header.parts)) for header in headers)
     numeric = []
     role_cells = []
     for block in cells:
@@ -52,8 +119,8 @@ def _geometry_rows(headers: list[Block], cells: list[Block]) -> list[dict]:
     return sorted(rows, key=lambda row: min(order[block.block_id] for blocks in row.values() for block in blocks))
 
 
-def _ordered_rows(headers: list[Block], cells: list[Block]) -> list[dict]:
-    roles = [HEADERS[norm(block.text)] for block in headers]
+def _ordered_rows(headers: list[Header], cells: list[Block]) -> list[dict]:
+    roles = [header.role for header in headers]
     if roles[0] != "description" or len(roles) < 2:
         raise BaselineError("TABLE_LAYOUT_UNSUPPORTED")
     def starts_values(block):
@@ -81,42 +148,86 @@ def _ordered_rows(headers: list[Block], cells: list[Block]) -> list[dict]:
     return rows
 
 
-def table_rows(page: Page, is_scalar: Callable[[str], bool]) -> tuple[list[dict], bool]:
+def table_layout(page: Page, is_scalar: Callable[[str], bool]) -> TableLayout:
     blocks = page.blocks
-    runs, cursor = [], 0
-    while cursor < len(blocks):
-        if norm(blocks[cursor].text) not in HEADERS:
-            cursor += 1
-            continue
-        start = end = cursor
-        while end < len(blocks) and norm(blocks[end].text) in HEADERS:
-            end += 1
-        roles = [HEADERS[norm(block.text)] for block in blocks[start:end]]
+    candidates = [(i, block) for i, block in enumerate(blocks) if norm(block.text) in HEADERS]
+    bands: list[list[tuple[int, Block]]] = []
+    if all(block.quad is not None for _, block in candidates):
+        # OCR reading order may interleave a sidebar within the physical header row.
+        for item in sorted(candidates, key=lambda item: item[1].y):
+            if bands and all(same_visual_row(item[1], other) for _, other in bands[-1]):
+                bands[-1].append(item)
+            else:
+                bands.append([item])
+    else:
+        for item in candidates:
+            if bands and item[0] == bands[-1][-1][0] + 1:
+                bands[-1].append(item)
+            else:
+                bands.append([item])
+    runs = []
+    for band in bands:
+        ordered = sorted(band, key=lambda item: item[0])
+        headers = [Header(HEADERS[norm(block.text)], ((i, block),)) for i, block in ordered]
+        roles = [header.role for header in headers]
         if "description" in roles and "line_total" in roles:
-            runs.append((start, end))
-        cursor = end
+            headers = _compose_headers(headers, blocks)
+            runs.append((max(i for h in headers for i, _ in h.parts) + 1, headers))
     if len(runs) > 1:
         raise BaselineError("TABLE_LAYOUT_UNSUPPORTED")
-    for start, end in runs:
-        headers = list(blocks[start:end])
-        roles = [HEADERS[norm(b.text)] for b in headers]
+    for end, headers in runs:
+        roles = [header.role for header in headers]
         if len(set(roles)) != len(roles):
             raise BaselineError("TABLE_LAYOUT_UNSUPPORTED")
+        header_blocks = [b for h in headers for _, b in h.parts]
+        header_left = min(b.x for b in header_blocks) if all(b.quad is not None for b in header_blocks) else None
+        header_right = max(p[0] for b in header_blocks for p in b.quad) if header_left is not None else None
+        body = list(blocks[end:])
+        if all(b.quad is not None for b in header_blocks):
+            # Physical header bounds outrank OCR reading order for every layout.
+            bottom = max(p[1] for b in header_blocks for p in b.quad)
+            body = [b for i, b in enumerate(blocks) if
+                    (b.quad is not None and min(p[1] for p in b.quad) >= bottom)
+                    or (b.quad is None and i >= end)]
+        right_panel = [b for b in blocks if header_right is not None and b.quad is not None
+                       and b.x > header_right and b.text.partition(':')[2].strip() and is_scalar(b.text)]
+        anchored = any(same_visual_row(b, h) for b in right_panel for h in header_blocks)
+        first_cell = min((b for b in body if header_left is not None and b.quad is not None
+                          and header_left <= b.x <= header_right and not is_scalar(b.text)),
+                         key=lambda b: b.y, default=None)
+        # Bound the new right panel to the header/first body band; later scalars
+        # remain footer boundaries even when their text lies beyond the columns.
+        panel_bottom = (max(p[1] for b in body if b.quad is not None and same_visual_row(b, first_cell)
+                            and header_left <= b.x <= header_right for p in b.quad)
+                        + median(b.height for b in header_blocks)) if first_cell is not None else None
+        # Only a complete label:value block wholly outside the columns is a sidebar.
+        sidebars = {b.block_id for b in body
+                    if header_left is not None and b.quad is not None
+                    and (max(p[0] for p in b.quad) < header_left
+                         or (anchored and panel_bottom is not None and b.x > header_right
+                             and min(p[1] for p in b.quad) < panel_bottom))
+                    and b.text.partition(':')[2].strip() and is_scalar(b.text)}
         # The caller distinguishes scalar labels from label-like descriptions.
         # Extra numeric cells cannot turn a summary/footer into a product row.
-        stop = next((i for i in range(end, len(blocks)) if is_scalar(blocks[i].text)), len(blocks))
-        cells = list(blocks[end:stop])
-        if stop < len(blocks):
-            footer = blocks[stop]
+        stop = next((i for i, b in enumerate(body)
+                     if b.block_id not in sidebars and is_scalar(b.text)), len(body))
+        cells = [b for b in body[:stop] if b.block_id not in sidebars]
+        if stop < len(body):
+            footer = body[stop]
             # A scalar footer's same-line amount may precede its label in OCR
             # order. Exclude only that semantic row, preserving numeric-only
             # table continuations elsewhere and declining unsupported geometry.
             cells = [block for block in cells if not (
                 NUMBER.fullmatch(block.text.strip()) and same_visual_row(block, footer)
                 and horizontally_separate(block, footer))]
-        geometric = all(b.quad is not None for b in headers + cells)
+        geometric = all(b.quad is not None for b in header_blocks + cells)
         rows = _geometry_rows(headers, cells) if geometric else _ordered_rows(headers, cells)
         if len(rows) > 30:
             raise BaselineError("PROFILE_EXCEEDED")
-        return rows, True
-    return [], False
+        return TableLayout(rows, tuple(headers), geometric)
+    return TableLayout([], (), False)
+
+
+def table_rows(page: Page, is_scalar: Callable[[str], bool]) -> tuple[list[dict], bool]:
+    layout = table_layout(page, is_scalar)
+    return layout.rows, layout.located

@@ -3,6 +3,7 @@
 Owner Backend; Data/AI review boundary liên quan, Lead duyệt merge.
 
 - `checks.py`: test inventory, portable Data matrix chuyển đúng PDF test sang job bắt buộc riêng (`tests data --separate-pdf` / `tests pdf`, cần Poppler và không skip); suite `tests evaluation` chạy toàn bộ `test_evaluation*.py` với năm file bắt buộc, không chấp nhận skip; Data integration generation/verification, isolated installed-wheel smoke.
+- Suite Data bắt buộc có renderer/source/custody/exposure tests. Pin ledger nằm trong `HoldoutSourceTest` để runner `unittest` thu thập được; ca pytest rời hoặc file ngoài `test_data*.py` không được tính là CI coverage.
 - `ai.py`: pytest AI1/AI2 fixture suites, mandatory inventory và skip policy fail-closed trong env `.[serve,test,ai1]` + NumPy pin; không model/weights.
 - `gate.py`: đánh giá status của jobs và target branch từ GitHub event; fail khi required job missing/fail/cancel/skip.
 - `application.py`: JUnit không skip + JAR/schema/assets/migration hashes, receipt đúng source và smoke đúng artifact đã test; không rebuild trong job smoke.

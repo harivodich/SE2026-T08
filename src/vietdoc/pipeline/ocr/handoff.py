@@ -23,9 +23,9 @@ from vietdoc.pipeline.preprocess import PreprocessError, PreprocessLimits
 
 
 HANDOFF_REPORT_VERSION = "vietdoc.ocr-handoff.v2"
-MAX_MANIFEST_BYTES = 1024 * 1024
+MAX_MANIFEST_BYTES = 4 * 1024 * 1024
 DEFAULT_MAX_MANIFEST_SAMPLES = 20
-MAX_MANIFEST_SAMPLES = 200
+MAX_MANIFEST_SAMPLES = 1000
 
 
 class HandoffError(ValueError):
@@ -324,7 +324,7 @@ def _review_plan(plan, output_dir, engine, *, limits=None, remaining_budget_ms=1
 
 def main():
     import argparse
-    from vietdoc.pipeline.ocr.paddle_adapter import VietnameseOcrEngine
+    from vietdoc.pipeline.ocr.paddle_adapter import LEGACY_RECOGNITION, RECOGNITION_PROFILES, VietnameseOcrEngine
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path.cwd())
@@ -333,9 +333,11 @@ def main():
     parser.add_argument("--model-root", type=Path, required=True)
     parser.add_argument("--sample-ids", nargs="+")
     parser.add_argument("--max-manifest-samples", type=int, default=DEFAULT_MAX_MANIFEST_SAMPLES,
-                        help="Maximum samples in the immutable manifest (default 20; D22 80; bounded to 200).")
+                        help="Maximum samples in the immutable manifest (default 20; explicit training expansion bounded to 1000).")
     parser.add_argument("--fixture-fallback", action="store_true")
     parser.add_argument("--artifact-version", type=int, choices=(1,2), default=1)
+    parser.add_argument("--recognition-profile", choices=RECOGNITION_PROFILES,
+                        default=LEGACY_RECOGNITION)
     parser.add_argument("--processed-long-edge", type=int, default=2000,
                         help="Explicit OCR profile override; default remains 2000 pixels.")
     args = parser.parse_args()
@@ -347,7 +349,8 @@ def main():
         stage = "profile"
         limits = PreprocessLimits(processed_long_edge=args.processed_long_edge)
         stage = "engine_load"
-        engine = VietnameseOcrEngine(args.model_root, artifact_version=args.artifact_version)
+        engine = VietnameseOcrEngine(args.model_root, artifact_version=args.artifact_version,
+                                    recognition_profile=args.recognition_profile)
         engine.load()
         stage = "input"
         report = _review_plan(plan, args.output_dir, engine, limits=limits)

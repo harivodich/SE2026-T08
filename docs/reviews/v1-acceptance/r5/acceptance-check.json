@@ -1,0 +1,6 @@
+{
+  "status": "PASS",
+  "candidate_id": "v1-r4-observed-header-dev",
+  "per_type_checks": 10,
+  "scope": "Validated frozen quality packet; final raw evidence/replay remains Lead review responsibility"
+}

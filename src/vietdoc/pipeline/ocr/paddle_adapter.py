@@ -1,13 +1,16 @@
-"""Pinned Paddle text detection + Vietnamese Tesseract recognition, CPU only.
+"""Pinned CPU text detection, Tesseract and an explicit optional CUDA recognizer.
 
 Models are explicitly provisioned; load/inference never downloads weights. The
 service owns model_root and lifecycle. Input is a LoadedPage, never a request URL.
 """
 
 from hashlib import sha256
+from contextlib import ExitStack
 from importlib.metadata import version
 import json
+import math
 import os
+import re
 from pathlib import Path
 import tarfile
 from tempfile import TemporaryDirectory
@@ -16,13 +19,16 @@ import time
 from urllib.request import urlopen
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 
 from vietdoc.contracts.ocr import OcrBlock, OcrPage, PreparedPage, UnreadableRegion
 from vietdoc.pipeline.geometry import GEOMETRY_VERSION, canonical_quad, pixel_quad, reading_order
 from vietdoc.pipeline.preprocess import LoadedPage
 from vietdoc.pipeline.ocr import OCR_STAGE_VERSION, OcrError, recognize_document
 from vietdoc.pipeline.ocr.preview import render_preview
+from vietdoc.pipeline.ocr.neural_runtime import (
+    CHECKPOINT_SHA256, CONTRACT_LABEL_CHECKPOINT_SHA256, RUNTIME_WHEEL_SHA256, WHEEL_NAME,
+)
 
 
 RUNTIME_VERSIONS = {
@@ -54,6 +60,48 @@ OCR_VERSION = (
 )
 MAX_BLOCKS = 1000
 MAX_TEXT_CHARS = 50_000
+LEGACY_RECOGNITION = "processed.v1"
+CANONICAL_RECOGNITION = "canonical-x2-pad10.v1"
+BILINGUAL_RECOGNITION = "canonical-x2-pad10-numeric-bilingual.v1"
+NEURAL_RECOGNITION = "canonical-neural-trim250-header.v1"
+NEURAL_LABEL_RECOGNITION = "canonical-neural-trim250-contract-labels.v2"
+NEURAL_FRAGMENT_RECOGNITION = "canonical-neural-trim250-header-fragments.v3"
+NEURAL_PROFILES = (NEURAL_RECOGNITION, NEURAL_LABEL_RECOGNITION, NEURAL_FRAGMENT_RECOGNITION)
+RECOGNITION_PROFILES = (LEGACY_RECOGNITION, CANONICAL_RECOGNITION, BILINGUAL_RECOGNITION, *NEURAL_PROFILES)
+NEURAL_MODEL = {"files": {
+    "model.pth": CHECKPOINT_SHA256,
+    WHEEL_NAME: RUNTIME_WHEEL_SHA256,
+}}
+NEURAL_LABEL_MODEL = {"files": {
+    "model.pth": CONTRACT_LABEL_CHECKPOINT_SHA256,
+    WHEEL_NAME: RUNTIME_WHEEL_SHA256,
+}}
+BILINGUAL_MODEL = {
+    "source": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/e12c65a915945e4c28e237a9b52bc4a8f39a0cec/eng.traineddata",
+    "sha256": "8280aed0782fe27257a68ea10fe7ef324ca0f8d85bd2fd145d1c2b560bcb66ba",
+    "files": {"vie.traineddata": MODELS["tessdata-vie"]["sha256"],
+              "eng.traineddata": "8280aed0782fe27257a68ea10fe7ef324ca0f8d85bd2fd145d1c2b560bcb66ba"},
+}
+MAX_RECOGNITION_PIXELS = 8_000_000
+
+
+def model_specs(recognition_profile=LEGACY_RECOGNITION):
+    if recognition_profile not in RECOGNITION_PROFILES:
+        raise ValueError("Unsupported recognition profile")
+    specs = dict(MODELS)
+    if recognition_profile in (BILINGUAL_RECOGNITION, *NEURAL_PROFILES):
+        specs["tessdata-vie-eng"] = BILINGUAL_MODEL
+    if recognition_profile in NEURAL_PROFILES:
+        specs["neural-vietocr"] = NEURAL_MODEL if recognition_profile == NEURAL_RECOGNITION else NEURAL_LABEL_MODEL
+    return specs
+
+
+def _recognition_class(text):
+    if len(text) > MAX_TEXT_CHARS:
+        raise OcrError("OUTPUT_INVALID", "OCR text exceeds output cap")
+    if re.fullmatch(r"[0-9][0-9., ]*(?:đ|₫|vnd|vnđ)?", text, re.IGNORECASE):
+        return "number"
+    return "ascii" if re.fullmatch(r"[a-z]{1,4}", text, re.IGNORECASE | re.ASCII) else None
 
 
 def _file_hash(path: Path) -> str:
@@ -80,15 +128,18 @@ def _verify_model(directory: Path, spec: dict) -> None:
             raise OcrError("MANIFEST_UNAVAILABLE", "Pinned model checksum does not match")
 
 
-def provision_models(model_root: Path) -> None:
+def provision_models(model_root: Path, *, recognition_profile=LEGACY_RECOGNITION) -> None:
     """Explicit offline-setup action, never called by load/recognize.
 
     Fixed official URLs, size caps, exact file/hash checks, no extractall and no
     overwrite of an existing invalid model. Hashes pin observed upstream bytes.
     """
+    specs = model_specs(recognition_profile)
+    if recognition_profile in NEURAL_PROFILES:
+        raise OcrError("MANIFEST_UNAVAILABLE", "Neural profile needs the audited local checkpoint and runtime wheel; provision bilingual base models separately")
     root = Path(model_root).resolve()
     root.mkdir(parents=True, exist_ok=True)
-    for name, spec in MODELS.items():
+    for name, spec in specs.items():
         destination = root / (name + "_infer")
         if destination.exists():
             _verify_model(destination, spec)
@@ -109,6 +160,9 @@ def provision_models(model_root: Path) -> None:
             staged.mkdir()
             if name == "tessdata-vie":
                 download.rename(staged / "vie.traineddata")
+            elif name == "tessdata-vie-eng":
+                (staged / "vie.traineddata").write_bytes((root / "tessdata-vie_infer/vie.traineddata").read_bytes())
+                download.rename(staged / "eng.traineddata")
             else:
                 with tarfile.open(download) as archive:
                     expected = {name + "_infer/" + filename for filename in spec["files"]}
@@ -142,7 +196,7 @@ def _sort_polygons(polygons):
     return [polygons[index] for index in reading_order([np.asarray(polygon).tolist() for polygon in polygons])]
 
 
-def _to_page(result, metadata: PreparedPage, *, artifact_version: int = 1) -> OcrPage:
+def _to_page(result, metadata: PreparedPage, *, artifact_version: int = 1, ocr_version: str | None = None) -> OcrPage:
     texts, polygons, scores = (result[key] for key in ("rec_texts", "rec_polys", "rec_scores"))
     if not len(texts) == len(polygons) == len(scores) or len(texts) > MAX_BLOCKS:
         raise ValueError("Unaligned or oversized OCR output")
@@ -161,7 +215,7 @@ def _to_page(result, metadata: PreparedPage, *, artifact_version: int = 1) -> Oc
             unreadable.append(UnreadableRegion(region_id, quad, score, reason))
         else:
             blocks.append(OcrBlock(region_id, text, quad, score, reason))
-    page = OcrPage(0, metadata.canonical.width, metadata.canonical.height, OCR_VERSION, tuple(blocks),
+    page = OcrPage(0, metadata.canonical.width, metadata.canonical.height, ocr_version or OCR_VERSION, tuple(blocks),
                    artifact_version=artifact_version, unreadable_regions=tuple(unreadable))
     page.validate_against(metadata)
     return page
@@ -173,12 +227,23 @@ def _check_deadline(deadline: float) -> None:
 
 
 class _PaddleTessPredictor:
-    def __init__(self, detector, recognizer, sorter, cropper):
+    def __init__(self, detector, recognizer, sorter, cropper, *, recognition_profile=LEGACY_RECOGNITION,
+                 numeric_recognizer=None, neural_recognizer=None):
+        if (recognition_profile not in RECOGNITION_PROFILES
+                or (recognition_profile in (BILINGUAL_RECOGNITION, *NEURAL_PROFILES)) != (numeric_recognizer is not None)
+                or (recognition_profile in NEURAL_PROFILES) != (neural_recognizer is not None)):
+            raise ValueError("Unsupported recognition profile")
         self.detector, self.recognizer = detector, recognizer
+        self.numeric_recognizer = numeric_recognizer
+        self.neural_recognizer = neural_recognizer
         self.sorter, self.cropper = sorter, cropper
+        self.recognition_profile = recognition_profile
 
-    def predict(self, pixels, *, deadline: float):
+    def predict(self, pixels, *, deadline: float, canonical_pixels=None, metadata=None):
         _check_deadline(deadline)
+        high_resolution = self.recognition_profile != LEGACY_RECOGNITION
+        if high_resolution and (canonical_pixels is None or metadata is None):
+            raise OcrError("OUTPUT_INVALID", "Canonical recognition needs prepared source pixels")
         for detected in self.detector.predict(pixels):
             _check_deadline(deadline)
             polygons = detected["dt_polys"]
@@ -194,9 +259,31 @@ class _PaddleTessPredictor:
             total_chars = 0
             for polygon in polygons:
                 _check_deadline(deadline)
-                crop = self.cropper(pixels, [polygon])[0]
+                if high_resolution:
+                    quad = _canonical_quad(polygon, metadata)
+                    if quad is None:
+                        raise OcrError("OUTPUT_INVALID", "Canonical recognition requires verified geometry")
+                    canonical_polygon = np.asarray([
+                        [x * metadata.canonical.width, y * metadata.canonical.height] for x, y in quad
+                    ], dtype=np.float32)
+                    # Bound the canonical envelope before the vendor allocates its minimum-area warp.
+                    span = np.ptp(canonical_polygon.astype(np.float64), axis=0)
+                    envelope_width, envelope_height = (math.ceil(float(value)) + 2 for value in span)
+                    if 4 * envelope_width * envelope_height > MAX_RECOGNITION_PIXELS:
+                        raise OcrError("PROFILE_EXCEEDED", "Canonical crop envelope exceeds pixel budget")
+                    crop = self.cropper(canonical_pixels, [canonical_polygon])[0]
+                    height, width = crop.shape[:2]
+                    if (2 * width + 20) * (2 * height + 20) > MAX_RECOGNITION_PIXELS:
+                        raise OcrError("PROFILE_EXCEEDED", "Recognition crop exceeds pixel budget")
+                else:
+                    crop = self.cropper(pixels, [polygon])[0]
                 _check_deadline(deadline)
-                with Image.fromarray(np.ascontiguousarray(crop[:, :, ::-1])) as image:
+                with ExitStack() as images:
+                    image = images.enter_context(Image.fromarray(np.ascontiguousarray(crop[:, :, ::-1])))
+                    observed_crop = image
+                    if high_resolution:
+                        scaled = images.enter_context(image.resize((image.width * 2, image.height * 2), Image.Resampling.LANCZOS))
+                        image = images.enter_context(ImageOps.expand(scaled, border=10, fill="white"))
                     try:
                         _check_deadline(deadline)
                         self.recognizer.SetImage(image)
@@ -206,6 +293,30 @@ class _PaddleTessPredictor:
                         score = self.recognizer.MeanTextConf() / 100.0
                     finally:
                         self.recognizer.Clear()
+                    lexical_class = _recognition_class(text) if self.numeric_recognizer is not None else None
+                    if lexical_class is not None:
+                        try:
+                            _check_deadline(deadline)
+                            self.numeric_recognizer.SetImage(image)
+                            _check_deadline(deadline)
+                            candidate = self.numeric_recognizer.GetUTF8Text().strip()
+                            _check_deadline(deadline)
+                            candidate_score = self.numeric_recognizer.MeanTextConf() / 100.0
+                            if _recognition_class(candidate) == lexical_class:
+                                text, score = candidate, candidate_score
+                        finally:
+                            self.numeric_recognizer.Clear()
+                    if self.neural_recognizer is not None:
+                        from vietdoc.pipeline.ocr.neural_runtime import choose_observation
+                        _check_deadline(deadline)
+                        try:
+                            neural = self.neural_recognizer.recognize(observed_crop, deadline=deadline)
+                        except TimeoutError as exc:
+                            raise OcrError("COMPUTE_TIMEOUT", "Neural OCR budget has expired") from exc
+                        text = choose_observation(text, neural,
+                            preserve_fragments=self.recognition_profile == NEURAL_FRAGMENT_RECOGNITION)
+                        score = None
+                        _check_deadline(deadline)
                 total_chars += len(text)
                 if total_chars > MAX_TEXT_CHARS:
                     raise OcrError("OUTPUT_INVALID", "OCR text exceeds output cap")
@@ -215,11 +326,19 @@ class _PaddleTessPredictor:
             yield {"rec_texts": texts, "rec_polys": polygons, "rec_scores": scores}
 
     def close(self):
-        self.recognizer.End()
-        self.detector = None
+        try:
+            self.recognizer.End()
+        finally:
+            try:
+                if self.numeric_recognizer is not None:
+                    self.numeric_recognizer.End()
+            finally:
+                if self.neural_recognizer is not None:
+                    self.neural_recognizer.close()
+                self.detector = None
 
 
-def _build_predictor(root: Path):
+def _build_predictor(root: Path, *, recognition_profile=LEGACY_RECOGNITION):
     if os.environ.get("PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK", "").lower() != "true":
         raise OcrError("MODEL_LOAD_FAILED", "Disable Paddle model source checks before loading local models")
     from paddleocr import TextDetection
@@ -230,27 +349,51 @@ def _build_predictor(root: Path):
         raise OcrError("MANIFEST_UNAVAILABLE", "Native Tesseract version does not match pinned runtime")
     detector = TextDetection(
         model_name="PP-OCRv5_mobile_det", model_dir=str(root / "PP-OCRv5_mobile_det_infer"),
-        limit_side_len=960, limit_type="max", device="cpu", cpu_threads=4, enable_mkldnn=False,
+        limit_side_len=1920 if recognition_profile in NEURAL_PROFILES else 960,
+        limit_type="max", device="cpu", cpu_threads=4, enable_mkldnn=False,
     )
-    recognizer = tesserocr.PyTessBaseAPI(
-        path=str(root / "tessdata-vie_infer"), lang="vie",
-        psm=tesserocr.PSM.SINGLE_LINE, oem=tesserocr.OEM.LSTM_ONLY,
-    )
-    return _PaddleTessPredictor(detector, recognizer, _sort_polygons, CropByPolys("quad"))
+    with ExitStack() as resources:
+        recognizer = tesserocr.PyTessBaseAPI(
+            path=str(root / "tessdata-vie_infer"), lang="vie",
+            psm=tesserocr.PSM.SINGLE_LINE, oem=tesserocr.OEM.LSTM_ONLY,
+        )
+        resources.callback(recognizer.End)
+        numeric = None
+        if recognition_profile in (BILINGUAL_RECOGNITION, *NEURAL_PROFILES):
+            numeric = tesserocr.PyTessBaseAPI(
+                path=str(root / "tessdata-vie-eng_infer"), lang="vie+eng",
+                psm=tesserocr.PSM.SINGLE_LINE, oem=tesserocr.OEM.LSTM_ONLY,
+            )
+            resources.callback(numeric.End)
+        neural = None
+        if recognition_profile in NEURAL_PROFILES:
+            from vietdoc.pipeline.ocr.neural_runtime import NeuralLineRecognizer
+            expected = model_specs(recognition_profile)["neural-vietocr"]["files"]["model.pth"]
+            neural = NeuralLineRecognizer(root / "neural-vietocr_infer/model.pth", checkpoint_sha256=expected)
+            resources.callback(neural.close)
+        predictor = _PaddleTessPredictor(detector, recognizer, _sort_polygons, CropByPolys("quad"),
+                                         recognition_profile=recognition_profile, numeric_recognizer=numeric,
+                                         neural_recognizer=neural)
+        resources.pop_all()
+        return predictor
 
 
 class VietnameseOcrEngine:
-    """One reusable CPU engine/slot. AI-2 owns service readiness/deadline isolation.
+    """One reusable engine/slot; optional profile 5 uses CUDA for recognition.
 
     A running native call retains its slot until it really returns. The budget is
     cooperative between native calls/regions; this is not hard cancellation.
     """
 
-    def __init__(self, model_root: Path, *, artifact_version: int = 1):
+    def __init__(self, model_root: Path, *, artifact_version: int = 1, recognition_profile=LEGACY_RECOGNITION):
         # v2 is an explicit consumer opt-in until the fixture migration is accepted.
         if type(artifact_version) is not int or artifact_version not in (1, 2):
             raise ValueError("Unsupported OCR artifact version")
+        if (recognition_profile not in RECOGNITION_PROFILES
+                or recognition_profile != LEGACY_RECOGNITION and artifact_version != 2):
+            raise ValueError("Unsupported OCR recognition/artifact combination")
         self.artifact_version = artifact_version
+        self.recognition_profile = recognition_profile
         self.model_root = Path(model_root).resolve()
         self._predictor = None
         self._slot = Lock()
@@ -271,9 +414,15 @@ class VietnameseOcrEngine:
             for package, expected in RUNTIME_VERSIONS.items():
                 if version(package) != expected:
                     raise OcrError("MANIFEST_UNAVAILABLE", "OCR runtime version does not match pinned manifest")
-            for name, spec in MODELS.items():
+            for name, spec in model_specs(self.recognition_profile).items():
                 _verify_model(self.model_root / (name + "_infer"), spec)
-            self._predictor = _build_predictor(self.model_root)
+            if self.recognition_profile in NEURAL_PROFILES:
+                from vietdoc.pipeline.ocr.neural_runtime import verified_runtime, PackageNotFoundError
+                try:
+                    verified_runtime()
+                except (ValueError, PackageNotFoundError) as exc:
+                    raise OcrError("MANIFEST_UNAVAILABLE", "Pinned neural runtime is unavailable") from exc
+            self._predictor = _build_predictor(self.model_root, recognition_profile=self.recognition_profile)
             self.load_seconds = time.monotonic() - started
             return self
         except OcrError:
@@ -302,7 +451,12 @@ class VietnameseOcrEngine:
             pixels = np.ascontiguousarray(np.asarray(loaded.processed)[:, :, ::-1])
             try:
                 _check_deadline(deadline)
-                outputs = iter(self._predictor.predict(pixels, deadline=deadline))
+                arguments = {}
+                if self.recognition_profile != LEGACY_RECOGNITION:
+                    arguments = dict(canonical_pixels=np.ascontiguousarray(np.asarray(loaded.canonical)[:, :, ::-1]),
+                                     metadata=metadata)
+                    _check_deadline(deadline)
+                outputs = iter(self._predictor.predict(pixels, deadline=deadline, **arguments))
                 missing = object()
                 result = next(outputs, missing)
                 _check_deadline(deadline)
@@ -317,7 +471,14 @@ class VietnameseOcrEngine:
             finally:
                 self.last_inference_seconds = time.monotonic() - started
             try:
-                page = _to_page(result, metadata, artifact_version=self.artifact_version)
+                ocr_version = OCR_VERSION if self.recognition_profile == LEGACY_RECOGNITION else (
+                    OCR_VERSION + ";recognition=" + self.recognition_profile)
+                if self.recognition_profile in NEURAL_PROFILES:
+                    revision = 5 if self.recognition_profile == NEURAL_RECOGNITION else 6
+                    ocr_version = ocr_version.replace("cpu4.cooperative.v4", f"cpu4+cuda0.cooperative.v{revision}")
+                    selected = model_specs(self.recognition_profile)["neural-vietocr"]["files"]["model.pth"]
+                    ocr_version += ";detector=max1920;neural=" + selected + ";runtime=" + RUNTIME_WHEEL_SHA256
+                page = _to_page(result, metadata, artifact_version=self.artifact_version, ocr_version=ocr_version)
             except (ValueError, KeyError, TypeError, OverflowError) as exc:
                 raise OcrError("OUTPUT_INVALID", "OCR output violates the page contract") from exc
             _check_deadline(deadline)
@@ -370,12 +531,15 @@ def main() -> int:
     parser.add_argument("--processed-long-edge", type=int, default=2000)
     parser.add_argument("--artifact-version", type=int, choices=(1, 2), default=1,
                         help="Explicit opt-in to proposed v2 partial/unreadable artifacts")
+    parser.add_argument("--recognition-profile", choices=RECOGNITION_PROFILES,
+                        default=LEGACY_RECOGNITION)
     parser.add_argument("--transcript", type=Path, help="Optional UTF-8 reference; never used by OCR")
     args = parser.parse_args()
-    engine = VietnameseOcrEngine(args.model_root, artifact_version=args.artifact_version)
+    engine = VietnameseOcrEngine(args.model_root, artifact_version=args.artifact_version,
+                                recognition_profile=args.recognition_profile)
     try:
         if args.download:
-            provision_models(args.model_root)
+            provision_models(args.model_root, recognition_profile=args.recognition_profile)
         if args.input is None:
             if args.download:
                 return 0
@@ -400,7 +564,7 @@ def main() -> int:
             (args.output_dir / "preview.html").write_text(render_preview(loaded.canonical, page, transcript=reference), encoding="utf-8")
             summary = {
                 "ocr_stage_version": OCR_STAGE_VERSION,
-                "ocr_version": OCR_VERSION, "input_sha256": loaded.input_sha256,
+                "ocr_version": page.ocr_version, "input_sha256": loaded.input_sha256,
                 "prepared": loaded.metadata.to_dict(), "load_seconds": engine.load_seconds,
                 "inference_seconds": engine.last_inference_seconds,
                 "score_method": "Tesseract MeanTextConf (0..100) / 100; not field correctness",

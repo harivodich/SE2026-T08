@@ -68,6 +68,69 @@ class ExposureTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'invalid exposure hash'):
             exposure.check([self.ledger], [sample])
 
+    def test_opened_holdout_layout_cannot_be_reused_under_a_new_family_name(self):
+        from vietdoc.data.generator.holdout_rendering import catalog
+
+        for layout in catalog()+catalog(layout_revision=2)+catalog(layout_revision=3):
+            with self.subTest(family=layout['family_id']):
+                known = deepcopy(self.ledger)
+                known['entries'][0]['family_id'] = layout['family_id']
+                sample = self.candidate()
+                sample['document_type'] = layout['document_type']
+                renamed = dict(layout, family_id=sample['family_id'], source_group=sample['source_group'])
+                with self.assertRaisesRegex(ValueError, 'exposed layout structure'):
+                    exposure.check([known], [sample], layouts={sample['family_id']: renamed})
+
+    def test_verified_fully_masked_gold_alias_does_not_hide_source_exposure(self):
+        known = deepcopy(self.ledger)
+        known['entries'][0].update(content_sha256='e'*64, source_gold_sha256='f'*64)
+        sample = self.candidate()
+        sample.update(quality='unreadable', label_statuses={'obscured': 5, 'absent': 1})
+        sample['assets']['gold.json']['sha256'] = known['entries'][0]['gold_sha256']
+        with self.assertRaisesRegex(ValueError, 'exposed candidate'):
+            exposure.check([known], [sample])
+        result = exposure.check([known], [sample], masked_gold_ids={sample['sample_id']})
+        self.assertEqual(result['masked_annotation_hash_aliases'], [dict(sample_id=sample['sample_id'],
+            gold_sha256=known['entries'][0]['gold_sha256'], ledger_references=[known['reference']])])
+        self.assertEqual(result['status'], 'no_known_source_exposure_overlap')
+        for key in ('png_sha256', 'source_gold_sha256', 'content_sha256', 'family_id'):
+            changed = deepcopy(sample)
+            if key == 'png_sha256':
+                changed['assets']['png']['sha256'] = known['entries'][0][key]
+            else:
+                changed[key] = known['entries'][0][key]
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'exposed candidate'):
+                exposure.check([known], [changed], masked_gold_ids={sample['sample_id']})
+        for changes in (dict(quality='clean'), dict(label_statuses={'present': 1, 'obscured': 5}),
+                        dict(source_gold_sha256=None), dict(content_sha256=None),
+                        dict(label_statuses={'obscured': 5, 'unlabeled': 1}), dict(label_statuses={'absent': 6})):
+            with self.subTest(changes=changes), self.assertRaisesRegex(ValueError, 'exposed candidate'):
+                exposure.check([known], [dict(sample, **changes)], masked_gold_ids={sample['sample_id']})
+
+    def test_verified_crop_with_no_visible_labels_can_share_empty_gold_only(self):
+        known = deepcopy(self.ledger)
+        known['entries'][0].update(content_sha256='e'*64, source_gold_sha256='f'*64)
+        sample = self.candidate()
+        sample.update(quality='content-loss', label_statuses={'obscured': 3, 'absent': 2})
+        sample['assets']['gold.json']['sha256'] = known['entries'][0]['gold_sha256']
+        proof = {sample['sample_id']}
+        with self.assertRaisesRegex(ValueError, 'exposed candidate'):
+            exposure.check([known], [sample])
+        result = exposure.check([known], [sample], masked_gold_ids=proof)
+        self.assertEqual(result['status'], 'no_known_source_exposure_overlap')
+        for statuses in ({'present': 1, 'obscured': 2, 'absent': 2},
+                         {'unlabeled': 1, 'obscured': 3, 'absent': 1}):
+            with self.subTest(statuses=statuses), self.assertRaisesRegex(ValueError, 'exposed candidate'):
+                exposure.check([known], [dict(sample, label_statuses=statuses)], masked_gold_ids=proof)
+        for key in ('png_sha256', 'source_gold_sha256', 'content_sha256', 'family_id'):
+            leaked = deepcopy(sample)
+            if key == 'png_sha256':
+                leaked['assets']['png']['sha256'] = known['entries'][0][key]
+            else:
+                leaked[key] = known['entries'][0][key]
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'exposed candidate'):
+                exposure.check([known], [leaked], masked_gold_ids=proof)
+
     def test_layout_copies_rejected_even_with_new_lineage_and_cosmetics(self):
         sample = dict(self.candidate(), document_type='receipt')
         layout = dict(document_type='receipt', source_group=sample['source_group'],

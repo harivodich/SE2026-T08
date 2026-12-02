@@ -1,15 +1,17 @@
 """Opt-in strict local Qwen consumer. Loading does not imply quality acceptance."""
 import hashlib
 import json
+import logging
 
-from vietdoc.ml.model_loading import QwenLoader
+from vietdoc.ml.model_loading import GREEDY_DECODING, SCHEMA_DECODING, QwenLoader
 from vietdoc.ml.qwen_config import load_config
 from vietdoc.ml.qwen_inference import QwenInference
 from vietdoc.pipeline.extraction.baseline import BaselineResult
 from vietdoc.pipeline.service import ComputeFailure
 
 VERSION = "qwen3-strict-local.v3"
-NORMALIZER_VERSION = "schema-canonical-decimal-preserved.v1"
+SCHEMA_VERSION = "qwen3-schema-guided-local.v1"
+NORMALIZER_VERSION = "schema-canonical-header-ocr-recovery.v5"
 
 
 def _sha(path):
@@ -22,12 +24,19 @@ class QwenComputeExtractor:
     normalizer_version = NORMALIZER_VERSION
 
     def __init__(self, release, *, config, snapshot, config_sha256,
-                 snapshot_manifest_sha256, run_dir=None, run_manifest_sha256=None):
+                 snapshot_manifest_sha256, run_dir=None, run_manifest_sha256=None,
+                 decoding_profile=GREEDY_DECODING):
+        if decoding_profile not in (GREEDY_DECODING, SCHEMA_DECODING):
+            raise ValueError("Unsupported decoding profile")
         self.release, self.config_path, self.snapshot = release, config, snapshot
+        self.decoding_profile = decoding_profile
+        self.version = SCHEMA_VERSION if decoding_profile == SCHEMA_DECODING else VERSION
         self.run_dir = run_dir
         self.pins = {"config_sha256": config_sha256,
                          "snapshot_manifest_sha256": snapshot_manifest_sha256,
                          "run_manifest_sha256": run_manifest_sha256}
+        if decoding_profile == SCHEMA_DECODING:
+            self.pins['decoding_profile'] = decoding_profile
         self.loader = None
 
     def _verify_selection(self):
@@ -77,7 +86,8 @@ class QwenComputeExtractor:
             config = load_config(self.config_path)
             if self.run_dir is not None:
                 self._verify_adapter(config)
-            loader = QwenLoader(config, self.snapshot)
+            loader = QwenLoader(config, self.snapshot) if self.decoding_profile == GREEDY_DECODING else (
+                QwenLoader(config, self.snapshot, decoding_profile=self.decoding_profile))
             loader.load()
             if self.run_dir is not None:
                 self._verify_adapter(config)
@@ -106,6 +116,8 @@ class QwenComputeExtractor:
         result = QwenInference(self.loader).run(page, prepared, request["ocr_provenance"],
                                               request["document_type"], deadline=deadline)
         if result.error:
+            logging.getLogger('vietdoc.ai_service').warning('model_inference_rejected', extra={
+                'code': result.error, 'stage': result.stage, 'attempt_id': request.get('attempt_id')})
             code = {"TIMEOUT": "COMPUTE_TIMEOUT", "OOM": "MODEL_OOM",
                     "MODEL_BUSY": "AI_BUSY", "MODEL_NOT_READY": "AI_NOT_READY"}.get(
                         result.error, "OUTPUT_INVALID")

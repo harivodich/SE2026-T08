@@ -12,6 +12,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.*;
 import javax.sql.DataSource;
+import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.FlywayException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -213,6 +215,78 @@ class PostgresJobIT {
       for (int i = 0; i < values.length; i++) statement.setString(i + 1, values[i]);
       SQLException error = assertThrows(SQLException.class, statement::executeUpdate);
       assertEquals(expected, error.getSQLState());
+    }
+  }
+
+  @Test
+  void populatedV2UpgradePreservesDataAndRejectsInvalidLegacyRows() throws Exception {
+    for (boolean invalidLegacyVersion : new boolean[] {false, true}) {
+      String schema = "upgrade_" + Store.id().replace("-", "");
+      Flyway old = Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema)
+          .target("2").load();
+      try {
+        old.migrate();
+        try (var connection = java.sql.DriverManager.getConnection(required("VIETDOC_PG_TEST_URL"),
+            required("VIETDOC_PG_TEST_USER"), required("VIETDOC_PG_TEST_PASSWORD")); var sql = connection.createStatement()) {
+          sql.execute("set search_path to " + schema);
+          sql.execute("insert into app_users values ('u','legacy','hash',now())");
+          sql.execute("insert into documents values ('d','u','legacy.png','receipt','image/png',"
+              + "repeat('a',64),1,10,10,now()," + (invalidLegacyVersion ? 0 : 1)
+              + ",null,null,'upload')");
+          sql.execute("insert into jobs (id,document_id,state,stage,created_at,updated_at,deadline,"
+              + "attempts,request_key,pipeline_manifest,mode,result_run_id,attempt_id) values "
+              + "('j','d','SUCCEEDED','complete',now(),now(),now(),1,'key','legacy','demo','r','a')");
+          sql.execute("insert into extraction_runs values ('r','j','d','{}',now(),"
+              + "'canonical.png',repeat('b',64),10,10)");
+          sql.execute("insert into revisions (id,document_id,run_id,payload_json,metadata_json,"
+              + "issues_json,row_ids_json,origin,actor_id,reason,created_at) values "
+              + "('v','d','r','{}','{}','[]','[]','extract','u','legacy',now())");
+          sql.execute("update documents set head_revision_id='v' where id='d'");
+          sql.execute("insert into export_artifacts values "
+              + "('e','d','v',1,'{}',repeat('c',64),now())");
+        }
+        Flyway current = Flyway.configure().dataSource(dataSource).schemas(schema)
+            .defaultSchema(schema).load();
+        if (invalidLegacyVersion) {
+          assertThrows(FlywayException.class, current::migrate);
+          try (var connection = java.sql.DriverManager.getConnection(required("VIETDOC_PG_TEST_URL"),
+            required("VIETDOC_PG_TEST_USER"), required("VIETDOC_PG_TEST_PASSWORD")); var sql = connection.createStatement()) {
+            sql.execute("set search_path to " + schema);
+            try (var result = sql.executeQuery("select version from flyway_schema_history "
+                + "where success=true order by installed_rank desc limit 1")) {
+              assertTrue(result.next());
+              assertEquals("2", result.getString(1));
+            }
+            // Repair the bad source row explicitly; never discard existing documents.
+            sql.execute("update documents set version=1 where id='d'");
+          }
+        }
+        current.migrate();
+        try (var connection = java.sql.DriverManager.getConnection(required("VIETDOC_PG_TEST_URL"),
+            required("VIETDOC_PG_TEST_USER"), required("VIETDOC_PG_TEST_PASSWORD")); var sql = connection.createStatement()) {
+          sql.execute("set search_path to " + schema);
+          try (var result = sql.executeQuery("select d.head_revision_id,r.canonical_key,j.attempt_id,"
+              + "e.body_json from documents d join extraction_runs r on r.document_id=d.id "
+              + "join jobs j on j.id=r.job_id join export_artifacts e on e.document_id=d.id")) {
+            assertTrue(result.next());
+            assertEquals("v", result.getString(1));
+            assertEquals("canonical.png", result.getString(2));
+            assertEquals("a", result.getString(3));
+            assertEquals("{}", result.getString(4));
+            assertFalse(result.next());
+          }
+          assertThrows(SQLException.class, () -> sql.execute("update documents set version=0"));
+          try (var result = sql.executeQuery("select count(*) from review_mutation_receipts")) {
+            assertTrue(result.next());
+            assertEquals(0, result.getInt(1));
+          }
+        }
+      } finally {
+        try (var connection = java.sql.DriverManager.getConnection(required("VIETDOC_PG_TEST_URL"),
+            required("VIETDOC_PG_TEST_USER"), required("VIETDOC_PG_TEST_PASSWORD")); var sql = connection.createStatement()) {
+          sql.execute("drop schema if exists " + schema + " cascade");
+        }
+      }
     }
   }
 

@@ -24,7 +24,38 @@ CI scripts chỉ được COPY vào test stage. Data render tests chạy riêng 
 theo [Data README](../src/vietdoc/data/generator/README.md), không đưa pins
 Pillow/jsonschema của renderer vào AI image.
 
-CLI factory đã có concrete OCR/B0 pipeline. Minimal runtime image chỉ cài serve, chưa chứa native OCR deps/model release; thiếu cấu hình vẫn trả `503 AI_NOT_READY`. Chọn verified profile bằng `VIETDOC_PIPELINE_MANIFEST_ID`; native runtime/env và Java acceptance còn chờ theo [handoff W1–W4](../docs/team/AI-2/2026-11-16-w1-w4-handoff.md). Docker healthcheck chỉ dùng `/health/live`; fixture Linux test image không là native OCR evidence.
+CLI factory đã có OCR/B0 pipeline. Image `runtime` tối thiểu chỉ cài serve, chưa chứa
+native OCR deps/model release; thiếu cấu hình vẫn trả `503 AI_NOT_READY`. Chọn profile
+đã kiểm bằng `VIETDOC_PIPELINE_MANIFEST_ID`. Native OCR/Qwen và Java/PostgreSQL/browser
+đã có [bằng chứng chạy thật](../docs/reviews/v1-development-report.md); Docker
+healthcheck `/health/live` và fixture test image không thay thế bằng chứng đó.
+
+### Native OCR và Qwen: target riêng
+
+`docker build -f infra/ai-service.Dockerfile --target native -t vietdoc-ai-native:dev .`
+cài các dependency native đã pin và runtime VietOCR từ 21 file upstream được kiểm
+SHA-256/Git blob trước khi đóng wheel. Build không tải model; serving không tải
+source hay weights. Target mặc định `runtime` vẫn là CPU tối thiểu.
+
+Profile 6 và profile 7 cần release OCR đã kiểm hash, checkpoint và wheel runtime
+đúng manifest. Profile 7 giữ các mảnh tiêu đề được OCR quan sát nguyên văn; candidate
+R3 hiện vẫn ở DEV, chưa được nhận V1. Chạy Qwen bằng `scripts/serve_compute_candidate.py --extractor
+qwen-local --ocr-artifact-version 2` với các cặp đường dẫn/hash config, snapshot và
+adapter như CLI `--help`; schema decoding cần `--decoding-profile
+xgrammar-json-schema.v1`. Mount riêng release, snapshot, adapter và config ở chế độ
+read-only; token bằng file secret, attempt storage writable. Không mount cả thư mục
+training/evaluation/gold. GPU runtime phải có CUDA phù hợp; chỉ expose compute trong
+mạng private hoặc loopback. `/health/live` không thay thế `/health/ready`.
+
+Target này cần được build và chạy nghiệm thu trên Docker được cấp quyền trước khi
+coi là image release. Kiểm source, wheel và Python native thành công không chứng minh
+container đã hoạt động.
+
+Target `native` đặt mặc định `--ocr-artifact-version 2`; phải chọn rõ extractor,
+release và các pin tương ứng. CLI dùng trực tiếp vẫn mặc định B0/artifact v1 để
+giữ tương thích lịch sử. Profile canonical yêu cầu consumer v2; không bỏ đối số
+version hoặc tự hạ artifact v2 xuống v1. Cấu hình và weights mới chưa tự kích hoạt
+production. Phép kiểm native trên host không chứng minh CUDA hoạt động trong container.
 
 Chạy trên Windows (PowerShell, từ repo root, Docker Desktop đang chạy):
 
@@ -52,7 +83,13 @@ Model/checkpoint: mount `VIETDOC_MODELS_DIR` (mặc định `artifacts/models`, 
 
 `ai-train` không có network để tránh tải model ngầm. Dùng `model-download` được cấp quyền riêng để provision; giữ `network_mode: none` cho training, không bật mạng để tải ngầm trong train process. Base `/models` read-only; checkpoints ghi ở `/checkpoints`, cache tạm tại `/tmp/huggingface`.
 
-GPU (NVIDIA, Docker Desktop + WSL2): `docker compose -f infra/compose.ai.yaml --profile gpu run --rm ai-train-gpu`. Image `vietdoc-ai-train:cu126` (~11 GB) dùng torch `cu126` khớp driver 560.x; driver mới hơn có thể đặt `AI_TRAIN_TORCH_INDEX`. Đã kiểm trên RTX 4060 Laptop 8 GB: `cuda_available=true`, bf16 matmul+backward chạy. Chưa đo model thật, chưa có code training. Service inference vẫn CPU.
+GPU (NVIDIA, Docker Desktop + WSL2): `docker compose -f infra/compose.ai.yaml --profile gpu run --rm ai-train-gpu`.
+`AI_TRAIN_TORCH_INDEX` chọn wheel CPU hoặc CUDA theo Dockerfile; cần kiểm tương thích
+driver và khả năng chạy CUDA trên máy đích. Probe RTX 4060 Laptop 8 GB trước đây chỉ
+kiểm `cuda_available` và bf16 matmul/backward, không là nghiệm thu model. Code
+training hiện ở `src/vietdoc/ml/training_g0.py`; Qwen/LoRA và OCR đã chạy thật trên
+Linux/RTX 3060 12 GB theo [báo cáo DEV](../docs/reviews/v1-development-report.md).
+Không suy rộng kết quả host sang Compose/GPU container hoặc máy RAM 16 GB.
 
 Logs: JSON lines ra stdout (`ts/level/logger/event` + IDs/status/code/duration), không ghi document text, payload hay token; Docker `json-file` xoay vòng 3×10 MB.
 
@@ -237,7 +274,7 @@ download thực và hash thực, không lấy fictional bind-mount smoke làm mo
 `infra/qwen-inference.Dockerfile` dùng image riêng `vietdoc-qwen-inference:m12-cu126`;
 không cài hoặc sửa `.venv`, không chứa model weights/OCR runtime/credentials. Giữ
 Torch2.14.1, Transformers5.20.2, safetensors0.8.0 và contract pins hiện có;
-PyYAML6.0.3 dùng cho CLI config trong image và extra `test` để kiểm runtime YAML thật. Build cần mạng để lấy packages, runtime
+PyYAML6.0.2 dùng cho CLI config trong image và extra `test` để kiểm runtime YAML thật. Build cần mạng để lấy packages, runtime
 mặc định offline. Không thay B0/service production profile.
 
 ```powershell

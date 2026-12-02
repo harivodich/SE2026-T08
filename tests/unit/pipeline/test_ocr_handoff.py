@@ -330,6 +330,18 @@ class HandoffTest(unittest.TestCase):
                                              "failed": 0, "not_run": 0})
         self.assertEqual([sample["sample_id"] for sample in report["samples"]], [names[-1]])
 
+    def test_training_expansion_limit_is_explicit_and_bounded(self):
+        names = [f"sample-{index:04d}" for index in range(201)]
+        manifest = self.manifest([self.sample(name, self.data) for name in names])
+        selected = handoff._prepare_manifest(self.root, manifest, sample_ids=[names[0]],
+                                              max_manifest_samples=1000)
+        self.assertEqual(len(selected[2]), 1)
+        with self.assertRaises(ValueError):
+            handoff._prepare_manifest(self.root, manifest, max_manifest_samples=1001)
+        with self.assertRaises(ValueError):
+            handoff._prepare_manifest(self.root, manifest)
+        self.engine.recognize.assert_not_called()
+
     def test_large_manifest_remains_rejected_without_explicit_limit(self):
         names = [f"sample-{index:02d}" for index in range(21)]
         manifest = self.manifest([self.sample(name, self.data) for name in names])

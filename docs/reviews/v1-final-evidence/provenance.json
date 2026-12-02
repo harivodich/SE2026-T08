@@ -1,0 +1,37 @@
+{
+  "full_quality_report_sha256": "108ffe0d85d14b0585d108149709921812c9b3d97d0d374e5601bed5a8921220",
+  "summary_sha256": "1e3de0b24dd683bf933b85a1bc624c7321930e71db78d54ece1d626b471b9fdc",
+  "omitted": [
+    "raw gold values",
+    "raw predictions",
+    "correctness_labels",
+    "table_evidence_samples",
+    "error contents"
+  ],
+  "frozen_final_replay": {
+    "archive": "VietDoc-V1-frozen-final-replay.tar.gz",
+    "archive_sha256": "e76f0341ab8377c7f43487409f47ec4a954317b0c666ae0f41a5a0a5428abdfa",
+    "archive_size_bytes": 702761021,
+    "manifest_sha256": "e1bd1852abe402f58071c7ae8382b105768ced8651048eaff490d97cc3509c83",
+    "files": 8089,
+    "payload_bytes": 846785674,
+    "seconds": 12.472874906961806
+  },
+  "runtime_kit": {
+    "archive": "VietDoc-V1-candidate-runtime-kit.tar.gz",
+    "archive_sha256": "731a99a4a814f06e26c5dfea1e3049ad4bcad7fc8833cd0742d96560e086af33",
+    "archive_size_bytes": 3310502628,
+    "manifest_sha256": "b61444207c9a6c75d9687c651ca93d9a6740229949fda21d71dba881f9332315",
+    "files": 31,
+    "seconds": 69.36467201303458
+  },
+  "training_dev_kit": {
+    "archive": "VietDoc-V1-training-dev-replay.tar.gz",
+    "archive_sha256": "53e57043b7cb5c7fb9463ad95e1839a2967c5932490cfd2f077f33b84ad8f962",
+    "archive_size_bytes": 1090298442,
+    "manifest_sha256": "aef111f61206021a16b4dd4947faf4a54d2cc58f43130956c8792543f10d0610",
+    "files": 7298,
+    "payload_bytes": 1260680003,
+    "seconds": 18.498821952962317
+  }
+}

@@ -1,0 +1,23 @@
+# Kết quả final R2 — candidate V1
+
+**Đạt 8/10 ngưỡng final; chưa đạt nghiệm thu V1.** Candidate `v1-r2-neural-label-dev` được đo một lượt trên bộ mới đã khóa. Đây là kết quả chất lượng tự động, chưa phải quyền merge main hoặc deploy. [Final đầu chỉ đạt 4/10 ngưỡng](v1-final-report.md) được giữ nguyên, không thay bằng kết quả này.
+
+| Chỉ số | Receipt | Invoice | Ngưỡng mỗi loại |
+|---|---|---|---|
+| JSON gốc đúng schema | 100.00% (400/400); đạt | 100.00% (400/400); đạt | 98% |
+| Scalar hiện diện | 99.11% (1117/1127); đạt | 98.66% (2061/2089); đạt | 85% |
+| Tổng tiền | 100.00% (260/260); đạt | 98.00% (294/300); đạt | 95% |
+| Ô bảng đã ghép | 98.22% (8319/8470); đạt | 98.45% (8624/8760); đạt | 85% |
+| Dòng đúng đủ năm ô | 58.62% (1618/2760); chưa đạt | 61.34% (1693/2760); chưa đạt | 75% |
+
+200 chứng từ gốc thuộc bốn bố cục receipt-h03/h04 và invoice-h03/h04; mỗi bố cục 50 gốc, mỗi loại 100 gốc/400 biến thể. Mỗi gốc có clean/mild/crop/unreadable cùng split; 800 biến thể không phải 800 quan sát độc lập. Các mức 0/1/3/12/30 dòng đều có 40 gốc. Dữ liệu tổng hợp một trang, không chứng minh khái quát lên hóa đơn thật, nhiều trang hoặc chữ viết tay.
+
+Candidate model được khóa trước membership. Chủ repo duyệt sửa 40 crop không có dòng hàng trước inference, giữ nguyên gốc/seed: đúng 240 file tài sản thay đổi; các tài sản khác giữ bytes. Số scalar quan sát được của nhóm này tăng từ 147 lên 237. Đây là thay đổi điều kiện crop đã công bố, không gọi là benchmark bất biến. [Lát cắt 40 crop](v1-final-r2-evidence/zero-row-crop-recipe2.json) được báo riêng, không thay mười ngưỡng toàn bộ.
+
+Raw schema lấy từ chuỗi JSON gốc, giữ mọi lỗi trong mẫu số 400 mỗi loại. Scalar/tổng tiền chỉ chấm nhãn present; absent/obscured/unlabeled và false-fill được báo riêng. Exact-row cần đúng đủ năm ô và giữ dòng chưa ghép trong mẫu số. Matched-cell có điều kiện trên ô đã ghép, phải đọc cùng coverage/end-to-end và unmatched. [Số đếm](v1-final-r2-evidence/quality.json) và [mười gate](v1-final-r2-evidence/quality-gates.json) giữ tử số, mẫu số, support và accounting.
+
+QA nguồn, archive, thư mục nhận mới và frozen controls đều được kiểm trong môi trường renderer/font gốc trước khi chuyển lên Linux. Host chỉ chạy OCR/Qwen trên bytes đã pin; scorer địa phương chấm lại dự đoán lưu, không sinh lại, sửa gold, bỏ lỗi hoặc đổi ngưỡng. Protocol `5d3f169cd504535114880f26d2065d640230310ed77420b04908add2e9331078`, controls `4ccdcf893ec9a03d39f9f58d15aec67db3e987219a34aa1b0a58aab937e42b82`; predictions `6720686b917dc5346795a6892bdc14294ec80000a0570bfd9d43c43518fe15fb`, diagnostics `761b2fa6ff7f0fcf1b3b62103b573b541411372eeaadb063b2cfef08bd32b846`. Full quality report `8dfcd9d4d77b45908c191aa6e56a2f79f31150edae9a1c7c59049e41b38e9066`; bản JSON trong Git đã bỏ nội dung gold/raw predictions, provenance ghi rõ phép rút gọn.
+
+Source 25 sinh nguyên 800 dự đoán final; source 26 chỉ bổ sung nhận dạng v2 và thư mục tài sản ở ba file evaluator. Lỗi được tái hiện trước khi có điểm; 18 hàm còn lại và mọi công thức giữ nguyên, ba ca số non-final khớp bản cũ, oracle 32 mẫu v2 khớp 141 scalar/12 dòng. Protocol/controls cũ được giữ nguyên; phụ lục hậu inference, trước điểm đầu tiên ghi riêng hash cũ/mới, không gọi evaluator sửa lỗi là đã khóa trước generation. Nghiệm thu source 26 đã đạt Java/PostgreSQL/OCR/Qwen receipt/invoice, bảy bước browser cho từng loại, restart/replay và restore DB/storage. JAR tiền nghiệm thu `75079b…` được giữ nguyên trong prerequisites. Artifact Linux bàn giao `d5356dd66f6c0b25967b05cbad976e74c333987da2070422899e4a36cd791a6a` đã được chọn trước khi đọc điểm final, build lặp lại và nghiệm thu tích hợp mới trên fixture không thuộc final sau khi GPU final kết thúc. Cả 266 payload code/schema/asset/dependency trùng bytes; `pom.properties` khác xuống dòng CRLF/LF (cùng artifactId/groupId/version), metadata thời gian trong ZIP cũng khác do môi trường. Model/config/OCR và code inference không đổi; đúng ba file evaluator đọc v2 thay đổi và được pin riêng; không thay JAR lịch sử trong protocol hoặc giả hai SHA bằng nhau. Docker image source 25 `a4312e7cf35ab7360a93da6a3535ee648bbb27ab8f1110509d1e871660728f91` đạt build/import provider offline và pip check, private daemon/containerd đã dừng sạch. Chưa chạy GPU hoặc full-model inference trong container do thiếu NVIDIA container runtime. Chưa đo máy CPU/RAM16GB; không cam kết p95 toàn pipeline ≤5 giây.
+
+Confidence vẫn null/flags khi chưa có calibration độc lập. Người dùng phải kiểm và acknowledge cảnh báo, gồm vai trò cột do model suy luận khi mất header; không tự bổ sung ô/tọa độ không có evidence. Không dùng kết quả final này để chọn lại model rồi gọi cùng bộ là kiểm định độc lập.

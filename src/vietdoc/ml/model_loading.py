@@ -1,6 +1,7 @@
 """Explicit local verified Qwen lifecycle; never downloads or activates serving."""
 from contextlib import contextmanager
 from dataclasses import dataclass
+from importlib.metadata import version as package_version
 import hashlib
 import json
 import math
@@ -11,8 +12,38 @@ import time
 from types import SimpleNamespace
 
 from vietdoc.ml import model_provision
-from vietdoc.ml.ocr_adapter import build_prompt
+from vietdoc.ml.ocr_adapter import build_prompt, business_schema
 from vietdoc.ml.qwen_config import MLFailure, QwenConfig
+
+GREEDY_DECODING = 'greedy.v1'
+SCHEMA_DECODING = 'xgrammar-json-schema.v1'
+
+
+def _compile_schema_grammars(tokenizer, vocab_size, eos_ids, config):
+    """Warm an optional pinned decoder; strict output validation stays authoritative."""
+    try:
+        if package_version('xgrammar') != '0.2.9' or package_version('apache-tvm-ffi') != '0.1.11':
+            raise ValueError('Unverified decoder version')
+        import xgrammar as xgr
+        import torch
+        from xgrammar.contrib.hf import LogitsProcessor
+        info = xgr.TokenizerInfo.from_huggingface(tokenizer, vocab_size=vocab_size, stop_token_ids=list(eos_ids))
+        compiler = xgr.GrammarCompiler(info)
+        grammars = {kind: compiler.compile_json_schema(json.dumps(business_schema(config, kind)))
+                    for kind in ('receipt', 'invoice')}
+        # Exercise the native mask/JIT now: missing runtime headers must prevent readiness.
+        scores = torch.zeros((1, 32), device=config.device)
+        mask = xgr.allocate_token_bitmask(1, 32)
+        mask.fill_(0)
+        mask[0, 0] = 1
+        xgr.apply_token_bitmask_inplace(scores, mask.to(config.device))
+        if scores[0, 0].item() != 0 or not torch.isneginf(scores[0, 1:]).all().item():
+            raise ValueError('Decoder mask self-check failed')
+        return LogitsProcessor, grammars
+    except (MemoryError, MLFailure):
+        raise
+    except Exception:
+        raise MLFailure('DECODER_UNAVAILABLE', 'load') from None
 
 
 @dataclass(frozen=True)
@@ -32,7 +63,7 @@ def _runtime():
     return SimpleNamespace(torch=torch, tokenizer=transformers.AutoTokenizer,
         model=transformers.AutoModelForCausalLM, stopping_list=transformers.StoppingCriteriaList,
         generation_config=transformers.GenerationConfig,
-        versions={'torch':torch.__version__,'transformers':transformers.__version__})
+        versions={'torch':str(torch.__version__),'transformers':str(transformers.__version__)})
 
 
 def _host_memory():
@@ -92,8 +123,12 @@ class QwenLoader:
     owner changing manifests and bytes together. Timeout is cooperative at token
     boundaries; a blocking GPU kernel cannot be interrupted immediately.
     """
-    def __init__(self, config: QwenConfig, snapshot: Path, *, runtime_factory=None):
+    def __init__(self, config: QwenConfig, snapshot: Path, *, runtime_factory=None, decoding_profile=GREEDY_DECODING):
+        if decoding_profile not in (GREEDY_DECODING, SCHEMA_DECODING):
+            raise MLFailure('CONFIG_INVALID', 'config')
         self.config, self.snapshot = config, Path(snapshot).absolute()
+        self.decoding_profile = decoding_profile
+        self._grammar_factory, self._grammars = None, {}
         self._factory = runtime_factory or _runtime
         self._lock = threading.Lock()
         self.model = self.tokenizer = self.runtime = None
@@ -204,6 +239,9 @@ class QwenLoader:
                 self.model.eval()
                 if self.model.dtype != getattr(rt.torch,self.config.dtype) or str(self.model.device) != device:
                     raise MLFailure('MODEL_INCOMPATIBLE','load')
+                if self.decoding_profile == SCHEMA_DECODING:
+                    self._grammar_factory, self._grammars = _compile_schema_grammars(
+                        self.tokenizer, local['vocab_size'], eos_ids, self.config)
                 self.load_metrics = dict(cold_load_seconds=time.monotonic()-started,
                     available_host_ram_bytes=host_free,available_gpu_bytes=gpu_free,
                     **self._memory())
@@ -211,7 +249,10 @@ class QwenLoader:
                     config_sha256=self.config.config_sha256,schema_sha256=self.config.schema_sha256,
                     model_manifest_sha256=hashlib.sha256((self.snapshot/'manifest.json').read_bytes()).hexdigest(),
                     inventory_sha256=hashlib.sha256((self.snapshot/'inventory.json').read_bytes()).hexdigest(),
-                    versions=dict(rt.versions),device=device,dtype=self.config.dtype)
+                    versions=dict(rt.versions),device=device,dtype=self.config.dtype,
+                    decoding_profile=self.decoding_profile)
+                if self.decoding_profile == SCHEMA_DECODING:
+                    self.provenance['decoder_versions'] = {'xgrammar': '0.2.9', 'apache-tvm-ffi': '0.1.11'}
                 self.eos_token_ids = eos_ids
                 self.state = 'ready'
             except Exception as error:
@@ -236,6 +277,7 @@ class QwenLoader:
 
     def _release(self):
         self.model = self.tokenizer = None
+        self._grammar_factory, self._grammars = None, {}
         self.eos_token_ids = ()
         self.provenance = {}
         # Do not empty a shared process CUDA cache or promise immediate GPU release.
@@ -266,10 +308,16 @@ class QwenLoader:
                     max_new_tokens=self.config.max_new_tokens,use_cache=True,
                     eos_token_id=list(self.eos_token_ids),pad_token_id=self.tokenizer.pad_token_id,
                     return_dict_in_generate=False)
+                arguments = {}
+                if self._grammar_factory is not None:
+                    # Matchers are mutable; a fresh processor prevents state leaking between requests.
+                    arguments['logits_processor'] = [self._grammar_factory(self._grammars[document_type])]
+                _deadline(deadline)
                 with rt.torch.inference_mode():
                     self.generation_attempts += 1
                     output = self.model.generate(input_ids=ids,attention_mask=mask,
-                        generation_config=generation_config,stopping_criteria=rt.stopping_list([DeadlineStop()]))
+                        generation_config=generation_config,stopping_criteria=rt.stopping_list([DeadlineStop()]),
+                        **arguments)
                 _deadline(deadline)
                 tokens = output[0].tolist()
                 _deadline(deadline)

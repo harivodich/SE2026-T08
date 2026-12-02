@@ -18,12 +18,17 @@ ai1-ocr = [
     "paddleocr==3.3.2", "paddlex[ocr-core]==3.3.13", "paddlepaddle==3.3.1", "tesserocr==2.12.0",
     "opencv-contrib-python==4.10.0.84", "shapely==2.2.0", "pyclipper==1.4.0",
 ]
+# Profile 5 also needs the audited, offline-built vietdoc-vietocr-runtime wheel.
+# Keep CUDA/CPU wheel-source selection explicit; loading never installs packages.
+ai1-neural = ["torch==2.14.1", "torchvision==0.29.1", "einops==0.8.2", "PyYAML==6.0.2"]
 # Keep these validator pins aligned in contracts/serve/train. Explicit lists
 # also work during the Docker dependency layer, before application source exists.
 contracts = [
   "jsonschema==4.26.0",
   "referencing==0.37.0",
 ]
+# Optional, explicitly selected schema-guided Qwen decoding; never an implicit fallback.
+grammar = ["xgrammar==0.2.9", "apache-tvm-ffi==0.1.11"]
 # Private compute service (inference process, CPU-first).
 serve = [
   "jsonschema==4.26.0",
@@ -37,18 +42,18 @@ serve = [
 train = [
   "jsonschema==4.26.0",
   "referencing==0.37.0",
-  "PyYAML==6.0.3",
+  "PyYAML==6.0.2",
   "torch==2.14.1",
   "transformers==5.20.2",
   "peft==0.21.2",
   "accelerate==1.15.0",
   "safetensors==0.8.0",
-  "pillow==13.0.0",
+  "pillow==12.0.0",
 ]
 test = [
   "pytest==9.1.1",
   "httpx2==2.16.0",
-  "PyYAML==6.0.3",
+  "PyYAML==6.0.2",
   # Local, noneditable wheel smoke in the AI gate (same build pins as Data CI).
   "setuptools==75.8.0",
   "wheel==0.45.1",
@@ -59,6 +64,7 @@ data = [
 ]
 
 [tool.setuptools.package-data]
+"vietdoc.pipeline.ocr" = ["vietocr-source.json"]
 "vietdoc.data.generator" = ["fake-values.json", "d21.json", "d22.json", "d22-pilot-20261126.json"]
 
 [tool.setuptools.packages.find]

@@ -10,6 +10,7 @@ import gc
 import hashlib
 import json
 import logging
+import re
 import struct
 import sys
 import tempfile
@@ -29,11 +30,12 @@ from vietdoc.ml.training_dataset import (
 )
 from vietdoc.ml.training_g0 import G0TrainingConfig, verify_checkpoint
 from vietdoc.pipeline.extraction.baseline import BASELINE_VERSION, extract_baseline
+from vietdoc.pipeline.extraction.evidence_adapter import BoundEvidence
 from vietdoc.pipeline.extraction.ocr_input import snapshot_page
 from vietdoc.pipeline.extraction.output_parser import parse_model_output
 from vietdoc.pipeline.normalization import POLICY_VERSION
 
-VERSION = "vietdoc.offline-dev-comparison.v1"
+VERSION = "vietdoc.offline-dev-comparison.v2"
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -302,6 +304,7 @@ def infer_method(
     loader=None,
     timeout_seconds: float = 180,
     runtime_failure: str | None = None,
+    serving: bool = False,
 ) -> dict:
     """Record exactly one result per selected ID, including input/runtime failures."""
     records, diagnostics = [], []
@@ -330,12 +333,30 @@ def infer_method(
             page, prepared, provenance = (
                 value[k] for k in ("ocr", "prepared", "provenance")
             )
+            if serving:
+                from vietdoc.contracts.ocr import OcrPage, PreparedPage
+
+                page = page if isinstance(page, OcrPage) else OcrPage.from_dict(page)
+                prepared = prepared if isinstance(prepared, PreparedPage) else PreparedPage.from_dict(prepared)
+                page.validate_against(prepared)
             observed = snapshot_page(page, prepared)
+            strict = None
             if method == "B0":
-                result = extract_baseline(page, kind, prepared=prepared)
+                result = extract_baseline(page, kind, prepared=prepared,
+                                          evidence_matcher=BoundEvidence(page, prepared) if serving else None)
                 raw = json.dumps(result.payload, ensure_ascii=False, allow_nan=False)
                 finish = "stop"
                 detail["baseline_issues"] = result.issues
+            elif serving:
+                from vietdoc.ml.qwen_inference import QwenInference
+
+                strict = QwenInference(loader).run(page, prepared, provenance, kind,
+                                                  deadline=started + timeout_seconds)
+                if strict.raw_output is None:
+                    raise MLFailure(strict.error or "GENERATION_FAILED", strict.stage or "inference")
+                raw, finish = strict.raw_output, strict.finish_reason
+                detail.update(input_tokens=strict.input_tokens, output_tokens=strict.output_tokens,
+                              generation_seconds=strict.seconds, provenance=strict.provenance)
             else:
                 generated = loader.generate(
                     page, prepared, provenance, kind, deadline=started + timeout_seconds
@@ -350,7 +371,35 @@ def infer_method(
             normalized = normalize_output(raw, kind, cfg, finish_reason=finish)
             payload = normalized.pop("payload")
             detail.update(normalized, finish_reason=finish)
-            if detail["normalized_schema_valid"]:
+            if serving and strict is not None and strict.error:
+                record['error'] = strict.error
+            elif serving or detail["normalized_schema_valid"]:
+                if serving:
+                    if method == 'B0':
+                        payload = result.payload
+                        field_metadata = result.field_metadata
+                    else:
+                        from vietdoc.ml.qwen_evidence import verify
+
+                        payload, _, field_metadata, issues, _ = verify(json.loads(raw), page, prepared)
+                        detail['serving_issues'] = issues
+                    canonical_sha = provenance.get('canonical_sha256')
+                    if not isinstance(canonical_sha, str) or not re.fullmatch('[0-9a-f]{64}', canonical_sha):
+                        raise MLFailure('EVIDENCE_PROVENANCE_INVALID', 'export')
+                    by_id = {block.block_id: block for block in observed.blocks}
+                    fields = []
+                    for field in field_metadata:
+                        ids = {bid for region in field['source_regions'] for bid in region['ocr_block_ids']}
+                        if not ids <= by_id.keys():
+                            raise MLFailure('EVIDENCE_PROVENANCE_INVALID', 'export')
+                        text = ' '.join(block.text for block in observed.blocks if block.block_id in ids)
+                        fields.append(dict(field, evidence_text=text if ids else None))
+                    record.update(
+                        canonical_page=dict(page=page.page, width=prepared.canonical.width,
+                                            height=prepared.canonical.height, sha256=canonical_sha),
+                        geometry_convention='canonical-normalized-quad-v1',
+                        field_metadata=fields,
+                    )
                 record.update(
                     status="ok",
                     payload=payload,
@@ -377,6 +426,12 @@ def infer_method(
         normalizer_version=POLICY_VERSION,
         predictions=records,
     )
+    if serving:
+        artifact['output_semantics'] = 'serving-raw-schema-and-evidence.v1'
+        from vietdoc.ml.compute_extractor import NORMALIZER_VERSION
+
+        # Source-number interpretation and model-output normalization have different identities.
+        artifact['serving_normalizer_version'] = POLICY_VERSION if method == 'B0' else NORMALIZER_VERSION
     output.mkdir(exist_ok=False)
     write_json(output / "predictions.json", artifact)
     write_json(
@@ -470,6 +525,7 @@ def evaluate_artifacts(
         "prompt_version",
         "serialization_sha256",
         "inference_config_sha256",
+        *(['output_semantics'] if any(a.get('output_semantics') for a in artifacts.values()) else []),
     ):
         values = {name: a.get(key) for name, a in artifacts.items()}
         if (

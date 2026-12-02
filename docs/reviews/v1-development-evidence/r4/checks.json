@@ -1,0 +1,42 @@
+{
+  "status": "PASS_current_checked_scopes",
+  "source_archive_sha256": "71eb86db40f808d6a7ce1540ed3257123eb11f2835d01e5376cad57f64cc41ef",
+  "source_runtime_files": 195,
+  "full_AI": {
+    "tests": 1515,
+    "subtests": 611,
+    "local_skips": 2,
+    "seconds": 208.0,
+    "log_sha256": "f2bfdc0a5325e7c5b72954e8e8bc04cc7b0d345ab3e53fb0faefa845b122d7e8",
+    "scope": "Runtime reviewed fix current; two Windows dependency/permission skips reran successfully on Linux; two later parser boundary tests separatelyPASS"
+  },
+  "focused": {
+    "tests": 739,
+    "subtests": 319,
+    "seconds": 64.05,
+    "log_sha256": "216be5a1b8c8d51a27dac7fc9a1bdd345ef9287c958c486f33111abe258d117d"
+  },
+  "boundary_and_edges": {
+    "tests": 21,
+    "log_sha256": "2ec01ef99172a84f20f4cd1f2fa2e2af3c8b9b56c95f96b141057c01658468e9"
+  },
+  "Java_warning_acknowledgement": {
+    "tests": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "log_sha256": "38db517fa72ca41243fbe91dd449d68e2ba06bb8dfe6974d89ee8d7e1911d617"
+  },
+  "Data": {
+    "tests": 43,
+    "subtests": 127,
+    "seconds": 616.87,
+    "log_sha256": "53ee3ecb148e613e3eb3d9bbb16e162e241347831c42993758ad0a5ae1fa63b9"
+  },
+  "Linux_missing_local_cases": {
+    "tests": 2,
+    "seconds": 1.6,
+    "log_sha256": "69a5ba78a8ede85a7e2492283227043b9b9118468e5f25a7ec7e1455cf682094"
+  },
+  "scope": "Implementation/application checks, not independent model final quality, main release or deployment"
+}

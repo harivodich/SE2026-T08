@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "Linux_jar_sha256": "d5356dd66f6c0b25967b05cbad976e74c333987da2070422899e4a36cd791a6a",
+  "original_prefinal_jar_sha256": "75079bbe31ff8cab7af1dccf7c9319172d06ef42f5980e0ca3446fc2a2bac592",
+  "model_config_OCR_and_inference_code_equal": true,
+  "evaluator_IO_only_inventory_change": true,
+  "scope": "Actual source26 delivery qualification; exactly3evaluator file-boundary changes vs original source25. Original inference/protocol unchanged, evaluator-only amendment separately bound. No model selection, final rerun, gate waiver, publication or deployment"
+}

@@ -12,6 +12,7 @@ import tempfile
 import zipfile
 
 from jsonschema import Draft202012Validator
+from PIL import Image
 
 from . import exposure
 from .generator.rendering import raw
@@ -28,6 +29,18 @@ LEDGER_PINS_102 = {
     '02c4173da3d534627590ec6e9a5256107089806f9baa4bd4adff88139b2dc9cb',  # fixtures
     'c13fa94ae39e7f4d3a940b5bd1366620ca81747adacc5ae2a42449211c46b340',  # D22
     'a774410ab0e151fe062c5530cf94b2528be030bcd97064c48d0b90b451cafd8a',  # pilot
+}
+LEDGER_PINS_R2 = LEDGER_PINS_102 | {
+    '0bdd037ddbdeaf1ac2f19860c51311d89bd3b4a06cea5c418ded4a7243b0becc',  # opened first final
+    '8d60e9fec494105be1b3cb71b30ffec7e578895b021162fbfe0ca59d2dc78770',  # exposed rehearsal
+}
+LEDGER_PINS_R3 = LEDGER_PINS_R2 | {
+    '06eefc07524dc45de777420677999689a10802df9ae520878784fb5045e44437',  # opened R2 final
+    '8684a29b425dfc8324cd625c075d511adf18b95e8149b2ed7214098a8da5cb0b',  # R3 DEV80
+}
+
+LEDGER_PINS_R4 = LEDGER_PINS_R3 | {
+    'ded8d2ad519791257b39fe70dcf902fe8d91b86a0f61fe960bb5b662b931272d',  # opened R3 final
 }
 
 
@@ -96,6 +109,55 @@ def _qa_sample(root, sample, schema):
     return names
 
 
+def _verify_masked_variants(root, manifest, sample_ids):
+    """Replay erasure from each verified clean original, without trusting lineage strings."""
+    from .generator.augmentation import augment
+    from .generator.holdout_source import VARIANTS, resolved_policy, source_version
+    from .splits import digest
+
+    require(manifest.get('version') == source_version(manifest.get('plan', {}).get('layout_revision', 1)),
+            'masked annotation alias requires verified source replay')
+    clean = {s['base_id']: s for s in manifest['samples'] if s['quality'] == 'clean'}
+    for sample in manifest['samples']:
+        if sample['sample_id'] not in sample_ids:
+            continue
+        require(isinstance(sample.get('augmentation'), dict), 'invalid masked annotation augmentation')
+        policy = next((p for p in VARIANTS if p['name'] in ('crop', 'unreadable')
+                       and p['name'] == sample['augmentation'].get('name')), None)
+        require(policy is not None, 'unsupported masked annotation augmentation')
+        original = clean[sample['base_id']]
+        payload = _read(root, 'dataset/' + original['assets']['gold.json']['path'])
+        content = {p: v for p, v in leaves(payload).items() if p != '/invoice_number'}
+        require(digest(payload) == original['source_gold_sha256'] == sample['source_gold_sha256']
+                and digest(content) == original['content_sha256'] == sample['content_sha256'],
+                'masked annotation source identity mismatch')
+        geometry = _read(root, 'dataset/' + original['assets']['regions.json']['path'])
+        policy = resolved_policy(policy, original['row_count'], geometry,
+                                 recipe_revision=manifest.get('plan', {}).get('recipe_revision', 1))
+        require(sample['row_count'] == original['row_count'] and sample['value_seed'] == original['value_seed']
+                and sample['augmentation'] == policy and
+                sample['augmentation_seed'] == int(digest([original['value_seed'], policy['name']])[:15], 16),
+                'masked annotation source plan mismatch')
+        with Image.open(_file(root, 'dataset/' + original['assets']['png']['path'])) as image:
+            raster, gold, labels, regions, transcript = augment(
+                image.convert('RGB'), geometry, payload, policy, sample['augmentation_seed'])
+        statuses = {}
+        for label in labels.values():
+            statuses[label['status']] = statuses.get(label['status'], 0) + 1
+        require(sample.get('label_statuses') == statuses, 'masked annotation status counts mismatch')
+        expected = {'gold.json': encoded(gold), 'labels.json': encoded(labels),
+                    'regions.json': encoded(regions), 'txt': transcript.encode('utf-8')}
+        for kind, data in expected.items():
+            require(_file(root, 'dataset/' + sample['assets'][kind]['path']).read_bytes() == data,
+                    'masked annotation replay mismatch: ' + kind)
+        size, pixels = _png_pixels(root / 'dataset', sample)
+        require(size == raster.size and pixels == raster.tobytes(), 'masked annotation pixel replay mismatch')
+    method = ('verified-clean-to-unreadable.v1' if all(s['augmentation']['name'] == 'unreadable'
+              for s in manifest['samples'] if s['sample_id'] in sample_ids) else 'verified-clean-to-masked-augmentation.v2')
+    return dict(semantic_replay=True, method=method,
+                samples=len(sample_ids), manifest_sha256=sha(root / MANIFEST))
+
+
 def _inventory(root, purpose):
     manifest, review, schema = (_read(root, name) for name in (MANIFEST, 'review.json', SCHEMA))
     schema_hash = _file_sha(_file(root, SCHEMA))
@@ -105,8 +167,16 @@ def _inventory(root, purpose):
     samples, ledgers = manifest['samples'], review['ledgers']
     require(isinstance(ledgers, dict) and ledgers, 'exposure ledgers required')
     if purpose == 'holdout':
-        require(len(ledgers) == 4 and set(ledgers.values()) == LEDGER_PINS_102,
-                'issue #102 requires the four pinned exposure ledgers')
+        plan = manifest.get('plan', {})
+        require(isinstance(plan, dict), 'invalid holdout source plan')
+        revision = plan.get('layout_revision', 1)
+        require(type(revision) is int and revision in (1,2,3,4),'unsupported holdout layout revision')
+        expected = {1:LEDGER_PINS_102,2:LEDGER_PINS_R2,3:LEDGER_PINS_R3,4:LEDGER_PINS_R4}[revision]
+        count = {1:'four',2:'six',3:'eight',4:'nine'}[revision]
+        require(len(ledgers) == len(expected) and set(ledgers.values()) == expected,
+                f'holdout requires the {count} pinned exposure ledgers')
+        from .generator.holdout_source import source_version
+        require(manifest.get('version') == source_version(revision), 'holdout source version/revision mismatch')
     for name, digest in ledgers.items():
         require(_file_sha(_file(root, name)) == digest, f'exposure ledger pin mismatch: {name}')
     require(isinstance(samples, list) and samples and
@@ -125,10 +195,33 @@ def _inventory(root, purpose):
             require(isinstance(value, str) and value and by_base.setdefault(sample['base_id'], value) == value,
                     f'base lineage mismatch: {key}')
     layout = _read(root, 'layouts.json')
-    leakage = exposure.check([_read(root, name) for name in ledgers], samples, layouts=layout)
     names = [MANIFEST, SCHEMA, 'review.json', 'layouts.json', *ledgers]
     for sample in samples:
         names.extend(_qa_sample(root, sample, schema))
+    exposed = [_read(root, name) for name in ledgers]
+    known_gold = {entry['gold_sha256'] for ledger in exposed for entry in ledger['entries']}
+    masked_ids = {sample['sample_id'] for sample in samples
+                  if sample['quality'] in ('unreadable', 'content-loss')
+                  and sample['label_statuses'].get('present', 0) == 0
+                  and sample['label_statuses'].get('unlabeled', 0) == 0
+                  and sample['assets']['gold.json']['sha256'] in known_gold}
+    replay = None
+    if masked_ids:
+        # Null annotations are not document identities; prove their derivation before allowing an alias.
+        replay = _verify_masked_variants(root, manifest, masked_ids)
+        require(replay.get('semantic_replay') is True and replay.get('manifest_sha256') == sha(root / MANIFEST),
+                'masked annotation source replay mismatch')
+    leakage = exposure.check(exposed, samples, layouts=layout, masked_gold_ids=masked_ids)
+    if purpose == 'holdout' and revision in (2,3,4):
+        require(not leakage['layout_check']['unprofiled_exposed_families'],
+                'unknown exposed physical layout definitions')
+        from .generator.holdout_source import verify as verify_source
+        replayed = verify_source(root, root / MANIFEST)
+        require(replayed['semantic_replay'] is True and replayed['manifest_sha256'] == sha(root / MANIFEST),
+                'holdout source producer replay mismatch')
+        leakage['source_producer_replay'] = replayed
+    if replay is not None:
+        leakage['masked_annotation_source_replay'] = replay
     _safe_names(names)
     require(len({s['assets']['png']['sha256'] for s in samples}) == len(samples), 'duplicate PNG samples')
     clean = [s for s in samples if s['quality'] == 'clean']
