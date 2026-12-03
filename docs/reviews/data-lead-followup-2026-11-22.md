@@ -92,7 +92,7 @@ connectivity: pending dHash candidates are not mislabeled confirmed duplicates.
 Shared scalar totals never create a union. Historical final members are never
 converted to train/dev, and no group is silently moved to hide a conflict.
 
-The 10 distinct decisions remain Codex-attributed proposals pending peer review;
+The 10 distinct decisions remain automated-review proposals pending peer review;
 the supplement does not grant human sign-off. If those decisions change, issue a
 new review snapshot and recompute the plan; do not modify its old hash or bypass
 the missing-edge guard. Existing group labels/dispositions do not authenticate a

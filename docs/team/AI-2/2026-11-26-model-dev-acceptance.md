@@ -91,7 +91,7 @@ Archive evidence tải từ host: `acceptance-evidence.tar.gz`, SHA-256 `67e55e6
 
 AI2 có thể làm ngay toàn bộ P1/P2, decoded-target checks, error analysis, serving adapter/lifecycle, negative tests và release/rollback tooling trên D22 hiện có; **không cần chờ Data/AI1 để bắt đầu**. Dataset pilot lớn hơn và OCR tương ứng vẫn là input cần cho quality/generalization cuối, còn candidate freeze/final report và actual E2E là điều kiện nghiệm thu cuối. Không thể gọi các điều kiện này “đã xong hết” chỉ từ lượt chạy D22.
 
-Trong lượt tiếp tục này không gọi thêm Astra/Claude/Gemini. Đã dùng review Astra có sẵn và controller tự sửa/kiểm chứng; không phát sinh lượt model-review phụ.
+Lượt tiếp tục tái sử dụng phản biện đã có và kiểm chứng các bản sửa; không phát sinh lượt phản biện tự động bổ sung.
 
 ## Bổ sung khi chuẩn bị push — 26/11/2026
 

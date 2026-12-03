@@ -1,7 +1,7 @@
 # #38 — first cross-split inspection batch, 22/11/2026
 
 Mini tasks D1/D2 in [execution ledger](data-increments-2026-11-22.md).
-Attribution: **Codex AI-assisted image/content/lineage inspection**, not human
+Attribution: **Automated image/content/lineage inspection**, not human
 sign-off, AI1/AI2 consumer ACK or Lead approval. No grouping/split change.
 
 ## Inputs and actual inspection
