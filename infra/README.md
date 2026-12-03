@@ -39,7 +39,7 @@ source hay weights. Target mặc định `runtime` vẫn là CPU tối thiểu.
 
 Profile 6 và profile 7 cần release OCR đã kiểm hash, checkpoint và wheel runtime
 đúng manifest. Profile 7 giữ các mảnh tiêu đề được OCR quan sát nguyên văn; candidate
-R3 hiện vẫn ở DEV, chưa được nhận V1. Chạy Qwen bằng `scripts/serve_compute_candidate.py --extractor
+V1 giữ ID `v1-r4-observed-header-dev`; final R5 đã đạt 10/10 ngưỡng, xem [model card](../docs/reviews/v1-model-card.md). Chạy Qwen bằng `scripts/serve_compute_candidate.py --extractor
 qwen-local --ocr-artifact-version 2` với các cặp đường dẫn/hash config, snapshot và
 adapter như CLI `--help`; schema decoding cần `--decoding-profile
 xgrammar-json-schema.v1`. Mount riêng release, snapshot, adapter và config ở chế độ
@@ -47,9 +47,7 @@ read-only; token bằng file secret, attempt storage writable. Không mount cả
 training/evaluation/gold. GPU runtime phải có CUDA phù hợp; chỉ expose compute trong
 mạng private hoặc loopback. `/health/live` không thay thế `/health/ready`.
 
-Target này cần được build và chạy nghiệm thu trên Docker được cấp quyền trước khi
-coi là image release. Kiểm source, wheel và Python native thành công không chứng minh
-container đã hoạt động.
+Target `native` source31 đã build, import/dependency smoke và cleanup trong Docker riêng; xem [runtime handoff](../docs/reviews/v1-runtime-handoff.md). Full OCR/Qwen inference trong GPU container chưa nghiệm thu vì host chưa có NVIDIA container runtime. Native host E2E không thay bằng chứng container. Để chạy model V1 theo môi trường đã kiểm, dùng [hướng dẫn Linux](../backend/README.md#chạy-v1-với-postgresql-và-model-thật); không cần dựng lại Docker chỉ để mở ứng dụng.
 
 Target `native` đặt mặc định `--ocr-artifact-version 2`; phải chọn rõ extractor,
 release và các pin tương ứng. CLI dùng trực tiếp vẫn mặc định B0/artifact v1 để
