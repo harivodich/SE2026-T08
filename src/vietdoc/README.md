@@ -2,7 +2,7 @@
 
 Đã có Data D1/D2 generator/validator và D3 evaluator; normalization policy của evaluator được version riêng, vẫn Proposed. AI-1 có loader/preprocess, geometry/evidence, Paddle detector và Tesseract `vie`; OCR artifact v1/v2 opt-in theo [proposal AI-1](../../docs/ocr-input-proposal.md). Entrypoint `recognize_document` chia sẻ deadline và quản lý lifetime ảnh.
 
-AI-2 có compute contracts (`contracts/compute.py`), release verifier (`ml/release_manifest.py`), normalizer `vi-VND.v2`, strict output parser, B0 `vi-label-header-b0.v3` cùng N1/N2 regressions, JSON logging và private FastAPI service. CLI factory đã compose OCR → B0 → attempt artifacts → compute response; readiness cần verified profile/native env/model release. Fixture HTTP đã kiểm; native/Java acceptance còn chờ, xem [handoff W1–W4](../../docs/team/AI-2/2026-11-16-w1-w4-handoff.md). Chưa có model training. Python chỉ computation và offline Data/ML; Java quản lý business state. Docker: [infra](../../infra/README.md).
+AI-2 có compute contracts (`contracts/compute.py`), release verifier (`ml/release_manifest.py`), normalizer `vi-VND.v2`, strict output parser, B0 `vi-label-header-b0.v3` cùng N1/N2 regressions, JSON logging và private FastAPI service. CLI factory đã compose OCR → B0 → attempt artifacts → compute response; readiness cần verified profile/native env/model release. V1 đã có Qwen3-1.7B + adapter fine-tune 400 updates, OCR artifact v2/profile7 và schema-guided decoder. Native Java/PostgreSQL/OCR/Qwen/browser đã nghiệm thu; [final R5](../../docs/reviews/v1-final-r5-report.md) đạt 10/10 ngưỡng đã chốt. [Handoff W1–W4](../../docs/team/AI-2/2026-11-16-w1-w4-handoff.md) là lịch sử, không phải trạng thái hiện tại. Cách khởi động đúng pins và môi trường ở [Backend README](../../backend/README.md#chạy-v1-với-postgresql-và-model-thật), weights nhận riêng theo [runtime handoff](../../docs/reviews/v1-runtime-handoff.md). Python chỉ computation và offline Data/ML; Java quản lý business state. Docker: [infra](../../infra/README.md).
 
 Core package không cài dependencies. Chọn extra trong môi trường mới, từ repo root:
 
@@ -74,7 +74,7 @@ bytes/pixels/resize/DPI/timeout; `PreprocessError.code` là lỗi typed. Loader 
 ## Chạy OCR AI-1
 
 Đã smoke trên Windows 11 x64, Python 3.13.7, CPU. Core package không tự tải model;
-extra `ai1-ocr` pin runtime đã chạy. Các platform/native Tesseract khác chưa được xác minh.
+extra `ai1-ocr` pin runtime đã chạy. Đây là hướng dẫn OCR standalone lịch sử. Runtime V1 còn được kiểm trên Linux/Python 3.12 với OCR/Qwen thật; dùng hướng dẫn V1 ở trên khi cần chạy candidate đã nghiệm thu. Không suy rộng sang mọi platform hoặc CPU/RAM 16 GB.
 Từ repository root sau khi tạo `.venv`:
 
 ```powershell

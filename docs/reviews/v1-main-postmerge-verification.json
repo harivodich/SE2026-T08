@@ -1,0 +1,164 @@
+{
+  "version": 1,
+  "status": "PASS",
+  "main": "62d11dca785b432186cd6eb0958eb01293c6ae86",
+  "CI_run": 46960869935,
+  "CI_attempt": 3,
+  "jobs": [
+    {
+      "name": "postgres-job-lifecycle",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "name": "data-ubuntu-24.04-py3.11",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "name": "schemas-and-gate-tests",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "name": "data-package-smoke",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "name": "web-java-package-assets",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "name": "backend-release-evidence",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "name": "tested-application-artifact-smoke",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "name": "docker-smoke",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "name": "actual-native-provider-and-v1-acceptance",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "name": "data-windows-2025-py3.12",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "name": "ai-fixture-tests",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "name": "data-windows-2025-py3.11",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "name": "java-python-contract-parity",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "name": "data-pdf-verification",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "name": "data-ubuntu-24.04-py3.12",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "name": "workflow-validation",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "name": "release-readiness",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "name": "ci-gate",
+      "conclusion": "success",
+      "status": "completed"
+    }
+  ],
+  "clone": {
+    "ordinary": true,
+    "shallow": false,
+    "commits": 257,
+    "nonmerge": 207,
+    "original_ancestry_count": 73,
+    "runtime_file_count": 195,
+    "main_parents": [
+      "076cbb827374233e0e01ecd25d4fe56d70f34846",
+      "a09b726829e05fc85002be0da45a64feec526894"
+    ]
+  },
+  "actual_model_browser": {
+    "status": "PASS",
+    "actual_qwen": true,
+    "database": "PostgreSQL16",
+    "jar_sha256": "d5356dd66f6c0b25967b05cbad976e74c333987da2070422899e4a36cd791a6a",
+    "receipt": {
+      "status": "PASS",
+      "actual_native_provider": true,
+      "candidate_id": "v1-r4-observed-header-dev",
+      "source_sha": "62d11dca785b432186cd6eb0958eb01293c6ae86",
+      "jar_sha256": "d5356dd66f6c0b25967b05cbad976e74c333987da2070422899e4a36cd791a6a",
+      "document_id": "9cf28715-97a1-4097-bd2d-6cd503f08be8",
+      "export_id": "37e52457-5b4f-48db-9e3f-cc40e26027c2",
+      "export_sha256": "b7688a932a89da2620c5cfaea513528a742814ab22b3813d65376e555d7b7f4f",
+      "checks": [
+        "native-upload",
+        "edit-revision",
+        "rerun-preserves-head",
+        "adopt-revision",
+        "history-read-only",
+        "required-field-blocks-approval",
+        "approve-export"
+      ]
+    },
+    "invoice": {
+      "status": "PASS",
+      "actual_native_provider": true,
+      "candidate_id": "v1-r4-observed-header-dev",
+      "source_sha": "62d11dca785b432186cd6eb0958eb01293c6ae86",
+      "jar_sha256": "d5356dd66f6c0b25967b05cbad976e74c333987da2070422899e4a36cd791a6a",
+      "document_id": "fbc5f3aa-70f3-43f3-9237-85f57f1dbc2a",
+      "export_id": "c6a0a0d2-d8da-4c9f-bc63-3cb081ad093c",
+      "export_sha256": "764103db38014ce22d277e93be18c1c421cc0348a613abc4d70df7df8cfca9af",
+      "checks": [
+        "native-upload",
+        "edit-revision",
+        "rerun-preserves-head",
+        "adopt-revision",
+        "history-read-only",
+        "required-field-blocks-approval",
+        "approve-export"
+      ]
+    },
+    "reused_unchanged": [
+      "R5_quality",
+      "DEV_stress",
+      "restart_replay",
+      "backup_restore",
+      "Docker"
+    ],
+    "performance_qualification": false
+  },
+  "scope": "Two-type actual-main browser integration, not new final generation/training/performance/deployment"
+}
