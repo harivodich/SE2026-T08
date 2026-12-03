@@ -1,5 +1,6 @@
 """Real decode/B0/writer, with a test-only OCR engine at the native boundary."""
 from dataclasses import replace
+from copy import deepcopy
 import hashlib
 from io import BytesIO
 import json
@@ -145,3 +146,51 @@ def test_partial_storage_failure_cannot_return_success(tmp_path, monkeypatch):
     assert (job.attempt_dir / "canonical.png").exists()
     assert not (job.attempt_dir / "ocr.json").exists()
     # Orphan is retained; another attempt must be used instead of overwriting.
+
+
+@pytest.mark.parametrize("kind", ["receipt", "invoice"])
+@pytest.mark.parametrize("extension", ["evidence_text", "unsupported_metadata"])
+@pytest.mark.parametrize("explicit_extractor", [False, True])
+def test_offline_evidence_stays_in_diagnostics_and_wire_remains_strict(
+        tmp_path, monkeypatch, kind, extension, explicit_extractor):
+    import vietdoc.pipeline.service as service
+    job = make_job(tmp_path, kind)
+    original = service.extract_baseline
+    captured = []
+
+    def extract(*args, **kwargs):
+        result = original(*args, **kwargs)
+        result.field_metadata[0]["evidence_text"] = "offline OCR evidence"
+        result.field_metadata[0][extension] = "offline OCR evidence"
+        captured.append(deepcopy(result.field_metadata))
+        return result
+
+    monkeypatch.setattr(service, "extract_baseline", extract)
+    extractor = None
+    if explicit_extractor:
+        from vietdoc.ml.release_manifest import ReleaseFile
+        from vietdoc.pipeline.extraction.evidence_adapter import BoundEvidence
+        job = replace(job, release=replace(job.release, files=(ReleaseFile("pipeline.json", "a" * 64, 1),)))
+
+        class OfflineExtractor:
+            version = "test-only.extractor.v1"
+
+            def extract(self, page, prepared, request, *, deadline):
+                return extract(page, kind, prepared=prepared, evidence_matcher=BoundEvidence(page, prepared))
+
+        extractor = OfflineExtractor()
+    pipeline = service.B0Pipeline(job.release, FixtureEngine(), extractor=extractor)
+    if extension != "evidence_text":
+        with pytest.raises(service.ComputeFailure, match="OUTPUT_INVALID"):
+            pipeline.run(job)
+        return
+
+    response = pipeline.run(job)
+    ComputeContracts().check_response(job.request, response)
+    diagnostics = json.loads((job.attempt_dir / "diagnostics.json").read_bytes())
+    assert diagnostics["field_metadata"] == captured[0]
+    expected = deepcopy(captured[0])
+    expected[0].pop("evidence_text")
+    assert response["result"]["field_metadata"] == expected
+    assert response["result"]["payload"] == diagnostics["payload"]
+    assert response["result"]["issues"] == diagnostics["issues"]
