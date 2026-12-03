@@ -6,6 +6,10 @@ weights và cấu hình suy luận không đổi qua các sửa công cụ Data 
 Source31 đã qua native integration và Docker build/import. [Final R5](v1-final-r5-report.md) đã đạt 10/10 ngưỡng và packetvalidator;
 quyền nhận/merge/deploy vẫn là bước riêng.
 
+## Cập nhật code sau mốc source31
+
+Hai archive bên dưới giữ nguyên để tái lập nghiệm thu gốc. Bản vá 03/12/2026 sửa ranh giới metadata của response API; khi vận hành bản hiện tại, cài package Python từ checkout hiện tại sau khi khôi phục các archive. Không dùng wheel source31 cũ rồi coi đó là bản đã sửa. Xem [hướng dẫn cài](../../backend/README.md#2-cài-môi-trường-python-riêng) và [báo cáo bản vá](v1-maintenance-20261203.md). Model/config/evaluator và kết quả final không thay đổi.
+
 ## Hai archive private cần giữ
 
 | Archive | Bytes | SHA-256 |

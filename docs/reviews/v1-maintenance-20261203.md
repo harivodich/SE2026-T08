@@ -22,7 +22,7 @@ Bằng chứng mới là kiểm tích hợp có giới hạn cho bản vá; khô
 
 ## Ảnh hóa đơn thật
 
-Ảnh minh họa lấy nguyên JPEG `content/images/00000002.jpg` từ nguồn ReceiptVQA do Thanh-Phong Le và cộng sự phát hành, giấy phép CC BY-NC-SA 4.0. Thông tin khách hàng trên ảnh để trống. [Nguồn/checksum](../../samples/receipt-real-source.json).
+Ảnh dùng suy luận lấy từ JPEG `content/images/00000002.jpg` từ nguồn ReceiptVQA do Thanh-Phong Le và cộng sự phát hành, giấy phép CC BY-NC-SA 4.0. Thông tin khách hàng trên ảnh để trống. Bản JPEG phát hành sau kiểm metadata đã gỡ EXIF/XMP chứa GPS; scan và toàn bộ pixel không đổi. Checksum input đã chạy và bản tải về được ghi riêng; không coi đây là một lượt suy luận mới. Screenshot PNG không có EXIF. [Nguồn/checksum](../../samples/receipt-real-source.json).
 
 Ứng dụng đã đọc ảnh bằng OCR/Qwen thật; screenshot chụp trước mọi sửa/duyệt/xuất. Kết quả gốc nhận đúng tổng tiền 32.000 đồng nhưng bỏ sót tên quán và hai dòng hàng. Không có gold hoặc câu trả lời mẫu đưa vào model, không tự điền trường thiếu. Một mẫu này chưa đủ ước lượng độ chính xác trên dữ liệu thực. Kết quả R5 trên synthetic vẫn phải được đọc đúng phạm vi.
 
