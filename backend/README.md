@@ -10,7 +10,7 @@ Từ `backend/` trên PowerShell:
 .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=demo"
 ```
 
-Linux/macOS: `bash mvnw spring-boot:run -Dspring-boot.run.profiles=demo`. Mở `http://localhost:8080/`, dùng `demo / demo-change-me`. H2 và file lưu trong `backend/runtime/`, giữ qua restart. Demo dùng fixture, không OCR/model thật. Xem [hướng dẫn người dùng](../README.md#2-dùng-giao-diện-từ-tải-lên-đến-xuất-json).
+Linux/macOS: `bash mvnw spring-boot:run -Dspring-boot.run.profiles=demo`. Mở `http://localhost:8080/`, dùng `demo / demo-change-me`. H2 và file lưu trong `backend/runtime/`, giữ qua restart. Demo dùng fixture, không OCR/model thật. Xem [hướng dẫn người dùng](../docs/usage.md#2-dùng-giao-diện-từ-tải-lên-đến-xuất-json).
 
 Maven Wrapper cần mạng khi chưa có Maven/dependencies. Khi đổi migration/resource, dùng `clean` trước khi build để tránh tài nguyên cũ trong `target/classes`. Không cần chạy test mỗi lần khởi động.
 
@@ -99,6 +99,16 @@ python3.12 -m venv "$VD/venv"
 "$VD/venv/bin/python" -m pip check
 ```
 
+Nếu khôi phục môi trường từ overlay source31, phải cài lại package từ **checkout hiện tại**, không chạy wheel source31 cũ cho bản vá mới:
+
+```bash
+cd "$REPO"
+"$VD/venv/bin/python" -m pip install --no-deps --no-build-isolation --force-reinstall .
+"$VD/venv/bin/python" -c "from vietdoc.pipeline import service; print(service.__file__)"
+```
+
+Đối chiếu source đang nạp theo [bản vá 03/12/2026](../docs/reviews/v1-maintenance-20261203.md). Không đổi trọng số, config hoặc dữ liệu để áp bản vá.
+
 Extra `train` cung cấp loader Transformers/PEFT cho adapter; không chạy training. Không cài extra `data` vào env này vì pins Pillow/jsonschema khác nhau. Khi XGrammar cần biên dịch, headers Python phải khớp interpreter; không thay grammar decoder bằng greedy để bỏ lỗi.
 
 ### 3. Tạo token và thư mục dữ liệu
@@ -180,7 +190,7 @@ Seed chỉ tạo user chưa tồn tại; đổi `SEED_PASSWORD` không reset pas
 ### 6. Kiểm toàn luồng và dừng
 
 1. Kiểm `curl --fail http://127.0.0.1:8080/health/ready`, mở `http://localhost:8080/` và đăng nhập owner.
-2. Chọn receipt, tải `samples/receipt-demo.png`; thử invoice với `samples/invoice-demo.pdf`. Theo [quy trình giao diện](../README.md#2-dùng-giao-diện-từ-tải-lên-đến-xuất-json), đối chiếu ảnh, sửa, chờ lưu, xác nhận warnings, duyệt/xuất JSON.
+2. Chọn receipt, tải `samples/receipt-demo.png`; thử invoice với `samples/invoice-demo.pdf`. Theo [quy trình giao diện](../docs/usage.md#2-dùng-giao-diện-từ-tải-lên-đến-xuất-json), đối chiếu ảnh, sửa, chờ lưu, xác nhận warnings, duyệt/xuất JSON.
 3. Kiểm job thành công và run provenance đúng pipeline ID/OCR thực; một kết quả từ demo hoặc B0 không thay kiểm model V1.
 4. Dừng Java rồi Python bằng `Ctrl+C` ở đúng terminal. Giữ DB, storage, attempts và model nếu cần tiếp tục; không xóa database/volume hoặc dừng PostgreSQL dùng chung.
 

@@ -12,6 +12,112 @@ import zipfile
 from scripts.ci import acceptance, application, native_e2e
 
 
+class MaintenanceDeltaTest(unittest.TestCase):
+    def setUp(self):
+        from unittest.mock import patch
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.base = self.root / 'docs/reviews/v1-acceptance'
+        self.base.mkdir(parents=True)
+        self.index = self.base / 'index.json'
+        service = self.root / 'src/vietdoc/pipeline/service.py'
+        validator = self.root / 'scripts/ci/acceptance.py'
+        service.parent.mkdir(parents=True)
+        validator.parent.mkdir(parents=True)
+        service.write_bytes(b'fictional old service')
+        validator.write_bytes(b'fictional old validator')
+        self.packet = dict(source_files=acceptance.fingerprint(self.root), candidate_id='fictional',
+            jar_sha256='a'*64, release_manifest_sha256='b'*64, candidate_pins={'fixture': 'fixed'})
+        self.index.write_text(json.dumps(self.packet))
+        old_service, old_validator = application.sha(service), application.sha(validator)
+        service.write_bytes(b'fictional reviewed service')
+        validator.write_bytes(Path(acceptance.__file__).read_bytes())
+        self.current = acceptance.fingerprint(self.root)
+        for name, value in [('MAINTENANCE_BASELINE', application.sha(self.index)),
+                            ('MAINTENANCE_SERVICE', (old_service, application.sha(service))),
+                            ('MAINTENANCE_VALIDATOR_BASELINE', old_validator)]:
+            patcher = patch.object(acceptance, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.native = dict(version=1, status='PASS', actual_native_provider=True, quality_acceptance=False,
+            candidate_id='fictional', jar_sha256='a'*64, release_manifest_sha256='b'*64,
+            candidate_pins={'fixture':'fixed'}, source_files=self.current, cases=[])
+        for i, kind in enumerate(('receipt', 'invoice')):
+            self.native['cases'].append(dict(type=kind, state='SUCCEEDED', ocr_version='test-native-tesseract',
+                document_id=f'00000000-0000-4000-8000-{i+1:012d}',
+                run_id=f'00000000-0000-4000-8000-{i+3:012d}',
+                input_sha256=str(i)*64, canonical_sha256='c'*64, export_sha256='d'*64,
+                metadata_projection_exact=True, strict_response_valid=True,
+                canonical_promotion_verified=True, review_approve_export=True, evidence_text_entries=2))
+        self.certificate = dict(version=1, baseline_index_sha256=application.sha(self.index),
+                                source_files=self.current, native={'path':'maintenance-native.json', 'sha256':''})
+        self.publish()
+
+    def publish(self):
+        native = self.base / 'maintenance-native.json'
+        native.write_text(json.dumps(self.native))
+        self.certificate['native']['sha256'] = application.sha(native)
+        (self.base / 'maintenance-20261203.json').write_text(json.dumps(self.certificate))
+
+    def test_exact_delta_reuses_only_historical_qualification(self):
+        self.assertEqual(acceptance.maintenance_source(self.index, self.packet, self.root, self.current),
+                         self.packet['source_files'])
+
+    def test_unreviewed_runtime_delta_is_rejected(self):
+        for changed in ('src/vietdoc/added.py', 'src/vietdoc/pipeline/service.py', 'specs/contracts/new.json'):
+            with self.subTest(changed=changed):
+                current = dict(self.current, **{changed:'f'*64})
+                self.certificate['source_files'] = self.native['source_files'] = current
+                self.publish()
+                with self.assertRaises(ValueError):
+                    acceptance.maintenance_source(self.index, self.packet, self.root, current)
+
+    def test_failed_replayed_or_non_exercising_native_cases_are_rejected(self):
+        case = self.native['cases'][1]
+        for key, value in [('state','FAILED'), ('ocr_version','fixture-tesseract'),
+                           ('document_id',self.native['cases'][0]['document_id']),
+                           ('run_id','not-a-uuid'), ('input_sha256','x'*64),
+                           ('metadata_projection_exact',False), ('review_approve_export',1),
+                           ('evidence_text_entries',True)]:
+            with self.subTest(key=key):
+                old = case[key]
+                case[key] = value
+                self.publish()
+                with self.assertRaises(ValueError):
+                    acceptance.maintenance_source(self.index, self.packet, self.root, self.current)
+                case[key] = old
+        for case in self.native['cases']: case['evidence_text_entries'] = 0
+        self.publish()
+        with self.assertRaisesRegex(ValueError,'did not exercise'):
+            acceptance.maintenance_source(self.index, self.packet, self.root, self.current)
+
+    def test_rebound_or_mock_native_receipt_is_rejected(self):
+        for key, value in [('actual_native_provider',False), ('source_files',self.packet['source_files']),
+                           ('candidate_id','other'), ('jar_sha256','0'*64), ('quality_acceptance',True),
+                           ('cases',[self.native['cases'][0]]), ('candidate_pins',{})]:
+            with self.subTest(key=key):
+                old = self.native[key]
+                self.native[key] = value
+                self.publish()
+                with self.assertRaises(ValueError):
+                    acceptance.maintenance_source(self.index, self.packet, self.root, self.current)
+                self.native[key] = old
+
+    def test_missing_tampered_or_unsafe_certificate_is_rejected(self):
+        path = self.base / 'maintenance-20261203.json'
+        for raw in ['{}', '{"version":1,"version":1}', None]:
+            if raw is None: path.unlink()
+            else: path.write_text(raw)
+            with self.assertRaises((ValueError, OSError)):
+                acceptance.maintenance_source(self.index, self.packet, self.root, self.current)
+        for location in ('../outside.json', '/absolute.json', 'C:\\outside.json'):
+            self.certificate['native']['path'] = location
+            self.publish()
+            with self.assertRaises(ValueError):
+                acceptance.maintenance_source(self.index, self.packet, self.root, self.current)
+
+
 def test_release_fingerprint_tracks_native_provisioner_and_build_context(tmp_path):
     provisioner = tmp_path/'scripts/provision_vietocr_runtime.py'
     provisioner.parent.mkdir()

@@ -8,6 +8,8 @@ Human docs Owner: Lead/owning contributor.
 
 architecture/source-structure/git-flow/team/adr/uml/history/reviews; spec con ngay folder.
 
+[Hướng dẫn sử dụng](usage.md) giữ các bước chạy/demo, thao tác giao diện và lỗi thường gặp; README gốc là trang giới thiệu sản phẩm. [Assets](assets/SPEC.md) chứa ảnh giao diện và đồ họa của tài liệu.
+
 [CI/CD](cicd.md): workflow increment, required checks, release gaps và hướng dẫn nối module.
 
 
@@ -25,6 +27,7 @@ Không secrets/raw data/weights hoặc context docs thay runnable code. Scope ch
 ## Folder liên quan
 
 [Folder cha](../SPEC.md). [Scope](../specs/scope.md).
+- [assets](assets/SPEC.md)
 - [adr](adr/SPEC.md)
 - [design](design/SPEC.md)
 - [history](history/SPEC.md)
