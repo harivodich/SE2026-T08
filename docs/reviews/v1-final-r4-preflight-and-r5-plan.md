@@ -69,6 +69,6 @@ Chỉ tái sử dụng các phép đo DEV có dependency khớp byte; kiểm ứ
 thực hiện riêng. Chất lượng final, Docker đầy đủ với GPU, hiệu năng máy 16 GB và release
 `main` không được suy ra từ các phép kiểm công cụ hoặc review source.
 
-Astra `gpt-6-astra high` đã review source và chốt phạm vi sửa sau khi làm rõ namespace;
+Lượt phản biện tự động đã kiểm source và phạm vi sửa sau khi làm rõ namespace;
 kết luận này chỉ áp dụng cho source được cung cấp. Reviewer không chạy test, không đọc
 dữ liệu final và không thay thế nghiệm thu hoặc quyết định merge của người phụ trách.
