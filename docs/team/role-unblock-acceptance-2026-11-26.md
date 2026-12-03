@@ -23,7 +23,7 @@ Các suite Python liên quan đã chạy gồm132 tests trước review,133 sau 
 không cộng thành số test duy nhất. Data67 methods đạt, readiness8 methods được
 kiểm lại sau sửa imports/context. Ruff các file mới và diff-check đạt.
 
-Independent review bằng GPT-6.1 Sol high qua worker_runner tìm2 finding thật:
+Phản biện tự động độc lập tìm được hai vấn đề đã xác minh:
 locale normalizer đổi decimal canonical và mixed document/field issue bị mất.
 Đã sửa, thêm unit+HTTP decimal regression và Java workflow mixed-scope regression.
 Controller bổ sung parity check toàn inference-config fingerprint đã sanitize
