@@ -1,0 +1,20 @@
+{
+  "dataset": "ReceiptVQA",
+  "authors": [
+    "Thanh-Phong Le",
+    "Trung Le Chi Phan",
+    "Nghia Hieu Nguyen",
+    "Kiet Van Nguyen"
+  ],
+  "source": "https://github.com/phong-lt/LiGT_VQA",
+  "release_url": "https://drive.google.com/drive/folders/1mWTKRWm0FDmw1I200ixIjFzg3ij7wcy-",
+  "archive_file_id": "1-29bUveglWuLCeh_sETwtU5bDXOfCGQ8",
+  "archive_member": "content/images/00000002.jpg",
+  "license": "CC BY-NC-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+  "input_sha256": "c483a00b036959850350b8dca62e2a411f1a3fc8774b360104deab85a01da940",
+  "modifications": "None; original JPEG bytes, no synthetic replacement or content edits",
+  "purpose": "Noncommercial academic demo, external qualitative example, not V1 synthetic final or accuracy benchmark",
+  "privacy_inspection": "Customer name, phone and address are blank; visible phone/address belong to the shop",
+  "screenshot_sha256": "6ebc94cc8ab3cb96d7d7c13f34705fbf41855adb8ee362456b9d8dfb19e71309"
+}

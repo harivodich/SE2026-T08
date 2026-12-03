@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="240" viewBox="0 0 1280 240" role="img" aria-labelledby="title desc">
+  <title id="title">VietDoc — từ chứng từ đến dữ liệu có kiểm duyệt</title>
+  <desc id="desc">Nhận diện xanh của VietDoc. Hình minh họa luồng ảnh hoặc PDF, OCR, kiểm duyệt và JSON.</desc>
+  <rect x="1" y="1" width="1278" height="238" rx="24" fill="#f2f8f5" stroke="#dbe8e1"/>
+  <path d="M815 1v238" stroke="#dbe8e1"/>
+  <rect x="44" y="45" width="64" height="64" rx="18" fill="#147d64"/>
+  <text x="76" y="91" text-anchor="middle" fill="white" font-family="Segoe UI,Arial,sans-serif" font-size="44" font-weight="800">V</text>
+  <text x="130" y="101" fill="#18242f" font-family="Segoe UI,Arial,sans-serif" font-size="66" font-weight="750" letter-spacing="-3">VietDoc</text>
+  <text x="44" y="157" fill="#26473e" font-family="Segoe UI,Arial,sans-serif" font-size="27">Từ chứng từ đến dữ liệu có kiểm duyệt.</text>
+  <text x="45" y="200" fill="#547267" font-family="Segoe UI,Arial,sans-serif" font-size="15" letter-spacing="1.5">TIẾNG VIỆT · RECEIPT &amp; INVOICE · MỘT TRANG</text>
+  <rect x="857" y="36" width="116" height="168" rx="13" fill="#fff" stroke="#bed4c8"/>
+  <path d="M878 63h73M878 78h49M878 104h73M878 120h73M878 136h42M878 170h73" stroke="#cadbd2" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="966" cy="174" r="22" fill="#147d64"/>
+  <path d="m956 174 7 7 13-15" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M1001 120h36m-10-10 10 10-10 10" fill="none" stroke="#147d64" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="1057" y="64" width="176" height="112" rx="16" fill="#e5f4ef" stroke="#bed4c8"/>
+  <text x="1145" y="113" text-anchor="middle" fill="#0c5f4b" font-family="Segoe UI,Arial,sans-serif" font-size="35" font-weight="650">{ JSON }</text>
+  <text x="1145" y="146" text-anchor="middle" fill="#406557" font-family="Segoe UI,Arial,sans-serif" font-size="14">Bản đã được duyệt</text>
+</svg>

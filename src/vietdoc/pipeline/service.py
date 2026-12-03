@@ -126,7 +126,10 @@ class B0Pipeline:
                 check_deadline(job.deadline)
                 timings["extract_normalize_evidence_ms"] = round((time.monotonic() - extraction_started) * 1000, 3)
                 envelope = {key: job.request[key] for key in ("run_id", "job_id", "document_type", "schema_version", "language")}
-                envelope.update(payload=result.payload, field_metadata=result.field_metadata, issues=result.issues,
+                # evidence_text belongs to offline diagnostics, not the strict wire contract.
+                field_metadata = [{key: value for key, value in field.items() if key != "evidence_text"}
+                                  for field in result.field_metadata]
+                envelope.update(payload=result.payload, field_metadata=field_metadata, issues=result.issues,
                                 provenance=dict(pipeline_manifest_id=self.release.manifest_id,
                                                 ocr_version=stage.ocr.ocr_version,
                                                 extractor_release_id=self.extractor.version if self.extractor else BASELINE_VERSION,
