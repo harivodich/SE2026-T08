@@ -28,7 +28,7 @@ chỉ dùng sau khi đã thực sự kiểm cả ba loại evidence. Không suy 
 dHash-close. `ambiguous` vẫn unresolved; `review_complete` chỉ nói đủ coverage,
 không thay peer/Lead approval. Reviewer là attribution, không phải authentication.
 Khi cập nhật audit, ghi reason cụ thể và reviewer thực, không nhận attribution của
-Codex là human sign-off. Giữ audit version trước trong Git history.
+công cụ tự động là human sign-off. Giữ audit version trước trong Git history.
 
 ## Evidence thực hiện và phần còn chờ
 
