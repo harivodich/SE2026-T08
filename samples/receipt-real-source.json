@@ -1,0 +1,23 @@
+{
+  "dataset": "ReceiptVQA",
+  "authors": [
+    "Thanh-Phong Le",
+    "Trung Le Chi Phan",
+    "Nghia Hieu Nguyen",
+    "Kiet Van Nguyen"
+  ],
+  "source": "https://github.com/phong-lt/LiGT_VQA",
+  "release_url": "https://drive.google.com/drive/folders/1mWTKRWm0FDmw1I200ixIjFzg3ij7wcy-",
+  "archive_file_id": "1-29bUveglWuLCeh_sETwtU5bDXOfCGQ8",
+  "archive_member": "content/images/00000002.jpg",
+  "license": "CC BY-NC-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+  "modifications": "JPEG APP1 EXIF/XMP metadata removed to avoid redistributing GPS; compressed scan and decoded pixels unchanged. Screenshot inference used the original source bytes; no new inference is claimed for the metadata-cleaned download.",
+  "purpose": "Noncommercial academic demo, external qualitative example, not V1 synthetic final or accuracy benchmark",
+  "privacy_inspection": "Customer fields blank; published JPEG and browser screenshot have no EXIF. Original publisher download contains GPS metadata and is not distributed here.",
+  "screenshot_sha256": "6ebc94cc8ab3cb96d7d7c13f34705fbf41855adb8ee362456b9d8dfb19e71309",
+  "inference_input_sha256": "c483a00b036959850350b8dca62e2a411f1a3fc8774b360104deab85a01da940",
+  "published_sample_sha256": "8ffc72721d3c3eaec8e4c377659311cd01b3c7a881084848619b488ff08b24e5",
+  "decoded_rgb_sha256": "d8be712b8f03a2d6ff0c6402e2008661ceed187e254d227cac296a12e659e6dc",
+  "pixels_unchanged": true
+}

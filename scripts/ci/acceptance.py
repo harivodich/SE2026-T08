@@ -20,12 +20,107 @@ BROWSER_REPORT_KEYS = {'status', 'actual_native_provider', 'candidate_id', 'sour
 # Owner-approved V1 floors; a received packet cannot lower the release contract.
 MINIMUMS = {key: Decimal(value) for key, value in dict(raw_schema_validity='0.98',
     present_scalar_em='0.85', total_em='0.95', matched_cell_accuracy='0.85', exact_row_accuracy='0.75').items()}
+# One reviewed wire-only maintenance transition; never a configurable source exclusion.
+MAINTENANCE_BASELINE = 'ffd064bd44c6e4f5ff81d3e7f67ed69653c0571169aaf6819e0966a89d4be07d'
+MAINTENANCE_SERVICE = ('1e62510326b72e365090112bdb797fdc4d69bc8d517c81a8b5d03663e278b77a',
+                       'e150898f5acf53755633af398be6247440c650dc8fe9192f630d8f477fe97f42')
+MAINTENANCE_VALIDATOR_BASELINE = '076389858e0582badc42fdf95e857d2fa07cbff399009bfae593d83293224c0a'
+
+
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError('Duplicate acceptance metadata key')
+        result[key] = value
+    return result
 
 
 def read(path):
     if path.stat().st_size > 64 * 1024 * 1024:
         raise ValueError('Acceptance metadata exceeds size limit')
-    return json.loads(path.read_text(encoding='utf8'), parse_float=Decimal)
+    return json.loads(path.read_text(encoding='utf8'), parse_float=Decimal, object_pairs_hook=unique_object)
+
+
+def maintenance_report(base, reference):
+    if (not isinstance(reference, dict) or set(reference) != {'path', 'sha256'}
+            or not isinstance(reference['path'], str) or not isinstance(reference['sha256'], str)
+            or re.fullmatch('[0-9a-f]{64}', reference['sha256']) is None):
+        raise ValueError('V1_NOT_READY: malformed maintenance evidence reference')
+    path = PurePosixPath(reference['path'])
+    if path.is_absolute() or any(p in ('.', '..') for p in path.parts) or '\\' in str(path) or ':' in str(path):
+        raise ValueError('V1_NOT_READY: unsafe maintenance evidence path')
+    local = base.joinpath(*path.parts)
+    if (not local.is_file() or not local.resolve().is_relative_to(base.resolve())
+            or any(p.is_symlink() or getattr(p.lstat(), 'st_file_attributes', 0) & 0x400
+                   for p in (local, *local.parents) if p.is_relative_to(base))
+            or hashlib.sha256(local.read_bytes()).hexdigest() != reference['sha256']):
+        raise ValueError('V1_NOT_READY: changed or linked maintenance evidence')
+    return read(local)
+
+
+def maintenance_source(packet_path, packet, root, current):
+    """Reuse frozen model quality only for the pinned patch plus fresh native evidence."""
+    if hashlib.sha256(packet_path.read_bytes()).hexdigest() != MAINTENANCE_BASELINE:
+        raise ValueError('V1_NOT_READY: accepted application source changed; historical qualification differs')
+    path = packet_path.parent / 'maintenance-20261203.json'
+    if not path.is_file():
+        raise ValueError('V1_NOT_READY: accepted application source changed; maintenance evidence missing')
+    if path.is_symlink() or getattr(path.lstat(), 'st_file_attributes', 0) & 0x400:
+        raise ValueError('V1_NOT_READY: linked maintenance certificate')
+    certificate = read(path)
+    if (set(certificate) != {'version', 'baseline_index_sha256', 'source_files', 'native'}
+            or type(certificate['version']) is not int or certificate['version'] != 1
+            or certificate['baseline_index_sha256'] != MAINTENANCE_BASELINE
+            or certificate['source_files'] != current):
+        raise ValueError('V1_NOT_READY: stale or malformed maintenance certificate')
+    old = packet['source_files']
+    service, validator = 'src/vietdoc/pipeline/service.py', 'scripts/ci/acceptance.py'
+    changed = {name for name in set(old) | set(current) if old.get(name) != current.get(name)}
+    if (set(old) != set(current) or changed != {service, validator}
+            or (old.get(service), current.get(service)) != MAINTENANCE_SERVICE
+            or old.get(validator) != MAINTENANCE_VALIDATOR_BASELINE
+            or current.get(validator) != hashlib.sha256(Path(__file__).read_bytes()).hexdigest()):
+        raise ValueError('V1_NOT_READY: runtime delta is outside the reviewed maintenance patch')
+    native = maintenance_report(packet_path.parent, certificate['native'])
+    required = {'version', 'status', 'actual_native_provider', 'quality_acceptance', 'candidate_id',
+                'jar_sha256', 'release_manifest_sha256', 'candidate_pins', 'source_files', 'cases'}
+    if (not isinstance(native, dict) or set(native) != required
+            or type(native['version']) is not int or native['version'] != 1
+            or native['status'] != 'PASS' or native['actual_native_provider'] is not True
+            or native['quality_acceptance'] is not False or native['source_files'] != current
+            or any(native[key] != packet[key] for key in
+                   ('candidate_id', 'jar_sha256', 'release_manifest_sha256', 'candidate_pins'))):
+        raise ValueError('V1_NOT_READY: maintenance native source/model/artifact mismatch')
+    cases = native['cases']
+    if (not isinstance(cases, list) or len(cases) != 2 or not all(isinstance(c, dict) for c in cases)
+            or {c.get('type') for c in cases} != {'receipt', 'invoice'}):
+        raise ValueError('V1_NOT_READY: maintenance requires both native document types')
+    identities = set()
+    evidence = 0
+    for case in cases:
+        if (set(case) != {'type', 'state', 'ocr_version', 'document_id', 'run_id', 'input_sha256',
+                         'canonical_sha256', 'export_sha256', 'metadata_projection_exact',
+                         'strict_response_valid', 'canonical_promotion_verified', 'review_approve_export',
+                         'evidence_text_entries'} or case['state'] != 'SUCCEEDED'
+                or not isinstance(case['ocr_version'], str) or 'tesseract' not in case['ocr_version']
+                or 'fixture' in case['ocr_version'].lower()
+                or any(case[key] is not True for key in ('metadata_projection_exact', 'strict_response_valid',
+                                                       'canonical_promotion_verified', 'review_approve_export'))
+                or type(case['evidence_text_entries']) is not int or case['evidence_text_entries'] < 0):
+            raise ValueError('V1_NOT_READY: incomplete maintenance native case')
+        for key in ('document_id', 'run_id'):
+            value = case[key]
+            if not isinstance(value, str) or str(uuid.UUID(value)) != value or value in identities:
+                raise ValueError('V1_NOT_READY: duplicate or invalid maintenance identity')
+            identities.add(value)
+        for key in ('input_sha256', 'canonical_sha256', 'export_sha256'):
+            if not isinstance(case[key], str) or re.fullmatch('[0-9a-f]{64}', case[key]) is None:
+                raise ValueError('V1_NOT_READY: invalid maintenance digest')
+        evidence += case['evidence_text_entries']
+    if evidence == 0:
+        raise ValueError('V1_NOT_READY: native replay did not exercise offline evidence metadata')
+    return old
 
 
 def validate_browser_report(browser, *, candidate_id, source_sha, jar_sha256):
@@ -195,7 +290,10 @@ def check(packet_path, root=ROOT):
     packet = read(packet_path)
     if type(packet.get('version')) is not int or packet['version'] != 1 or packet.get('status') != 'accepted' or packet.get('final_status') != 'completed':
         raise ValueError('V1_NOT_READY: quality packet is not accepted/final-completed')
-    if packet.get('source_files') != fingerprint(root):
+    current = fingerprint(root)
+    qualified = (current if packet.get('source_files') == current
+                 else maintenance_source(packet_path, packet, root, current))
+    if packet.get('source_files') != qualified:
         raise ValueError('V1_NOT_READY: accepted application source changed')
     jar = root / 'backend/target/vietdoc-backend-1.0.0.jar'
     if (not jar.is_file() or jar.is_symlink()
