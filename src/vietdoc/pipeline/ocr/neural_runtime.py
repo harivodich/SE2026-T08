@@ -8,8 +8,10 @@ from importlib.metadata import distribution, PackageNotFoundError, version
 import io
 import json
 from pathlib import Path
+import re
 import sys
 import time
+import unicodedata
 import zipfile
 
 from PIL import Image
@@ -17,6 +19,7 @@ from PIL import Image
 from vietdoc.pipeline.ocr.neural_crop import prepare_neural_crop
 from vietdoc.pipeline.extraction.ocr_input import norm
 from vietdoc.pipeline.extraction.table import HEADERS, HEADER_ALIASES
+from vietdoc.pipeline.normalization import normalize_money
 
 UPSTREAM_COMMIT = 'ebd1a86d1d26ca65306e97b72779563e76e00dd8'
 UPSTREAM_MANIFEST_SHA256 = 'c901c4141dd506e909ed283c16be779233b6bdf4c4e1db81c0b73bc0ad5fa417'
@@ -24,6 +27,8 @@ DISTRIBUTION = 'vietdoc-vietocr-runtime'
 VERSION = '0.3.13+ebd1a86'
 CHECKPOINT_SHA256 = 'd46b01859a5bb8f6ca7d403398a1704ac55e7690c11e25140dc70c47852553f0'
 CONTRACT_LABEL_CHECKPOINT_SHA256 = '4b862922472f19fca90d9bdd459b9d52edd99a96b0047382771f1f269f159196'
+TRANSFORMER_CHECKPOINT_SHA256 = '380512193a8b6cbf6fad80deacdc9b6939d10d473d199892fc6408d13775ea59'
+TRANSFORMER_CONFIG_SHA256 = '0df9feee197754c7381871e5dfd07c6f3e292a4853eece6f1af240923e57c907'
 RUNTIME_WHEEL_SHA256 = '419618c8c98bfc87352baa885892977f7d538d51bd701e98d8d5aa5e80db6c84'
 WHEEL_NAME = f'vietdoc_vietocr_runtime-{VERSION}-py3-none-any.whl'
 DEPENDENCIES = {'torch': '2.14.1', 'torchvision': '0.29.1', 'einops': '0.8.2',
@@ -129,10 +134,21 @@ def verified_runtime():
     return package
 
 
-def choose_observation(original: str, neural: str, *, preserve_fragments=False) -> str:
+def choose_observation(original: str, neural: str, *, preserve_fragments=False,
+                       fold_header_marks=False) -> str:
     """Keep a real prior header if the new observation loses or contradicts its role."""
     old = HEADERS.get(HEADER_ALIASES.get(norm(original), norm(original)))
     new = HEADERS.get(HEADER_ALIASES.get(norm(neural), norm(neural)))
+    if fold_header_marks:
+        def folded(text):
+            return ''.join(c for c in unicodedata.normalize('NFD', norm(text))
+                           if not unicodedata.combining(c))
+        # Only classify complete multiword headers; never rewrite observed characters.
+        labels = {folded(label): role for label, role in HEADERS.items() if len(label.split()) > 1}
+        labels.update({folded(label): HEADERS[target] for label, target in HEADER_ALIASES.items()
+                       if len(label.split()) > 1})
+        old = old or labels.get(folded(original))
+        new = new or labels.get(folded(neural))
     if preserve_fragments and norm(original) in {
             word for label in HEADERS.keys() | HEADER_ALIASES.keys()
             for word in label.split() if word.isalpha()}:
@@ -142,9 +158,20 @@ def choose_observation(original: str, neural: str, *, preserve_fragments=False) 
 
 class NeuralLineRecognizer:
     """One bounded CUDA recognizer, owned by the existing OCR engine slot."""
-    def __init__(self, weights: Path, *, checkpoint_sha256=None):
+    def __init__(self, weights: Path, *, checkpoint_sha256=None, transformer_config: Path | None = None,
+                 preserve_marks: bool = False):
         expected = CHECKPOINT_SHA256 if checkpoint_sha256 is None else checkpoint_sha256
-        if expected not in (CHECKPOINT_SHA256, CONTRACT_LABEL_CHECKPOINT_SHA256):
+        self.contrast = transformer_config is not None
+        self.preserve_marks = preserve_marks
+        if transformer_config is not None:
+            transformer_config = Path(transformer_config).absolute()
+            if (not transformer_config.is_file() or transformer_config.resolve() != transformer_config
+                    or transformer_config.stat().st_size > 16384
+                    or sha256(transformer_config.read_bytes()).hexdigest() != TRANSFORMER_CONFIG_SHA256
+                    or checkpoint_sha256 not in (None, TRANSFORMER_CHECKPOINT_SHA256)):
+                raise ValueError('Unapproved transformer recognition configuration')
+            expected = TRANSFORMER_CHECKPOINT_SHA256
+        elif expected not in (CHECKPOINT_SHA256, CONTRACT_LABEL_CHECKPOINT_SHA256):
             raise ValueError('Unapproved neural checkpoint selection')
         weights = Path(weights).absolute()
         if not weights.is_file() or weights.resolve() != weights:
@@ -159,7 +186,11 @@ class NeuralLineRecognizer:
         # Recheck cached/imported module origins after transitive imports as well.
         verified_runtime()
         config = yaml.safe_load(Path(package.locate_file('vietocr/_runtime/config/base.yml')).read_text(encoding='utf-8'))
-        config.update(yaml.safe_load(Path(package.locate_file('vietocr/_runtime/config/vgg-seq2seq.yml')).read_text(encoding='utf-8')))
+        selected_config = (transformer_config if transformer_config is not None else
+                           Path(package.locate_file('vietocr/_runtime/config/vgg-seq2seq.yml')))
+        config.update(yaml.safe_load(selected_config.read_text(encoding='utf-8')))
+        if transformer_config is not None:
+            config['seq_modeling'] = 'transformer'
         config['cnn']['pretrained'] = False
         config['device'] = 'cuda:0'
         if not torch.cuda.is_available():
@@ -177,7 +208,7 @@ class NeuralLineRecognizer:
         import torch
         if time.monotonic() >= deadline:
             raise TimeoutError('Neural OCR deadline expired')
-        with prepare_neural_crop(image) as crop:
+        with prepare_neural_crop(image, contrast=self.contrast, preserve_marks=self.preserve_marks) as crop:
             tensor = self.api.process_input(crop, 32, 32, 512).to('cuda:0')
             with torch.inference_mode():
                 sequences, _ = self.api.translate(tensor, self.model, max_seq_length=128)
@@ -190,6 +221,71 @@ class NeuralLineRecognizer:
         model, self.model = self.model, None
         if model is not None:
             model.to('cpu')
+
+
+class RoutedLineRecognizer:
+    """Explicit two-model profile: retain structured observations, recognize prose."""
+    def __init__(self, root: Path, *, preserve_marks: bool = False):
+        with ExitStack() as resources:
+            self.lexical = NeuralLineRecognizer(root / 'model.pth',
+                                               checkpoint_sha256=CONTRACT_LABEL_CHECKPOINT_SHA256)
+            resources.callback(self.lexical.close)
+            self.text = NeuralLineRecognizer(root / 'transformer.pth',
+                checkpoint_sha256=TRANSFORMER_CHECKPOINT_SHA256,
+                transformer_config=root / 'vgg-transformer.yml', preserve_marks=preserve_marks)
+            resources.callback(self.text.close)
+            resources.pop_all()
+
+    def recognize(self, image: Image.Image, *, deadline: float) -> str:
+        observed = self.lexical.recognize(image, deadline=deadline)
+        return self._route(observed, image, deadline)
+
+    def _route(self, observed, image, deadline):
+        label = norm(observed)
+        if (re.fullmatch(r'\d[\d.,:/ \-]*(?:đ|₫|vnđ|vnd)?', observed.strip(), re.IGNORECASE)
+                or label in HEADERS or label in HEADER_ALIASES
+                or label in {word for text in HEADERS.keys() | HEADER_ALIASES.keys() for word in text.split()}):
+            return observed
+        return self._recognize_prose(image, deadline=deadline)
+
+    def _recognize_prose(self, image, *, deadline):
+        return self.text.recognize(image, deadline=deadline)
+
+    def recognize_corroborated(self, image, *, recrop, deadline):
+        """Return whole observations only; unresolved numeric conflicts abstain."""
+        observed = self.lexical.recognize(image, deadline=deadline)
+        first = normalize_money(observed)
+        if first.status != 'ok':
+            return self._route(observed, image, deadline), False, False
+        second = self.text.recognize(image, deadline=deadline)
+        alternative = normalize_money(second)
+        if alternative.status != 'ok' or alternative.value == first.value:
+            return observed, False, False
+        if recrop is None:
+            return '', False, True
+
+        def comparison_value(raw):
+            value = normalize_money(raw)
+            if value.status != 'ok' and raw.endswith(('d','D')):
+                # Compare a currency-glyph observation; never publish a rewritten token.
+                value = normalize_money(raw[:-1])
+            return value.value if value.status == 'ok' else None
+
+        left = self.lexical.recognize(recrop, deadline=deadline)
+        right = self.text.recognize(recrop, deadline=deadline)
+        value = comparison_value(left)
+        if value is not None and value == comparison_value(right):
+            if value == first.value:
+                return observed, True, False
+            if value == alternative.value:
+                return second, True, False
+        return '', False, True
+
+    def close(self):
+        try:
+            self.text.close()
+        finally:
+            self.lexical.close()
 
 
 if __name__ == '__main__':
