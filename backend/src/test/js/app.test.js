@@ -7,7 +7,7 @@ import { ApiClient as ReviewApiClient } from "../../main/resources/static/api.js
 
 const source = readFileSync(new URL("../../main/resources/static/app.js", import.meta.url), "utf8")
   .replace(/import \{[\s\S]*?\} from "\.\/(?:api|domain)\.js";/g, "")
-  + "\nglobalThis.hooks = { state, openDocument, previewRevision, refreshDocuments, pollJob, rerun, saveReview, approve, adoptCandidate, uploadAndProcess, login, logout, apiFailure, updateBoundValue, render, sourceForField: typeof sourceForField === 'function' ? sourceForField : undefined, selectSource: typeof selectSource === 'function' ? selectSource : undefined, syncSourceSelection: typeof syncSourceSelection === 'function' ? syncSourceSelection : undefined };";
+  + "\nglobalThis.hooks = { state, openDocument, previewRevision, refreshDocuments, pollJob, rerun, saveReview, approve, adoptCandidate, uploadAndProcess, login, logout, apiFailure, updateBoundValue, render, register, showAuthForm, sourceForField: typeof sourceForField === 'function' ? sourceForField : undefined, selectSource: typeof selectSource === 'function' ? selectSource : undefined, syncSourceSelection: typeof syncSourceSelection === 'function' ? syncSourceSelection : undefined };";
 
 class ApiError extends Error {
   constructor(status, code = "") { super("API error"); this.status = status; this.code = code; }
@@ -53,6 +53,7 @@ async function harness(routes = {}) {
   class ApiClient {
     me() { return Promise.reject(new ApiError(401)); }
     login(username, password) { return routes.login(username, password); }
+    register(username, password) { return routes.register(username, password); }
     document(id) { return routes.document(id); }
     revisions(id) { return routes.revisions?.(id) ?? Promise.resolve({ items: [] }); }
     runs(id) { return routes.runs?.(id) ?? Promise.resolve({ items: [] }); }
@@ -73,7 +74,7 @@ async function harness(routes = {}) {
     window: { confirm: routes.confirm ?? (() => true) },
     URL: { createObjectURL: blob => blob.url, revokeObjectURL() {} },
     crypto: { randomUUID: () => "00000000-0000-4000-8000-000000000001" },
-    structuredClone, AbortController, setInterval: callback => intervals.push(callback), clearInterval() {},
+    structuredClone, AbortController, TextEncoder, setInterval: callback => intervals.push(callback), clearInterval() {},
     setTimeout(callback, delay) {
       const id = nextTimer++;
       timers.set(id, { callback, due: now + delay });
@@ -118,6 +119,76 @@ function doc(id, version, total = "100", items = []) {
     },
   };
 }
+
+test("registration returns to login without authenticating and clears both passwords", async () => {
+  let registered;
+  const app = await harness({ register: async (username, password) => {
+    registered = { username, password }; return { user: { id: "new", username } };
+  } });
+  app.state.user = null;
+  app.showAuthForm("register");
+  app.state.username = "new-owner";
+  app.state.password = app.state.confirmPassword = "test-registration-password";
+  await app.register({ preventDefault() {} });
+  assert.equal(registered.username, "new-owner");
+  assert.equal(app.state.user, null);
+  assert.equal(app.state.authMode, "login");
+  assert.equal(app.state.username, "new-owner");
+  assert.equal(app.state.password, "");
+  assert.equal(app.state.confirmPassword, "");
+  assert.match(app.root.innerHTML, /Đăng ký thành công/);
+  assert.match(app.root.innerHTML, /data-login/);
+});
+
+test("registration rejects mismatched or oversized passwords before sending a request", async () => {
+  let calls = 0;
+  const app = await harness({ register: async () => { calls++; } });
+  app.state.user = null;
+  app.showAuthForm("register");
+  app.state.username = "new-owner";
+  app.state.password = "test-registration-password";
+  app.state.confirmPassword = "different-password";
+  await app.register({ preventDefault() {} });
+  assert.equal(calls, 0);
+  assert.match(app.state.message.text, /không khớp/);
+  app.state.password = app.state.confirmPassword = "ậ".repeat(25);
+  await app.register({ preventDefault() {} });
+  assert.equal(calls, 0);
+  assert.match(app.state.message.text, /72 byte/);
+});
+
+test("duplicate registration keeps username and registration form without retaining secrets", async () => {
+  const app = await harness({ register: async () => { throw new ApiError(409, "USERNAME_UNAVAILABLE"); } });
+  app.state.user = null;
+  app.showAuthForm("register");
+  app.state.username = "existing-user";
+  app.state.password = app.state.confirmPassword = "test-registration-password";
+  await app.register({ preventDefault() {} });
+  assert.equal(app.state.authMode, "register");
+  assert.equal(app.state.username, "existing-user");
+  assert.equal(app.state.password, "");
+  assert.equal(app.state.confirmPassword, "");
+  assert.match(app.state.message.text, /USERNAME_UNAVAILABLE/);
+});
+
+test("auth form switch uses password-manager hints and prevents switching during submission", async () => {
+  const pending = deferred(); let calls = 0;
+  const app = await harness({ register: async username => { calls++; await pending.promise; return { user: { username } }; } });
+  app.state.user = null;
+  app.showAuthForm("register");
+  assert.match(app.root.innerHTML, /autocomplete="new-password"/);
+  assert.match(app.root.innerHTML, /id="confirm-password"/);
+  app.state.username = "new-owner";
+  app.state.password = app.state.confirmPassword = "test-registration-password";
+  const request = app.register({ preventDefault() {} });
+  await new Promise(setImmediate);
+  await app.register({ preventDefault() {} });
+  app.showAuthForm("login");
+  assert.equal(calls, 1);
+  assert.equal(app.state.authMode, "register");
+  pending.resolve(); await request;
+  assert.match(app.root.innerHTML, /autocomplete="current-password"/);
+});
 
 test("source selection highlights only the focused field without reviewing or saving", async () => {
   const current = doc("source", 1);

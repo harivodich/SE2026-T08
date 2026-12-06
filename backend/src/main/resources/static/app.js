@@ -38,6 +38,8 @@ const state = {
   libraryOpen: true,
   username: "",
   password: "",
+  confirmPassword: "",
+  authMode: "login",
   busy: false,
   busyAction: "",
   message: null,
@@ -243,6 +245,9 @@ function releaseBusy(owner) {
 }
 
 function clearSession() {
+  state.password = "";
+  state.confirmPassword = "";
+  state.authMode = "login";
   cancelAutosave();
   autosaveFlight = null;
   autosaveBlocked = false;
@@ -329,6 +334,40 @@ async function login(event) {
     listTimer = setInterval(() => refreshDocuments().catch(error => {
       if (session === sessionGeneration) apiFailure(error, { passive: true });
     }), 5000);
+  } catch (error) { if (session === sessionGeneration) apiFailure(error); }
+  finally { if (session === sessionGeneration) state.password = ""; releaseBusy(owner); }
+}
+
+function showAuthForm(mode) {
+  if (state.busy) return;
+  state.authMode = mode === "register" ? "register" : "login";
+  state.password = state.confirmPassword = "";
+  state.message = null;
+  render();
+}
+
+async function register(event) {
+  event.preventDefault();
+  if (state.busy || state.user) return;
+  const { username, password, confirmPassword } = state;
+  let error;
+  if (!/^[a-z0-9][a-z0-9._-]{2,49}$/.test(username))
+    error = "Tên đăng nhập cần 3–50 ký tự thường, số, dấu chấm, gạch dưới hoặc gạch ngang; bắt đầu bằng chữ hoặc số.";
+  else if ([...password].length < 12 || new TextEncoder().encode(password).length > 72)
+    error = "Mật khẩu cần ít nhất 12 ký tự và không quá 72 byte UTF-8.";
+  else if (password !== confirmPassword) error = "Hai mật khẩu không khớp. Hãy nhập lại.";
+  state.password = state.confirmPassword = "";
+  if (error) { state.message = { kind: "error", text: error }; return render(); }
+  const session = sessionGeneration;
+  const owner = beginBusy("register");
+  try {
+    await refreshCsrf();
+    if (session !== sessionGeneration) return;
+    const result = await api().register(username, password);
+    if (session !== sessionGeneration) return;
+    state.username = result.user.username;
+    state.authMode = "login";
+    state.message = { kind: "success", text: "Đăng ký thành công. Hãy đăng nhập để bắt đầu." };
   } catch (error) { if (session === sessionGeneration) apiFailure(error); }
   finally { releaseBusy(owner); }
 }
@@ -715,18 +754,22 @@ function syncMessage() {
 }
 
 function renderLogin() {
+  const signup = state.authMode === "register";
+  const disabled = state.busy ? "disabled" : "";
   return `<main class="login-page">
     <section class="login-card">
       <div class="brand"><span class="brand-mark" aria-hidden="true">V</span><span class="brand-text">VietDoc<span class="brand-sub">Đối chiếu chứng từ</span></span></div>
-      <h1>Đăng nhập</h1>
-      <p class="subtitle">Dùng tài khoản VietDoc được cấp để tiếp tục.</p>
+      <h1>${signup ? "Đăng ký tài khoản" : "Đăng nhập"}</h1>
+      <p class="subtitle">${signup ? "Tạo tài khoản để lưu và đối chiếu chứng từ của bạn." : "Đăng nhập để tiếp tục đối chiếu chứng từ."}</p>
       ${renderModeBadge()}
-      <form class="login-form" data-login>
-        <div class="field"><label for="username">Tên đăng nhập</label><input id="username" name="username" autocomplete="username" required value="${escapeHtml(state.username)}" /></div>
-        <div class="field"><label for="password">Mật khẩu</label><input id="password" name="password" type="password" autocomplete="current-password" required value="${escapeHtml(state.password)}" /></div>
-        <button class="btn btn-primary full" type="submit" ${state.busy ? "disabled" : ""}>${state.busy ? '<span class="spinner" aria-hidden="true"></span> Đang đăng nhập' : "Đăng nhập"}</button>
+      <form class="login-form" ${signup ? "data-register" : "data-login"}>
+        <div class="field"><label for="username">Tên đăng nhập</label><input id="username" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" ${disabled} ${signup ? 'minlength="3" maxlength="50" aria-describedby="username-help"' : ""} required value="${escapeHtml(state.username)}" />${signup ? '<small id="username-help">3–50 ký tự thường, số, dấu chấm, gạch dưới hoặc gạch ngang; bắt đầu bằng chữ hoặc số.</small>' : ""}</div>
+        <div class="field"><label for="password">Mật khẩu</label><input id="password" name="password" type="password" autocomplete="${signup ? "new-password" : "current-password"}" ${disabled} ${signup ? 'minlength="12" aria-describedby="password-help"' : ""} required value="${escapeHtml(state.password)}" />${signup ? '<small id="password-help">Ít nhất 12 ký tự, tối đa 72 byte UTF-8. Có thể dán mật khẩu từ trình quản lý mật khẩu.</small>' : ""}</div>
+        ${signup ? `<div class="field"><label for="confirm-password">Nhập lại mật khẩu</label><input id="confirm-password" name="confirm-password" type="password" autocomplete="new-password" ${disabled} required value="${escapeHtml(state.confirmPassword)}" /></div>` : ""}
+        <button class="btn btn-primary full" type="submit" ${disabled}>${state.busy ? '<span class="spinner" aria-hidden="true"></span> Đang xử lý' : signup ? "Tạo tài khoản" : "Đăng nhập"}</button>
       </form>
-      ${state.message ? `<div class="notice error" role="alert" data-message>${escapeHtml(state.message.text)}</div>` : ""}
+      <button class="btn btn-quiet full" type="button" data-auth-mode="${signup ? "login" : "register"}" ${disabled}>${signup ? "Đã có tài khoản? Đăng nhập" : "Chưa có tài khoản? Đăng ký"}</button>
+      ${state.message ? `<div class="notice ${state.message.kind === "success" ? "success" : "error"}" role="alert" data-message>${escapeHtml(state.message.text)}</div>` : ""}
     </section>
   </main>`;
 }
@@ -1061,6 +1104,7 @@ function formatDate(value) {
 
 root.addEventListener("submit", (event) => {
   if (event.target.matches("[data-login]")) return login(event);
+  if (event.target.matches("[data-register]")) return register(event);
   if (event.target.matches("[data-upload]")) return uploadAndProcess(event);
 });
 
@@ -1068,6 +1112,7 @@ root.addEventListener("input", (event) => {
   const target = event.target;
   if (target.name === "username") state.username = target.value;
   if (target.name === "password") state.password = target.value;
+  if (target.name === "confirm-password") state.confirmPassword = target.value;
   if (target.matches("[data-scalar], [data-item-field]")) updateBoundValue(target);
   if (target.matches("[data-reason]")) state.reviewReason = target.value;
 });
@@ -1092,6 +1137,8 @@ root.addEventListener("change", (event) => {
 });
 
 root.addEventListener("click", (event) => {
+  const authMode = event.target.closest("[data-auth-mode]");
+  if (authMode) return showAuthForm(authMode.dataset.authMode);
   const source = event.target.closest("[data-warning-source]");
   if (source) return focusWarningSource(source.dataset.warningSource);
   const open = event.target.closest("[data-open]");

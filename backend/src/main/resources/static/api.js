@@ -45,6 +45,9 @@ export class ApiClient {
   }
 
   me() { return this.request("/auth/me"); }
+  register(username, password) {
+    return this.request("/auth/register", { method: "POST", body: JSON.stringify({ username, password }) });
+  }
   csrf() { return this.request("/auth/csrf"); }
   async logout() {
     const result = await this.request("/auth/logout", { method: "POST" });
