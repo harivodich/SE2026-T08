@@ -32,8 +32,10 @@ const state = {
   reviewReason: "Đã đối chiếu với ảnh nguồn",
   exportRevisionId: "",
   imageUrl: "",
+  sourceSelection: null,
   uploadFile: null,
   uploadType: "receipt",
+  libraryOpen: true,
   username: "",
   password: "",
   busy: false,
@@ -78,6 +80,7 @@ function setEditorDocument(document) {
   pendingReviewReason = false;
   state.document = document;
   state.previewRevisionId = null;
+  state.sourceSelection = null;
   state.editorBase = document.head ? {
     id: document.head_revision_id, version: document.version,
     payload: copy(document.head.payload),
@@ -411,6 +414,7 @@ async function openDocument(id, { force = false, transferFrom = null } = {}) {
     state.revisions = revisions.items || [];
     state.runs = runs.items || [];
     state.imageUrl = URL.createObjectURL(image);
+    state.libraryOpen = false;
     render();
     if (isActiveJob(state.document.job)) startJobPolling();
     else clearInterval(jobTimer);
@@ -665,7 +669,7 @@ function syncDraftControls() {
   const remote = remoteChanged();
   const status = root.querySelector("[data-save-state]");
   if (status) status.textContent = autosaveBlocked ? "Chưa lưu: có xung đột" :
-    autosaveFlight ? "Đang lưu bản nháp…" : pending ? "Có thay đổi chưa lưu" : "Đã lưu bản nháp";
+    autosaveFlight ? "Đang lưu bản nháp…" : pending ? "Có thay đổi chưa lưu" : "Đã lưu";
   const saveButton = root.querySelector('[data-action="save"]');
   if (saveButton) saveButton.disabled = !pending || saveBlockedByRemote() || state.busy || !!autosaveFlight || autosaveBlocked;
   const approveButton = root.querySelector('[data-action="approve"]');
@@ -684,6 +688,7 @@ function render({ passive = false } = {}) {
     if (notice) notice.hidden = !remoteChanged();
     syncMessage();
     syncDraftControls();
+    syncSourceSelection();
     return;
   }
   const scrollTop = passive ? root.querySelector(".review-scroll")?.scrollTop : undefined;
@@ -697,6 +702,7 @@ function render({ passive = false } = {}) {
     if (scroll) scroll.scrollTop = scrollTop;
   }
   syncMessage();
+  syncSourceSelection();
 }
 
 function syncMessage() {
@@ -710,23 +716,18 @@ function syncMessage() {
 
 function renderLogin() {
   return `<main class="login-page">
-    <section class="login-art">
-      <div><div class="brand"><span class="brand-mark">V</span><span>VietDoc<small>document review workspace</small></span></div>
-        <h1>Đọc chứng từ. Đối chiếu tự tin.</h1>
-        <p>Ảnh được lưu riêng tư. Bạn kiểm tra, chỉnh sửa và duyệt dữ liệu trước khi xuất.</p>
-      </div>
-    </section>
-    <section class="login-content"><div class="login-card">
-      <div class="eyebrow">Không gian làm việc an toàn</div>
-      <h2>Đăng nhập</h2><p>Dùng tài khoản VietDoc được cấp để tiếp tục.</p>
+    <section class="login-card">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">V</span><span class="brand-text">VietDoc<span class="brand-sub">Đối chiếu chứng từ</span></span></div>
+      <h1>Đăng nhập</h1>
+      <p class="subtitle">Dùng tài khoản VietDoc được cấp để tiếp tục.</p>
       ${renderModeBadge()}
       <form class="login-form" data-login>
         <div class="field"><label for="username">Tên đăng nhập</label><input id="username" name="username" autocomplete="username" required value="${escapeHtml(state.username)}" /></div>
         <div class="field"><label for="password">Mật khẩu</label><input id="password" name="password" type="password" autocomplete="current-password" required value="${escapeHtml(state.password)}" /></div>
-        <button class="btn btn-primary" type="submit" ${state.busy ? "disabled" : ""}>${state.busy ? '<span class="spinner"></span> Đang đăng nhập' : "Đăng nhập"}</button>
+        <button class="btn btn-primary full" type="submit" ${state.busy ? "disabled" : ""}>${state.busy ? '<span class="spinner" aria-hidden="true"></span> Đang đăng nhập' : "Đăng nhập"}</button>
       </form>
-      ${state.message ? `<div class="notice error" data-message>${escapeHtml(state.message.text)}</div>` : ""}
-    </div></section>
+      ${state.message ? `<div class="notice error" role="alert" data-message>${escapeHtml(state.message.text)}</div>` : ""}
+    </section>
   </main>`;
 }
 
@@ -735,22 +736,23 @@ function renderShell() {
   const selected = state.document;
   return `<div class="shell">
     <header class="topbar">
-      <div class="brand"><span class="brand-mark">V</span><span>VietDoc<small>document review workspace</small></span></div>
-      <div class="userbar"><span class="avatar">${escapeHtml((state.user.username || "U").slice(0, 1).toUpperCase())}</span><span>${escapeHtml(state.user.username)}</span><button class="btn btn-quiet btn-small" data-action="logout">Đăng xuất</button></div>
+      <div class="brand"><span class="brand-mark" aria-hidden="true">V</span><span class="brand-text">VietDoc</span></div>
+      <div class="header-document"><h1>${selected ? escapeHtml(selected.filename) : "Chứng từ của bạn"}</h1><div class="header-context">${selected ? `<span>${selected.document_type === "receipt" ? "Hóa đơn bán lẻ" : "Hóa đơn"}</span>` : ""}${renderModeBadge()}</div></div>
+      <div class="userbar">${selected ? `<button type="button" class="btn btn-quiet btn-small" data-action="reload">Tải lại</button>` : ""}<span class="avatar" aria-hidden="true">${escapeHtml((state.user.username || "U").slice(0, 1).toUpperCase())}</span><span class="userbar-name">${escapeHtml(state.user.username)}</span><button type="button" class="btn btn-quiet btn-small" data-action="logout">Đăng xuất</button></div>
     </header>
     <main class="page">
-      <div class="page-head"><div><div class="eyebrow">VietDoc / Review</div><h1>Chứng từ của bạn</h1><p class="subtitle">Tải lên, đối chiếu dữ liệu và duyệt trước khi xuất.</p>${renderModeBadge()}</div>
-        ${selected ? `<button class="btn btn-secondary" data-action="reload">Tải lại</button>` : ""}
-      </div>
       <div class="notice" data-message role="alert" ${state.message ? "" : "hidden"}></div>
       <div class="layout">
-        <aside>
+        <details class="document-library" data-library ${state.libraryOpen ? "open" : ""}>
+          <summary>Chọn hoặc tải chứng từ <span class="meta-count">${state.documents.length} gần đây</span></summary>
+          <div class="library-content">
           ${renderUpload()}
-          <section class="panel"><div class="panel-head"><h2>Danh sách chứng từ</h2><span class="pill">${state.documents.length} gần đây</span></div>
-            <div class="panel-body"><div class="document-list">${docs || '<div class="empty-state">Chưa có chứng từ. Tải ảnh hoặc PDF lên để bắt đầu.</div>'}</div></div>
+          <section class="panel"><div class="panel-head"><h2>Danh sách chứng từ</h2><span class="meta-count">${state.documents.length} gần đây</span></div>
+            <div class="panel-body"><div class="document-list">${docs || '<div class="empty-state empty-state-compact">Chưa có chứng từ. Tải ảnh hoặc PDF lên để bắt đầu.</div>'}</div></div>
           </section>
-        </aside>
-        <section class="panel workspace">${selected ? renderWorkspace(selected) : renderWelcome()}</section>
+          </div>
+        </details>
+        <section class="panel workspace" aria-label="Khu vực đối chiếu chứng từ">${selected ? renderWorkspace(selected) : renderWelcome()}</section>
       </div>
     </main>
   </div>`;
@@ -758,45 +760,52 @@ function renderShell() {
 
 function renderModeBadge() {
   const label = processingMode === "demo" ? "Demo · kết quả giả lập" :
-    processingMode === "manual" ? "Manual · không chạy AI" : "Chế độ xử lý chưa xác định";
+    processingMode === "manual" ? "Manual · không chạy AI" :
+    processingMode === "http" ? "Dịch vụ AI · xử lý trực tuyến" : "Chế độ xử lý chưa xác định";
   return `<span class="pill mode-pill" data-processing-mode>${label}</span>`;
 }
 
 function renderUpload() {
   const fileText = state.uploadFile ? escapeHtml(state.uploadFile.name) : "";
-  return `<section class="panel upload-card"><div class="panel-head"><h2>Tải chứng từ lên</h2><span class="eyebrow">Bước 1</span></div>
+  return `<section class="panel"><div class="panel-head"><h2>Tải chứng từ lên</h2></div>
     <div class="panel-body"><form data-upload>
-      <div class="dropzone" data-dropzone tabindex="0" role="button" aria-label="Chọn hoặc thả file chứng từ">
-        <div class="upload-icon">↑</div><strong>Kéo thả ảnh hoặc PDF vào đây</strong><p>Hỗ trợ JPG, PNG hoặc PDF · tối đa 20 MB</p>
-        <label class="browse" for="upload-file">Chọn file</label><input id="upload-file" type="file" accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf" hidden />
-        ${fileText ? `<div class="file-name">${fileText}</div>` : ""}
+      <div class="dropzone" data-dropzone>
+        <div class="upload-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13V4"/><path d="M6.5 7.5 10 4l3.5 3.5"/><path d="M4 14.5v1a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-1"/></svg></div>
+        <strong>Kéo thả ảnh hoặc PDF vào đây</strong>
+        <p>Hỗ trợ JPG, PNG hoặc PDF · tối đa 20 MB</p>
+        <label class="browse" for="upload-file"><span>Chọn tệp</span><input id="upload-file" class="file-input" type="file" accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf" /></label>
+        ${fileText ? `<div class="file-name" title="${fileText}">${fileText}</div>` : ""}
       </div>
-      <div class="upload-controls"><select name="document_type" aria-label="Loại chứng từ"><option value="receipt" ${state.uploadType === "receipt" ? "selected" : ""}>Receipt / Hóa đơn bán lẻ</option><option value="invoice" ${state.uploadType === "invoice" ? "selected" : ""}>Invoice / Hóa đơn</option></select>
-        <button class="btn btn-primary" type="submit" ${state.busy ? "disabled" : ""}>${state.busyAction === "upload" ? '<span class="spinner"></span>' : "Tải & xử lý"}</button></div>
-      <p class="upload-note"><span>🔒</span><span>File gốc ở private storage. Metadata, hash và trạng thái job được quản lý trong backend.</span></p>
+      <div class="upload-form-grid">
+        <div class="field"><label for="upload-type">Loại chứng từ</label><select id="upload-type" name="document_type"><option value="receipt" ${state.uploadType === "receipt" ? "selected" : ""}>Hóa đơn bán lẻ (Receipt)</option><option value="invoice" ${state.uploadType === "invoice" ? "selected" : ""}>Hóa đơn (Invoice)</option></select></div>
+        <button class="btn btn-primary full" type="submit" ${state.busy ? "disabled" : ""}>${state.busyAction === "upload" ? '<span class="spinner" aria-hidden="true"></span> Đang tải lên' : "Tải & xử lý"}</button>
+      </div>
+      <p class="upload-note">Tệp gốc được lưu riêng tư trên hệ thống. Dữ liệu và trạng thái xử lý được quản lý tự động.</p>
     </form></div></section>`;
 }
 
 function renderDocumentRow(document) {
   const status = documentStatus(document);
-  return `<button class="document-row ${document.id === state.selectedId ? "active" : ""}" data-open="${escapeHtml(document.id)}">
+  const selected = document.id === state.selectedId;
+  return `<button type="button" class="document-row${selected ? " active" : ""}" data-open="${escapeHtml(document.id)}"${selected ? ' aria-current="true"' : ""}>
     <span class="document-row-top"><span class="document-name">${escapeHtml(document.filename)}</span><span class="pill pill-${status.toLowerCase()}">${escapeHtml(statusLabel(status))}</span></span>
-    <span class="document-meta">${document.document_type === "receipt" ? "Receipt" : "Invoice"} · ${formatDate(document.created_at)}${document.job?.state === "FAILED" ? ` · ${escapeHtml(document.job.error_code || "Lỗi")}` : ""}</span>
+    <span class="document-meta">${document.document_type === "receipt" ? "Hóa đơn bán lẻ" : "Hóa đơn"} · ${escapeHtml(formatDate(document.created_at))}${document.job?.state === "FAILED" ? ` · ${escapeHtml(document.job.error_code || "Lỗi")}` : ""}</span>
   </button>`;
 }
 
 function renderWelcome() {
-  return `<div class="viewer-side"><div class="viewer-toolbar"><strong>Ảnh chứng từ</strong></div><div class="image-stage"><div class="empty-viewer"><div class="upload-icon">▧</div>Chọn chứng từ trong danh sách hoặc tải file mới lên để xem ảnh và dữ liệu trích xuất.</div></div></div>
-    <div class="review-side"><div class="review-toolbar"><h2>Đối chiếu dữ liệu</h2></div><div class="empty-state">Ảnh sẽ hiển thị bên trái.<br />Các trường và dòng hàng sẽ xuất hiện ở đây sau khi xử lý.</div></div>`;
+  return `<div class="review-side"><div class="review-toolbar"><h2>Đối chiếu dữ liệu</h2></div><div class="empty-state">Chọn một chứng từ để xem thông tin, kiểm tra dòng hàng và duyệt dữ liệu tại đây.</div></div>
+    <div class="viewer-side"><div class="viewer-toolbar"><strong>Chứng từ gốc</strong></div><div class="image-stage image-stage-empty"><div class="empty-viewer"><div class="upload-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2.5" width="12" height="15" rx="1.5"/><path d="M7 7h6M7 10.5h6M7 14h4"/></svg></div>Ảnh chứng từ sẽ xuất hiện tại đây.<br />Mở danh sách phía trên để chọn hoặc tải tệp mới.</div></div></div>`;
 }
 
 function renderWorkspace(document) {
   const status = documentStatus(document);
   const revision = state.previewRevisionId ?
     state.revisions.find((item) => item.id === state.previewRevisionId) : document.head;
-  return `<div class="viewer-side"><div class="viewer-toolbar"><strong>Ảnh chứng từ${state.previewRevisionId ? " · Revision lịch sử" : ""}</strong><span class="pill">Trang 1 / 1</span></div>
-      <div class="image-stage">${state.imageUrl ? `<div class="image-frame"><img class="document-image" src="${escapeHtml(state.imageUrl)}" alt="Ảnh chứng từ ${escapeHtml(document.filename)}" />${renderSourceOverlay(revision?.field_metadata || [])}</div>` : '<div class="loading">Đang tải ảnh…</div>'}</div>
-    </div><div class="review-side">${renderReview(document, status)}</div>`;
+  return `<div class="review-side" id="review-panel" tabindex="-1">${renderReview(document, status)}</div>
+    <div class="viewer-side" id="source-panel" tabindex="-1"><div class="viewer-toolbar"><strong>Chứng từ gốc${state.previewRevisionId ? " · Revision lịch sử" : ""}<span class="source-status" data-source-status role="status" aria-live="polite"></span></strong><div class="viewer-tools"><a class="btn btn-quiet btn-small mobile-view-switch" href="#review-panel">Về dữ liệu</a><span class="meta-badge">Trang 1 / 1</span>${state.imageUrl ? `<a class="btn btn-secondary btn-small" href="${escapeHtml(state.imageUrl)}" target="_blank" rel="noopener">Mở ảnh gốc<span class="sr-only"> trong tab mới</span></a>` : ""}</div></div>
+      <div class="image-stage">${state.imageUrl ? `<div class="image-frame"><img class="document-image" src="${escapeHtml(state.imageUrl)}" alt="Ảnh chứng từ ${escapeHtml(document.filename)}" /><div data-source-overlay data-revision="${escapeHtml(revision?.id || "")}">${renderSourceOverlay(revision?.field_metadata || [])}</div></div>` : '<div class="loading" role="status" aria-live="polite">Đang tải ảnh…</div>'}</div>
+    </div>`;
 }
 
 function renderSourceOverlay(metadata) {
@@ -805,12 +814,94 @@ function renderSourceOverlay(metadata) {
     const quad = region.quad;
     if (region.page !== 0 || !Array.isArray(quad) || quad.length !== 4 ||
         !quad.every(point => Array.isArray(point) && point.length === 2 &&
-          point.every(value => Number.isFinite(value) && value >= 0 && value <= 1))) continue;
+          point.every(value => Number.isFinite(value) && value >= 0 && value <= 1)) ||
+        !quad.every((a, i) => {
+          const b = quad[(i + 1) % 4], c = quad[(i + 2) % 4];
+          return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) > 0;
+        })) continue;
     const points = quad.map(point => `${Math.round(point[0] * 1000)},${Math.round(point[1] * 1000)}`).join(" ");
-    polygons.push(`<polygon points="${points}"><title>${escapeHtml(field.path)}</title></polygon>`);
+    polygons.push(`<polygon data-source-path="${escapeHtml(field.path)}" visibility="hidden" points="${points}"><title>${escapeHtml(field.path)}</title></polygon>`);
   }
   return polygons.length ? `<svg class="source-overlay" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label="Vùng bằng chứng trên ảnh canonical">${polygons.join("")}</svg>` : "";
 }
+
+function sourceForField(target) {
+  const head = state.document?.head;
+  if (!head || !state.payload || state.previewRevisionId || !target?.dataset) return null;
+  const fields = state.document.document_type === "receipt" ? RECEIPT_FIELDS : INVOICE_FIELDS;
+  const scalar = fields.find(([key]) => key === target.dataset.scalar);
+  if (scalar) return { path: `/${scalar[0]}`, label: scalar[1],
+    changed: String(state.payload[scalar[0]] ?? "") !== String(head.payload[scalar[0]] ?? "") };
+  const field = ITEM_FIELDS.find(([key]) => key === target.dataset.itemField);
+  if (!field || !/^(0|[1-9]\d*)$/.test(target.dataset.index ?? "")) return null;
+  const index = Number(target.dataset.index), row = state.rowIds[index];
+  if (!state.payload.items[index]) return null;
+  const original = head.row_ids || [];
+  const unique = row && state.rowIds.filter(id => id === row).length === 1 &&
+    original.filter(id => id === row).length === 1;
+  const sourceIndex = unique ? original.indexOf(row) : -1;
+  return { path: sourceIndex < 0 ? null : `/items/${sourceIndex}/${field[0]}`,
+    label: `Dòng ${index + 1} · ${field[1]}`, changed: sourceIndex < 0 ||
+      String(state.payload.items[index][field[0]] ?? "") !== String(head.payload.items[sourceIndex]?.[field[0]] ?? "") };
+}
+
+function selectSource(target) {
+  const selection = sourceForField(target);
+  if (!selection) return;
+  state.sourceSelection = { ...selection, revisionId: state.document.head.id };
+  syncSourceSelection();
+}
+
+function syncSourceSelection() {
+  const revision = state.previewRevisionId ?
+    state.revisions.find(item => item.id === state.previewRevisionId) : state.document?.head;
+  if (state.sourceSelection?.revisionId !== revision?.id) {
+    const focused = root.contains(document.activeElement) && sourceForField(document.activeElement);
+    state.sourceSelection = focused ? { ...focused, revisionId: revision.id } : null;
+  }
+  const overlay = root.querySelector("[data-source-overlay]");
+  if (overlay && overlay.dataset.revision !== (revision?.id || "")) {
+    overlay.innerHTML = renderSourceOverlay(revision?.field_metadata || []);
+    overlay.dataset.revision = revision?.id || "";
+  }
+  const selection = state.sourceSelection;
+  let count = 0;
+  for (const polygon of root.querySelectorAll("[data-source-path]")) {
+    const selected = !!selection?.path && polygon.dataset.sourcePath === selection.path;
+    polygon.setAttribute("visibility", selected || state.previewRevisionId ? "visible" : "hidden");
+    if (selected) count++;
+  }
+  const status = root.querySelector("[data-source-status]");
+  if (status) status.textContent = selection ? `${selection.label} · ${count
+    ? selection.changed ? "Vùng nguồn của kết quả đã lưu; ô này đang được chỉnh sửa." : `${count} vùng nguồn cần đối chiếu.`
+    : "Chưa có vùng nguồn đã xác minh."}` : state.previewRevisionId
+    ? "Vùng nguồn của bản lưu lịch sử." : "Chọn một ô dữ liệu để xem vùng nguồn.";
+}
+
+function focusWarningSource(path) {
+  if (state.busy) return;
+  const fields = state.document?.document_type === "receipt" ? RECEIPT_FIELDS : INVOICE_FIELDS;
+  const scalar = fields.find(([key]) => path === `/${key}`);
+  let input = scalar ? root.querySelector(`[data-scalar="${scalar[0]}"]`) : null;
+  const item = /^\/items\/(0|[1-9]\d*)\/([a-z_]+)$/.exec(path);
+  if (item && ITEM_FIELDS.some(([key]) => key === item[2])) {
+    const id = state.document?.head?.row_ids?.[Number(item[1])];
+    const index = id && state.rowIds.filter(row => row === id).length === 1 ? state.rowIds.indexOf(id) : -1;
+    if (index >= 0) input = root.querySelector(`[data-index="${index}"][data-item-field="${item[2]}"]`);
+  }
+  if (input) {
+    input.focus({ preventScroll: true });
+    selectSource(input);
+    input.scrollIntoView({ block: "nearest", inline: "nearest" });
+  } else {
+    state.sourceSelection = { path: null, label: "Trường không còn trong bản đang sửa", revisionId: state.document?.head?.id };
+    syncSourceSelection();
+  }
+}
+
+root.addEventListener("focusin", event => {
+  if (event.target.matches?.("[data-scalar], [data-item-field]")) selectSource(event.target);
+});
 
 function syncOverlayFrame() {
   const frame = root.querySelector(".image-frame");
@@ -845,17 +936,18 @@ function renderReview(document, status) {
     : approvedRevisions[0]?.id || "";
   state.exportRevisionId = selectedExportId;
 
-  return `<div class="review-toolbar"><div><div class="eyebrow">${document.document_type === "receipt" ? "Receipt" : "Invoice"}</div><h2>Đối chiếu dữ liệu</h2></div><span class="pill pill-${status.toLowerCase()}">${escapeHtml(statusLabel(status))}</span></div>
+  return `<div class="review-toolbar"><h2>Đối chiếu dữ liệu</h2><span class="pill pill-${status.toLowerCase()}">${escapeHtml(statusLabel(status))}</span><a class="btn btn-secondary btn-small mobile-view-switch" href="#source-panel">Xem ảnh chứng từ</a></div>
     ${active ? renderJobProgress(document.job) : ""}
-    ${document.job?.state === "FAILED" ? `<div class="notice error"><strong>${escapeHtml(document.job.error_code || "JOB_FAILED")}</strong><br />${escapeHtml(document.job.error_message || "Không xử lý được file. Bạn có thể chạy lại job.")}</div>` : ""}
+    ${document.job?.state === "FAILED" ? `<div class="notice error" role="alert"><strong>${escapeHtml(document.job.error_code || "JOB_FAILED")}</strong><br />${escapeHtml(document.job.error_message || "Không xử lý được tệp này. Bạn có thể chạy xử lý lại.")}</div>` : ""}
     <div class="review-scroll">
-      <div class="revision-info"><span>${head ? `Revision ${escapeHtml(head.id.slice(0, 8))} · ${head.state === "APPROVED" ? "Đã duyệt" : "Bản nháp"}` : "Chưa có kết quả để review"}</span><span data-save-state>${isDirty() ? "Có thay đổi chưa lưu" : "Prediction gốc được giữ nguyên"}</span></div>
-      <div class="notice error" data-remote-notice ${remoteChanged() ? "" : "hidden"}>Chứng từ đã thay đổi ở phiên khác. Tải lại để đối chiếu revision mới trước khi lưu hoặc duyệt.</div>
+      <div class="revision-info"><span>${head ? `Bản lưu ${escapeHtml(head.id.slice(0, 8))}` : "Chưa có kết quả đối chiếu"}</span>${head ? `<span class="save-state" data-save-state aria-live="polite">${autosaveBlocked ? "Chưa lưu: có xung đột" : autosaveFlight ? "Đang lưu bản nháp…" : hasUnsavedReview() ? "Có thay đổi chưa lưu" : "Đã lưu"}</span>` : ""}</div>
+      <div class="notice error" role="alert" data-remote-notice ${remoteChanged() ? "" : "hidden"}>Chứng từ đã thay đổi ở phiên khác. Tải lại để đối chiếu bản mới trước khi lưu hoặc duyệt.</div>
       ${head ? `<div class="field-grid">${fields.map(([key, label, kind]) => renderField(key, label, kind, payload[key])).join("")}</div>
         ${renderItems(payload.items || [])}
         ${renderIssues(head.issues || [])}
-        ${renderReviewActions(document, warnings, blockers, allWarningsChecked)}
-      ` : `<div class="empty-state">${active ? "Đang chờ runner xử lý. Kết quả sẽ tự xuất hiện ở đây." : "Chưa có prediction. Có thể xếp job vào hàng đợi."}${!active ? '<div class="action-row" style="justify-content:center"><button class="btn btn-primary" data-action="rerun" ' + (state.busy ? "disabled" : "") + '>Chạy xử lý</button></div>' : ""}</div>`}
+        ${renderReviewConfirmation(warnings, blockers, allWarningsChecked)}
+        ${renderReviewActions(document, blockers, allWarningsChecked)}
+      ` : `<div class="empty-state">${active ? "Đang chờ hệ thống xử lý. Kết quả sẽ tự xuất hiện tại đây." : "Chưa có kết quả trích xuất. Bạn có thể chạy xử lý ngay."}${!active ? `<div class="action-row action-row-center"><button type="button" class="btn btn-primary" data-action="rerun" ${state.busy ? "disabled" : ""}>${state.busyAction === "rerun" ? '<span class="spinner" aria-hidden="true"></span> Đang xếp hàng' : "Chạy xử lý"}</button></div>` : ""}</div>`}
       ${candidates.length ? renderCandidates(candidates) : ""}
       ${renderRevisionHistory(document)}
       ${renderExport(document, approvedRevisions, selectedExportId)}
@@ -865,19 +957,19 @@ function renderReview(document, status) {
 function renderRevisionHistory(document) {
   const older = state.revisions.filter((revision) => revision.id !== document.head_revision_id);
   if (!older.length) return "";
-  return `<div class="section-heading"><h3>Lịch sử revision</h3></div>${older.map((revision) =>
-    `<div class="revision-info"><span>${escapeHtml(revision.id.slice(0, 8))} · ${escapeHtml(revision.origin)} · ${formatDate(revision.created_at)}</span><button class="btn btn-secondary btn-small" data-preview-revision="${escapeHtml(revision.id)}" ${state.busy || autosaveFlight || remoteChanged() || hasUnsavedReview() ? "disabled" : ""}>Xem ảnh và dữ liệu</button></div>`).join("")}`;
+  return `<div class="section-heading"><h3>Lịch sử bản lưu</h3></div>${older.map((revision) =>
+    `<div class="revision-info"><span>${escapeHtml(revision.id.slice(0, 8))} · ${escapeHtml(revision.origin)} · ${escapeHtml(formatDate(revision.created_at))}</span><button type="button" class="btn btn-secondary btn-small" data-preview-revision="${escapeHtml(revision.id)}" ${state.busy || autosaveFlight || remoteChanged() || hasUnsavedReview() ? "disabled" : ""}>Xem ảnh và dữ liệu</button></div>`).join("")}`;
 }
 
 function renderRevisionPreview(document, revision) {
   const fields = document.document_type === "receipt" ? RECEIPT_FIELDS : INVOICE_FIELDS;
   const payload = revision.payload || {};
-  return `<div class="review-toolbar"><div><div class="eyebrow">Revision lịch sử</div><h2>${escapeHtml(revision.id.slice(0, 8))}</h2></div><button class="btn btn-secondary btn-small" data-preview-revision="${escapeHtml(document.head_revision_id)}" ${state.busy ? "disabled" : ""}>Về revision hiện tại</button></div>
-    <div class="review-scroll"><div class="revision-info">Run ${escapeHtml(revision.run_id.slice(0, 8))} · ${escapeHtml(revision.state)} · ${formatDate(revision.created_at)}</div>
-      <div class="field-grid">${fields.map(([key, label]) => `<div class="field"><strong>${escapeHtml(label)}</strong><div>${escapeHtml(payload[key] ?? "Chưa xác định")}</div></div>`).join("")}</div>
+  return `<div class="review-toolbar"><div class="review-toolbar-title"><h2>${escapeHtml(revision.id.slice(0, 8))}</h2><span class="doc-type-tag">Revision lịch sử</span></div><button type="button" class="btn btn-secondary btn-small" data-preview-revision="${escapeHtml(document.head_revision_id)}" ${state.busy ? "disabled" : ""}>Về bản hiện tại</button></div>
+    <div class="review-scroll"><div class="revision-info">Lần chạy ${escapeHtml(revision.run_id.slice(0, 8))} · ${escapeHtml(revision.state)} · ${escapeHtml(formatDate(revision.created_at))}</div>
+      <div class="field-grid">${fields.map(([key, label]) => `<div class="field"><span class="field-label">${escapeHtml(label)}</span><div class="preview-value">${escapeHtml(payload[key] ?? "")}</div></div>`).join("")}</div>
       <div class="section-heading"><h3>Dòng hàng (${(payload.items || []).length})</h3></div>
       ${(payload.items || []).map((item, index) => `<div class="revision-info"><span>Dòng ${index + 1}</span><span>${escapeHtml(Object.values(item).filter(value => value != null).join(" · "))}</span></div>`).join("")}
-      <div class="section-heading"><h3>Metadata nguồn (${(revision.field_metadata || []).length})</h3></div>
+      <div class="section-heading"><h3>Thông tin nguồn (${(revision.field_metadata || []).length})</h3></div>
       ${(revision.field_metadata || []).map((entry) => `<div class="revision-info"><span>${escapeHtml(entry.path)} · ${escapeHtml(entry.value_origin)}</span><span>${(entry.source_regions || []).length} vùng nguồn</span></div>`).join("")}
       <div class="section-heading"><h3>Điểm cần đối chiếu (${(revision.issues || []).length})</h3></div>
       ${(revision.issues || []).map((issue) => `<div class="issue issue-${issue.severity === "blocking" ? "blocking" : issue.severity === "warning" ? "warning" : "info"}"><strong>${escapeHtml(issue.code)}</strong>${escapeHtml(issue.message)}</div>`).join("")}</div>`;
@@ -886,20 +978,21 @@ function renderRevisionPreview(document, revision) {
 function renderField(key, label, kind, value) {
   const inputType = kind === "date" ? "date" : kind === "time" ? "time" : "text";
   const inputMode = kind === "decimal" ? 'inputmode="decimal"' : "";
+  const reviewed = state.changedPaths.has(`/${key}`);
   const placeholder = kind === "decimal" ? 'placeholder="Ví dụ: 85000"' : 'placeholder="Chưa xác định"';
-  return `<div class="field"><label for="field-${key}">${escapeHtml(label)}</label><input id="field-${key}" data-scalar="${key}" type="${inputType}" ${inputMode} ${placeholder} value="${escapeHtml(value ?? "")}" ${state.busy ? "disabled" : ""} /><button type="button" class="btn btn-quiet btn-small" data-review-field="${key}" ${state.busy ? "disabled" : ""}>${state.changedPaths.has(`/${key}`) ? "Đã đánh dấu đối chiếu" : "Đánh dấu đã đối chiếu"}</button></div>`;
+  return `<div class="field"><label for="field-${key}">${escapeHtml(label)}</label><input id="field-${key}" data-scalar="${key}" type="${inputType}" ${inputMode} ${placeholder} value="${escapeHtml(value ?? "")}" ${state.busy ? "disabled" : ""} /><button type="button" class="btn btn-quiet btn-small" data-review-field="${key}" aria-label="${reviewed ? "Đã đánh dấu đối chiếu" : "Đánh dấu đã đối chiếu"}: ${escapeHtml(label)}" ${state.busy ? "disabled" : ""}>${reviewed ? "Đã đánh dấu đối chiếu" : "Đánh dấu đã đối chiếu"}</button></div>`;
 }
 
 function renderItems(items) {
   const cards = items.map((item, index) => `<article class="item-card"><div class="item-card-head"><span>Dòng hàng ${index + 1}</span><button type="button" class="btn btn-quiet btn-small" data-remove-item="${index}" aria-label="Xóa dòng hàng ${index + 1}" ${state.busy ? "disabled" : ""}>Xóa</button></div>
       <div class="item-grid">${ITEM_FIELDS.map(([key, label, kind]) => renderItemField(index, key, label, kind, item[key])).join("")}</div></article>`).join("");
   return `<div class="section-heading"><h3>Dòng hàng (${items.length})</h3><button type="button" class="btn btn-secondary btn-small" data-action="add-item" ${items.length >= 30 || state.busy ? "disabled" : ""}>+ Thêm dòng</button></div>
-    ${cards || '<div class="empty-state" style="padding:18px">Chưa có dòng hàng. Có thể thêm nếu chứng từ có bảng hàng hóa.</div>'}`;
+    ${cards || '<div class="empty-state empty-state-compact">Chưa có dòng hàng. Bạn có thể thêm nếu chứng từ có bảng hàng hóa.</div>'}`;
 }
 
 function renderItemField(index, key, label, kind, value) {
   const inputMode = kind === "decimal" ? 'inputmode="decimal"' : "";
-  return `<div class="field"><label for="item-${index}-${key}">${escapeHtml(label)}</label><input id="item-${index}-${key}" data-index="${index}" data-item-field="${key}" type="text" ${inputMode} placeholder="Chưa xác định" value="${escapeHtml(value ?? "")}" ${state.busy ? "disabled" : ""} /></div>`;
+  return `<div class="field"><label for="item-${index}-${key}">${escapeHtml(label)}</label><input id="item-${index}-${key}" data-index="${index}" data-item-field="${key}" type="text" ${inputMode} value="${escapeHtml(value ?? "")}" ${state.busy ? "disabled" : ""} /></div>`;
 }
 
 function renderIssues(issues) {
@@ -908,38 +1001,56 @@ function renderIssues(issues) {
     const severity = issue.severity === "blocking" ? "blocking" : issue.severity === "warning" ? "warning" : "info";
     const checked = state.acknowledged.has(issue.id) ? "checked" : "";
     const content = `<strong>${escapeHtml(issue.code)}</strong>${escapeHtml(issue.message)}`;
+    const fields = state.document.document_type === "receipt" ? RECEIPT_FIELDS : INVOICE_FIELDS;
+    const sourceButtons = [...new Set(issue.paths || [])].filter(path =>
+      fields.some(([key]) => path === `/${key}`) ||
+      /^\/items\/(0|[1-9]\d*)\/([a-z_]+)$/.test(path) && ITEM_FIELDS.some(([key]) => path.endsWith(`/${key}`)))
+      .map(path => {
+        const item = /^\/items\/(\d+)\/([a-z_]+)$/.exec(path);
+        const label = item ? `Dòng ${Number(item[1]) + 1} · ${ITEM_FIELDS.find(([key]) => key === item[2])[1]}`
+          : fields.find(([key]) => path === `/${key}`)[1];
+        return `<button type="button" class="btn btn-quiet btn-small" data-warning-source="${escapeHtml(path)}" aria-label="Xem vùng nguồn: ${escapeHtml(label)}" ${state.busy ? "disabled" : ""}>Xem vùng nguồn</button>`;
+      }).join("");
     return `<div class="issue issue-${severity}">${issue.severity === "warning"
       ? `<label><input type="checkbox" data-ack="${escapeHtml(issue.id)}" ${checked} ${state.busy ? "disabled" : ""} /><span>${content}</span></label>`
-      : content}</div>`;
+      : content}${sourceButtons}</div>`;
   }).join("")}`;
 }
 
-function renderReviewActions(document, warnings, blockers, allWarningsChecked) {
+function renderReviewConfirmation(warnings, blockers, allWarningsChecked) {
+  const pending = hasUnsavedReview();
+  return `<div class="field reason-field"><label for="review-reason">Ghi chú đối chiếu / lý do</label><input id="review-reason" data-reason value="${escapeHtml(state.reviewReason)}" maxlength="1000" ${state.busy ? "disabled" : ""} /></div>
+    <label class="approval-check"><input type="checkbox" data-reviewed ${state.reviewed ? "checked" : ""} ${state.busy ? "disabled" : ""} /><span>Tôi đã đối chiếu dữ liệu với ảnh nguồn và xác nhận mức độ đầy đủ của chứng từ.</span></label>
+    ${pending ? '<div class="notice">Có thay đổi hoặc xác nhận trường chưa lưu. Hãy lưu thành bản mới trước khi duyệt hoặc chạy xử lý lại.</div>' : ""}
+    ${blockers.length ? `<div class="notice error" role="alert">Còn ${blockers.length} điều kiện chặn. Sửa dữ liệu hoặc kiểm tra lại nội dung trên ảnh trước khi duyệt.</div>` : ""}
+    ${warnings.length && !allWarningsChecked ? '<div class="notice">Hãy xác nhận từng cảnh báo để tiếp tục duyệt.</div>' : ""}`;
+}
+
+function renderReviewActions(document, blockers, allWarningsChecked) {
   const pending = hasUnsavedReview();
   const canApprove = state.reviewed && !pending && !remoteChanged() && !blockers.length && allWarningsChecked && !state.busy && !autosaveFlight;
   const disabledSave = !pending || saveBlockedByRemote() || state.busy || !!autosaveFlight || autosaveBlocked || !document.head;
-  return `<div class="field reason-field"><label for="review-reason">Ghi chú đối chiếu / lý do</label><input id="review-reason" data-reason value="${escapeHtml(state.reviewReason)}" maxlength="1000" ${state.busy ? "disabled" : ""} /></div>
-    <label class="approval-check"><input type="checkbox" data-reviewed ${state.reviewed ? "checked" : ""} ${state.busy ? "disabled" : ""} /><span>Tôi đã đối chiếu dữ liệu với ảnh nguồn và xác nhận mức độ đầy đủ của chứng từ.</span></label>
-    ${pending ? '<div class="notice">Có thay đổi hoặc xác nhận field chưa lưu. Hãy lưu thành revision mới trước khi duyệt hoặc chạy xử lý lại.</div>' : ""}
-    ${blockers.length ? `<div class="notice error">Còn ${blockers.length} điều kiện chặn. Sửa dữ liệu hoặc kiểm tra lại nội dung trên ảnh trước khi duyệt.</div>` : ""}
-    ${warnings.length && !allWarningsChecked ? '<div class="notice">Hãy xác nhận từng cảnh báo để tiếp tục duyệt.</div>' : ""}
-    <div class="action-row"><button class="btn btn-secondary" data-action="save" ${disabledSave ? "disabled" : ""}>${state.busyAction === "save" ? '<span class="spinner"></span>' : "Lưu bản sửa"}</button>
-      <button class="btn btn-primary" data-action="approve" ${canApprove ? "" : "disabled"}>${state.busyAction === "approve" ? '<span class="spinner"></span>' : "Duyệt revision này"}</button>
-      <button class="btn btn-secondary" data-action="rerun" ${isActiveJob(document.job) || pending || remoteChanged() || state.busy || autosaveFlight ? "disabled" : ""}>${state.busyAction === "rerun" ? '<span class="spinner"></span>' : "Chạy xử lý lại"}</button></div>`;
+  return `<div class="action-row"><button type="button" class="btn btn-secondary" data-action="save" ${disabledSave ? "disabled" : ""}>${state.busyAction === "save" ? '<span class="spinner" aria-hidden="true"></span> Đang lưu' : "Lưu bản sửa"}</button>
+      <button type="button" class="btn btn-primary" data-action="approve" ${canApprove ? "" : "disabled"}>${state.busyAction === "approve" ? '<span class="spinner" aria-hidden="true"></span> Đang duyệt' : "Duyệt bản này"}</button>
+      <button type="button" class="btn btn-secondary" data-action="rerun" ${isActiveJob(document.job) || pending || remoteChanged() || state.busy || autosaveFlight ? "disabled" : ""}>${state.busyAction === "rerun" ? '<span class="spinner" aria-hidden="true"></span> Đang xếp hàng' : "Chạy xử lý lại"}</button></div>`;
 }
 
+root.addEventListener("toggle", (event) => {
+  if (event.target === root.querySelector("[data-library]")) state.libraryOpen = event.target.open;
+}, true);
+
 function renderJobProgress(job) {
-  const labels = { QUEUED: "Đang chờ runner", RUNNING: "Đang xử lý chứng từ", RETRYING: "Đang thử lại" };
-  return `<div class="job-progress"><strong><span class="spinner"></span> ${escapeHtml(labels[job.state] || "Đang xử lý")}</strong><p>Job ${escapeHtml(job.id.slice(0, 8))} · Giai đoạn: ${escapeHtml(job.stage || "WAITING")} · Lần chạy ${job.attempts}</p><div class="progress-track"><span></span></div></div>`;
+  const labels = { QUEUED: "Đang chờ xử lý", RUNNING: "Đang xử lý chứng từ", RETRYING: "Đang thử xử lý lại" };
+  return `<div class="job-progress" role="status" aria-live="polite"><strong><span class="spinner" aria-hidden="true"></span> ${escapeHtml(labels[job.state] || "Đang xử lý")}</strong><p>Mã tác vụ ${escapeHtml(job.id.slice(0, 8))} · Giai đoạn: ${escapeHtml(job.stage || "WAITING")} · Lần thử ${escapeHtml(job.attempts)}</p><div class="progress-track" aria-hidden="true"><span></span></div></div>`;
 }
 
 function renderCandidates(runs) {
-  return `<div class="section-heading"><h3>Kết quả xử lý khác</h3></div>${runs.map((run) => `<div class="revision-info"><span>Run ${escapeHtml(run.id.slice(0, 8))} · ${formatDate(run.created_at)}</span><button class="btn btn-secondary btn-small" data-adopt-run="${escapeHtml(run.id)}" ${state.busy || autosaveFlight || remoteChanged() || hasUnsavedReview() || !state.document.head ? "disabled" : ""}>Tạo revision từ candidate</button></div>`).join("")}`;
+  return `<div class="section-heading"><h3>Kết quả xử lý khác</h3></div>${runs.map((run) => `<div class="revision-info"><span>Lần chạy ${escapeHtml(run.id.slice(0, 8))} · ${escapeHtml(formatDate(run.created_at))}</span><button type="button" class="btn btn-secondary btn-small" data-adopt-run="${escapeHtml(run.id)}" ${state.busy || autosaveFlight || remoteChanged() || hasUnsavedReview() || !state.document.head ? "disabled" : ""}>Áp dụng kết quả này</button></div>`).join("")}`;
 }
 
 function renderExport(document, approved, selectedId) {
-  if (!approved.length) return `<div class="section-heading"><h3>Xuất dữ liệu</h3></div><div class="empty-state" style="padding:12px">Chưa có revision được duyệt. Bản nháp không thể xuất.</div>`;
-  return `<div class="section-heading"><h3>Xuất JSON đã duyệt</h3></div><div class="upload-controls"><select data-export-revision aria-label="Revision được duyệt">${approved.map((revision) => `<option value="${escapeHtml(revision.id)}" ${selectedId === revision.id ? "selected" : ""}>${escapeHtml(revision.id.slice(0, 8))} · ${formatDate(revision.approved_at)}</option>`).join("")}</select><button class="btn btn-primary" data-action="export" ${state.busy ? "disabled" : ""}>${state.busyAction === "export" ? '<span class="spinner"></span>' : "Xuất JSON"}</button></div><p class="upload-note">Xuất luôn gắn với revision đã duyệt đang chọn; revision nháp không được gửi.</p>`;
+  if (!approved.length) return `<div class="section-heading"><h3>Xuất dữ liệu</h3></div><div class="empty-state empty-state-compact">Chưa có bản nào được duyệt. Bản nháp không thể xuất.</div>`;
+  return `<div class="section-heading"><h3>Xuất JSON đã duyệt</h3></div><div class="upload-controls"><div class="field"><label for="export-revision">Bản đã duyệt</label><select id="export-revision" data-export-revision>${approved.map((revision) => `<option value="${escapeHtml(revision.id)}" ${selectedId === revision.id ? "selected" : ""}>${escapeHtml(revision.id.slice(0, 8))} · ${escapeHtml(formatDate(revision.approved_at))}</option>`).join("")}</select></div><button type="button" class="btn btn-primary" data-action="export" ${state.busy ? "disabled" : ""}>${state.busyAction === "export" ? '<span class="spinner" aria-hidden="true"></span> Đang xuất' : "Xuất JSON"}</button></div><p class="upload-note">Chỉ xuất đúng bản đã duyệt đang chọn; bản nháp không thể xuất.</p>`;
 }
 
 function formatDate(value) {
@@ -969,7 +1080,7 @@ root.addEventListener("change", (event) => {
     return render();
   }
   if (target.name === "document_type") { state.uploadType = target.value; return; }
-  if (target.matches("[data-scalar], [data-item-field]")) { updateBoundValue(target); return; }
+  if (target.matches("[data-scalar], [data-item-field]")) { updateBoundValue(target); selectSource(target); return; }
   if (target.matches("[data-reason]")) { state.reviewReason = target.value; return; }
   if (target.matches("[data-ack]")) {
     if (target.checked) state.acknowledged.add(target.dataset.ack);
@@ -981,6 +1092,8 @@ root.addEventListener("change", (event) => {
 });
 
 root.addEventListener("click", (event) => {
+  const source = event.target.closest("[data-warning-source]");
+  if (source) return focusWarningSource(source.dataset.warningSource);
   const open = event.target.closest("[data-open]");
   if (open) return openDocument(open.dataset.open);
   if (state.busy && event.target.closest("[data-remove-item], [data-adopt-run], [data-review-field], [data-preview-revision]")) return;
@@ -994,6 +1107,7 @@ root.addEventListener("click", (event) => {
   }
   const remove = event.target.closest("[data-remove-item]");
   if (remove) {
+    state.sourceSelection = null;
     const index = Number(remove.dataset.removeItem);
     state.changedItemFields.delete(state.rowIds[index]);
     state.payload.items.splice(index, 1);
@@ -1016,6 +1130,7 @@ root.addEventListener("click", (event) => {
   if (action === "rerun") return rerun();
   if (action === "export") return exportRevision();
   if (action === "add-item" && !state.busy && state.payload.items.length < 30) {
+    state.sourceSelection = null;
     state.payload.items.push(emptyItem());
     state.rowIds.push(crypto.randomUUID());
     state.changedPaths.add("/items");
