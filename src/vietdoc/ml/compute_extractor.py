@@ -11,7 +11,7 @@ from vietdoc.pipeline.service import ComputeFailure
 
 VERSION = "qwen3-strict-local.v3"
 SCHEMA_VERSION = "qwen3-schema-guided-local.v1"
-NORMALIZER_VERSION = "schema-canonical-header-ocr-recovery.v5"
+NORMALIZER_VERSION = "schema-receipt-context-evidence.v9"
 
 
 def _sha(path):
@@ -126,5 +126,6 @@ class QwenComputeExtractor:
         # normalization would reinterpret "1.234" as 1234 and reject "2.000"
         # quantities. Strict original-byte/schema checks have succeeded above.
         from vietdoc.ml.qwen_evidence import verify
-        payload, raw, metadata, issues, states = verify(json.loads(result.raw_output), page, prepared)
+        payload, raw, metadata, issues, states = verify(
+            json.loads(result.raw_output), page, prepared, document_type=request['document_type'])
         return BaselineResult(payload, {"model_provenance": result.provenance, **raw}, metadata, issues, states)
