@@ -30,13 +30,17 @@ def checked_profile(release: Release, *, extractor_version=BASELINE_VERSION, ocr
     if extractor_version != BASELINE_VERSION or ocr_artifact_version != 1 or normalizer_version != POLICY_VERSION:
         expected.update(profile_version=2, extractor_version=extractor_version,
                         ocr_artifact_version=ocr_artifact_version, normalizer_version=normalizer_version)
-    if isinstance(profile, dict) and profile.get("profile_version") in (3, 4, 5, 6, 7):
+    if isinstance(profile, dict) and profile.get("profile_version") in (3, 4, 5, 6, 7, 8, 9, 10, 11):
         if ocr_artifact_version != 2 or type(profile["profile_version"]) is not int:
             raise ReleaseError("Canonical recognition requires an explicit v2 consumer")
         selected = {3: "canonical-x2-pad10.v1", 4: "canonical-x2-pad10-numeric-bilingual.v1",
                     5: "canonical-neural-trim250-header.v1",
                     6: "canonical-neural-trim250-contract-labels.v2",
-                    7: "canonical-neural-trim250-header-fragments.v3"}
+                    7: "canonical-neural-trim250-header-fragments.v3",
+                    8: "canonical-neural-transformer-contrast.v4",
+                    9: "canonical-neural-transformer-preserve-marks.v5",
+                    10: "canonical-neural-numeric-corroborated.v6",
+                    11: "canonical-neural-senocr-prose.v7"}
         profile_version = profile["profile_version"]
         expected.update(profile_version=profile_version, recognition_profile=selected[profile_version])
     if (type(ocr_artifact_version) is not int or ocr_artifact_version not in (1, 2)

@@ -7,7 +7,7 @@ import { ApiClient as ReviewApiClient } from "../../main/resources/static/api.js
 
 const source = readFileSync(new URL("../../main/resources/static/app.js", import.meta.url), "utf8")
   .replace(/import \{[\s\S]*?\} from "\.\/(?:api|domain)\.js";/g, "")
-  + "\nglobalThis.hooks = { state, openDocument, previewRevision, refreshDocuments, pollJob, rerun, saveReview, approve, adoptCandidate, uploadAndProcess, login, logout, apiFailure, updateBoundValue, render };";
+  + "\nglobalThis.hooks = { state, openDocument, previewRevision, refreshDocuments, pollJob, rerun, saveReview, approve, adoptCandidate, uploadAndProcess, login, logout, apiFailure, updateBoundValue, render, register, showAuthForm, sourceForField: typeof sourceForField === 'function' ? sourceForField : undefined, selectSource: typeof selectSource === 'function' ? selectSource : undefined, syncSourceSelection: typeof syncSourceSelection === 'function' ? syncSourceSelection : undefined };";
 
 class ApiError extends Error {
   constructor(status, code = "") { super("API error"); this.status = status; this.code = code; }
@@ -30,6 +30,8 @@ async function harness(routes = {}) {
     '[data-action="rerun"]': { disabled: false },
     '[data-action="approve"]': { disabled: true },
     '[data-message]': { hidden: true, textContent: "", className: "notice" },
+    '[data-source-status]': { textContent: "" },
+    sourcePolygons: [],
   };
   const root = {
     innerHTML: "",
@@ -38,7 +40,7 @@ async function harness(routes = {}) {
       listeners.get(type).push(listener);
     },
     querySelector(selector) { return controls[selector] ?? null; },
-    querySelectorAll() { return []; },
+    querySelectorAll(selector) { return selector === '[data-source-path]' ? controls.sourcePolygons : []; },
     contains() { return false; },
   };
   const meta = { content: "csrf" };
@@ -51,6 +53,7 @@ async function harness(routes = {}) {
   class ApiClient {
     me() { return Promise.reject(new ApiError(401)); }
     login(username, password) { return routes.login(username, password); }
+    register(username, password) { return routes.register(username, password); }
     document(id) { return routes.document(id); }
     revisions(id) { return routes.revisions?.(id) ?? Promise.resolve({ items: [] }); }
     runs(id) { return routes.runs?.(id) ?? Promise.resolve({ items: [] }); }
@@ -71,7 +74,7 @@ async function harness(routes = {}) {
     window: { confirm: routes.confirm ?? (() => true) },
     URL: { createObjectURL: blob => blob.url, revokeObjectURL() {} },
     crypto: { randomUUID: () => "00000000-0000-4000-8000-000000000001" },
-    structuredClone, AbortController, setInterval: callback => intervals.push(callback), clearInterval() {},
+    structuredClone, AbortController, TextEncoder, setInterval: callback => intervals.push(callback), clearInterval() {},
     setTimeout(callback, delay) {
       const id = nextTimer++;
       timers.set(id, { callback, due: now + delay });
@@ -116,6 +119,173 @@ function doc(id, version, total = "100", items = []) {
     },
   };
 }
+
+test("registration returns to login without authenticating and clears both passwords", async () => {
+  let registered;
+  const app = await harness({ register: async (username, password) => {
+    registered = { username, password }; return { user: { id: "new", username } };
+  } });
+  app.state.user = null;
+  app.showAuthForm("register");
+  app.state.username = "new-owner";
+  app.state.password = app.state.confirmPassword = "test-registration-password";
+  await app.register({ preventDefault() {} });
+  assert.equal(registered.username, "new-owner");
+  assert.equal(app.state.user, null);
+  assert.equal(app.state.authMode, "login");
+  assert.equal(app.state.username, "new-owner");
+  assert.equal(app.state.password, "");
+  assert.equal(app.state.confirmPassword, "");
+  assert.match(app.root.innerHTML, /Đăng ký thành công/);
+  assert.match(app.root.innerHTML, /data-login/);
+});
+
+test("registration rejects mismatched or oversized passwords before sending a request", async () => {
+  let calls = 0;
+  const app = await harness({ register: async () => { calls++; } });
+  app.state.user = null;
+  app.showAuthForm("register");
+  app.state.username = "new-owner";
+  app.state.password = "test-registration-password";
+  app.state.confirmPassword = "different-password";
+  await app.register({ preventDefault() {} });
+  assert.equal(calls, 0);
+  assert.match(app.state.message.text, /không khớp/);
+  app.state.password = app.state.confirmPassword = "ậ".repeat(25);
+  await app.register({ preventDefault() {} });
+  assert.equal(calls, 0);
+  assert.match(app.state.message.text, /72 byte/);
+});
+
+test("duplicate registration keeps username and registration form without retaining secrets", async () => {
+  const app = await harness({ register: async () => { throw new ApiError(409, "USERNAME_UNAVAILABLE"); } });
+  app.state.user = null;
+  app.showAuthForm("register");
+  app.state.username = "existing-user";
+  app.state.password = app.state.confirmPassword = "test-registration-password";
+  await app.register({ preventDefault() {} });
+  assert.equal(app.state.authMode, "register");
+  assert.equal(app.state.username, "existing-user");
+  assert.equal(app.state.password, "");
+  assert.equal(app.state.confirmPassword, "");
+  assert.match(app.state.message.text, /USERNAME_UNAVAILABLE/);
+});
+
+test("auth form switch uses password-manager hints and prevents switching during submission", async () => {
+  const pending = deferred(); let calls = 0;
+  const app = await harness({ register: async username => { calls++; await pending.promise; return { user: { username } }; } });
+  app.state.user = null;
+  app.showAuthForm("register");
+  assert.match(app.root.innerHTML, /autocomplete="new-password"/);
+  assert.match(app.root.innerHTML, /id="confirm-password"/);
+  app.state.username = "new-owner";
+  app.state.password = app.state.confirmPassword = "test-registration-password";
+  const request = app.register({ preventDefault() {} });
+  await new Promise(setImmediate);
+  await app.register({ preventDefault() {} });
+  app.showAuthForm("login");
+  assert.equal(calls, 1);
+  assert.equal(app.state.authMode, "register");
+  pending.resolve(); await request;
+  assert.match(app.root.innerHTML, /autocomplete="current-password"/);
+});
+
+test("source selection highlights only the focused field without reviewing or saving", async () => {
+  const current = doc("source", 1);
+  const app = await harness({ document: async () => current, listDocuments: async () => ({ items: [current] }) });
+  await app.openDocument("source");
+  app.controls.sourcePolygons = ["/total_amount", "/merchant_name"].map(path => ({
+    dataset: { sourcePath: path }, attributes: {}, setAttribute(key, value) { this.attributes[key] = value; },
+  }));
+  const before = JSON.stringify(app.state.payload);
+  const html = app.root.innerHTML;
+  app.selectSource({ dataset: { scalar: "total_amount" } });
+  assert.deepEqual(app.controls.sourcePolygons.map(p => p.attributes.visibility), ["visible", "hidden"]);
+  assert.match(app.controls['[data-source-status]'].textContent, /Tổng tiền/);
+  assert.equal(app.state.changedPaths.size, 0);
+  assert.equal(app.state.acknowledged.size, 0);
+  assert.equal(app.state.reviewed, false);
+  assert.equal(JSON.stringify(app.state.payload), before);
+  assert.equal(app.root.innerHTML, html, "choosing evidence must not redraw the editor");
+});
+
+test("source selection reports missing evidence and marks an unsaved value honestly", async () => {
+  const current = doc("missing-source", 1);
+  const app = await harness({ document: async () => current, listDocuments: async () => ({ items: [current] }) });
+  await app.openDocument(current.id);
+  app.state.payload.total_amount = "200";
+  app.selectSource({ dataset: { scalar: "total_amount" } });
+  assert.match(app.controls['[data-source-status]'].textContent, /Chưa có vùng nguồn đã xác minh/);
+  app.controls.sourcePolygons = [{ dataset: { sourcePath: "/total_amount" }, setAttribute() {} }];
+  app.syncSourceSelection();
+  assert.match(app.controls['[data-source-status]'].textContent, /kết quả đã lưu/);
+  assert.equal(app.sourceForField({ dataset: { scalar: "__proto__" } }), null);
+});
+
+test("item source follows stable row IDs after deletion and never borrows evidence for a new row", async () => {
+  const current = doc("rows", 1, "100", [domain.emptyItem(), domain.emptyItem()]);
+  const app = await harness({ document: async () => current, listDocuments: async () => ({ items: [current] }) });
+  await app.openDocument(current.id);
+  app.state.rowIds.shift();
+  app.state.payload.items.shift();
+  assert.equal(app.sourceForField({ dataset: { index: "0", itemField: "description" } }).path, "/items/1/description");
+  app.state.rowIds.push("new-row");
+  app.state.payload.items.push(domain.emptyItem());
+  assert.equal(app.sourceForField({ dataset: { index: "1", itemField: "description" } }).path, null);
+  app.state.rowIds[1] = app.state.rowIds[0];
+  assert.equal(app.sourceForField({ dataset: { index: "0", itemField: "description" } }).path, null,
+    "ambiguous duplicate row identities must not select evidence");
+});
+
+test("source selection cannot leak across revisions or documents", async () => {
+  const a = doc("A", 1), b = doc("B", 1);
+  const app = await harness({ document: async id => id === "A" ? a : b, listDocuments: async () => ({ items: [a, b] }) });
+  await app.openDocument("A");
+  app.selectSource({ dataset: { scalar: "total_amount" } });
+  app.state.document.head.id = "new-head";
+  app.syncSourceSelection();
+  assert.equal(app.state.sourceSelection, null);
+  await app.openDocument("B");
+  assert.equal(app.state.sourceSelection, null);
+});
+
+test("a focused field rebinds evidence to the saved revision without replacing the input", async () => {
+  const current = doc("focused-source", 1);
+  const app = await harness({ document: async () => current, listDocuments: async () => ({ items: [current] }) });
+  await app.openDocument(current.id);
+  const input = { dataset: { scalar: "total_amount" }, matches: () => true };
+  app.document.activeElement = input;
+  app.root.contains = element => element === input;
+  app.selectSource(input);
+  app.state.document = doc(current.id, 2);
+  app.render({ passive: true });
+  assert.equal(app.state.sourceSelection.revisionId, "focused-source-r2");
+  assert.equal(app.document.activeElement, input);
+});
+
+test("source overlay rejects degenerate geometry and keeps warning source buttons outside acknowledgment labels", async () => {
+  const current = doc("geometry", 1);
+  current.head.field_metadata = [{ path: "/total_amount", source_regions: [
+    { page: 0, quad: [[.1, .1], [.1, .1], [.1, .1], [.1, .1]] },
+  ] }];
+  current.head.issues = [{ id: "warn", code: "CHECK", severity: "warning", paths: ["/total_amount"], message: "Đối chiếu" }];
+  const app = await harness({ document: async () => current, listDocuments: async () => ({ items: [current] }) });
+  await app.openDocument(current.id);
+  assert.doesNotMatch(app.root.innerHTML, /<polygon/);
+  assert.match(app.root.innerHTML, /<\/label><button[^>]*data-warning-source="\/total_amount"/);
+  assert.match(app.root.innerHTML, /aria-label="Xem vùng nguồn: Tổng tiền"/);
+});
+
+test("invoice source selection uses invoice labels and ignores receipt-only fields", async () => {
+  const current = doc("invoice", 1);
+  current.document_type = "invoice";
+  current.head.payload = { ...domain.emptyPayload("invoice"), invoice_number: "INV-1" };
+  const app = await harness({ document: async () => current, listDocuments: async () => ({ items: [current] }) });
+  await app.openDocument(current.id);
+  app.selectSource({ dataset: { scalar: "invoice_number" } });
+  assert.match(app.controls['[data-source-status]'].textContent, /Số hóa đơn/);
+  assert.equal(app.sourceForField({ dataset: { scalar: "merchant_name" } }), null);
+});
 
 test("polling preserves editor base and prevents silent save over a newer head", async () => {
   const old = doc("A", 1), newer = doc("A", 2, "300");
@@ -928,4 +1098,125 @@ test("invalid login keeps the login form and displays the credential error", asy
   assert.equal(app.state.busy, false);
   assert.match(app.root.innerHTML, /API error/);
   assert.doesNotMatch(app.root.innerHTML, /Phiên đăng nhập đã hết hạn/);
+});
+
+
+test("file selection stays keyboard accessible through its native labelled input", async () => {
+  const app = await harness({ listDocuments: async () => ({ items: [] }) });
+  app.render();
+  const html = app.root.innerHTML;
+  const input = html.match(/<input[^>]*id="upload-file"[^>]*>/)?.[0];
+  assert.ok(input);
+  assert.doesNotMatch(input, /\shidden(?:\s|\/?>)/);
+  assert.match(html, /<label[^>]*for="upload-file"[^>]*>[\s\S]*?<input[^>]*id="upload-file"/);
+});
+
+test("pending save keeps an accessible text label and the active document is indicated", async () => {
+  const original = doc("A", 1);
+  const pending = deferred();
+  const app = await harness({ document: async () => original, listDocuments: async () => ({items:[original]}), save: () => pending.promise });
+  await app.refreshDocuments();
+  await app.openDocument("A");
+  app.state.payload.total_amount = "200";
+  app.state.changedPaths.add("/total_amount");
+  const saving = app.saveReview();
+  const html = app.root.innerHTML;
+  const button = html.match(/<button[^>]*data-action="save"[^>]*>([\s\S]*?)<\/button>/)?.[1];
+  assert.ok(button);
+  assert.match(button.replace(/<[^>]*>/g, "").trim(), /\S/);
+  assert.match(html, /<button[^>]*data-open="A"[^>]*aria-current="true"|<button[^>]*aria-current="true"[^>]*data-open="A"/);
+  pending.resolve(doc("A",2,"200"));
+  await saving;
+});
+
+test("invalid timestamp fallback is escaped in document metadata", async () => {
+  const original = doc("A", 1);
+  original.created_at = '<img src=x onerror="alert(1)">';
+  const app = await harness({ listDocuments: async () => ({items:[original]}) });
+  await app.refreshDocuments();
+  assert.doesNotMatch(app.root.innerHTML, /<img src=x/);
+  assert.match(app.root.innerHTML, /&lt;img src=x/);
+});
+
+
+test("review mark without a value edit still announces an unsaved change", async () => {
+  const app = await harness({document: async () => doc("A",1),listDocuments:async()=>({items:[]})});
+  await app.openDocument("A");
+  app.state.changedPaths.add("/total_amount");
+  app.render();
+  const label = app.root.innerHTML.match(/data-save-state[^>]*>([^<]*)</)?.[1];
+  assert.equal(label, "Có thay đổi chưa lưu");
+});
+
+test("field review controls identify their associated field", async () => {
+  const app = await harness({document:async()=>doc("A",1),listDocuments:async()=>({items:[]})});
+  await app.openDocument("A");
+  const control = app.root.innerHTML.match(/<button[^>]*data-review-field="total_amount"[^>]*>/)?.[0];
+  assert.ok(control);
+  assert.match(control, /aria-label="[^"]*Tổng tiền[^"]*"/);
+});
+
+
+test("a document without a result does not claim to have a saved draft", async () => {
+  const pending = {...doc("A",1),head:null,head_revision_id:null};
+  const app = await harness({document:async()=>pending,listDocuments:async()=>({items:[]})});
+  await app.openDocument("A");
+  assert.doesNotMatch(app.root.innerHTML, /data-save-state/);
+});
+
+test("an approved revision uses a neutral saved status", async () => {
+  const approved=doc("A",1);approved.head.state="APPROVED";
+  const app=await harness({document:async()=>approved,listDocuments:async()=>({items:[]})});
+  await app.openDocument("A");
+  assert.equal(app.root.innerHTML.match(/data-save-state[^>]*>([^<]*)</)?.[1],"Đã lưu");
+});
+
+test("HTTP compute identifies service mode without claiming provider readiness", async () => {
+  const app = await harness({mode: "http", document: async () => doc("A", 1), listDocuments: async () => ({items: []})});
+  await app.openDocument("A");
+  assert.match(app.root.innerHTML, /Dịch vụ AI · xử lý trực tuyến/);
+  assert.doesNotMatch(app.root.innerHTML, /Chế độ xử lý chưa xác định|kết quả giả lập/);
+});
+
+test("the document library keeps its disclosure state across refreshes", async () => {
+  const app = await harness({ listDocuments: async () => ({items: []}) });
+  const library = {open: true};
+  app.controls["[data-library]"] = library;
+  await app.emit("toggle", library);
+  await app.refreshDocuments();
+  assert.equal(app.state.libraryOpen, true);
+  assert.match(app.root.innerHTML, /<details[^>]*data-library[^>]*\sopen/);
+  library.open = false;
+  await app.emit("toggle", library);
+  app.render();
+  assert.doesNotMatch(app.root.innerHTML, /<details[^>]*data-library[^>]*\sopen/);
+});
+
+test("a detached library toggle cannot override the current disclosure", async () => {
+  const app = await harness({ listDocuments: async () => ({items: []}) });
+  app.state.libraryOpen = false;
+  app.controls["[data-library]"] = {open: false};
+  await app.emit("toggle", {open: true});
+  assert.equal(app.state.libraryOpen, false);
+});
+
+test("opening a document closes the library and places review before the source", async () => {
+  const app = await harness({ document: async () => doc("A", 1), listDocuments: async () => ({items: []}) });
+  app.state.libraryOpen = true;
+  await app.openDocument("A");
+  assert.equal(app.state.libraryOpen, false);
+  const html = app.root.innerHTML;
+  assert.ok(html.indexOf('class="review-side"') < html.indexOf('class="viewer-side"'));
+  assert.match(html, /<h1[^>]*>A\.png<\/h1>/);
+});
+
+test("cancelled navigation keeps the open library and unsaved review", async () => {
+  const app = await harness({ document: async id => doc(id, 1), listDocuments: async () => ({items: []}), confirm: () => false });
+  await app.openDocument("A");
+  app.state.payload.total_amount = "250";
+  app.state.libraryOpen = true;
+  await app.openDocument("B");
+  assert.equal(app.state.selectedId, "A");
+  assert.equal(app.state.libraryOpen, true);
+  assert.equal(app.state.payload.total_amount, "250");
 });

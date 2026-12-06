@@ -1,0 +1,78 @@
+{
+  "repo": "VietAlphaLabs/SenOCR-Vi",
+  "revision": "9c52e6f53ef85434be57f51a8993d7facf12c2f6",
+  "files": [
+    {
+      "path": "LICENSE",
+      "sha256": "b8c4d7deccd236af023af1c88c4d4e8f0fc2f41914e0fb23a3ec9678fb5a8456",
+      "size": 11376
+    },
+    {
+      "path": "README.md",
+      "sha256": "777f8d8ebbf9fdd971545e9a158f2e8d2dba5144ccb7e735d2acca3ae2692a77",
+      "size": 11898
+    },
+    {
+      "path": "added_tokens.json",
+      "sha256": "f59f889088e0fe21c523e7cf121bb6dca3b0bb148cb7159fbb4572c74dfc5644",
+      "size": 25381
+    },
+    {
+      "path": "chat_template.jinja",
+      "sha256": "2f27812dab7f333e471884e0c803d807f11953d5453140dfb1aaba234f872bc8",
+      "size": 1474
+    },
+    {
+      "path": "config.json",
+      "sha256": "ce7f4565f8b1db78532ad5d1b9ebe55c2139d49bd4cb04778b580a08a598f171",
+      "size": 2059
+    },
+    {
+      "path": "generation_config.json",
+      "sha256": "a6701d78ab3b4d972307cdec3b69d4c13f46e0d5140514f50ab7d84259324b94",
+      "size": 133
+    },
+    {
+      "path": "model-00001-of-00001.safetensors",
+      "sha256": "7eddf25b5fd85055ac559108d2e33e07146f8eaf82e8fc38cc434a49f4fb2ff1",
+      "size": 3834433136
+    },
+    {
+      "path": "model.safetensors.index.json",
+      "sha256": "c13580fe7ab67a0aa4001e6b68c29b768df12e1e1ee87756c4b7f0c633cd5fe8",
+      "size": 58809
+    },
+    {
+      "path": "preprocessor_config.json",
+      "sha256": "111872ab1e8bb7fd040ac5087bfced7ab8f011f02139b088cba294964c3b1d0e",
+      "size": 641
+    },
+    {
+      "path": "processor_config.json",
+      "sha256": "1568858960a9760c54431dae693a6152e601ff55cdf6d2eab97a4a99958faea0",
+      "size": 137
+    },
+    {
+      "path": "special_tokens_map.json",
+      "sha256": "d3a125c03103deb2acaf7730791bdbbf196f620e5a2213b664511ff9b4b25bab",
+      "size": 1151
+    },
+    {
+      "path": "tokenizer.json",
+      "sha256": "c8a215a59183d0d0781adc33bacd3ce6162716f7fd568fb30234a74d69803a7d",
+      "size": 11189060
+    },
+    {
+      "path": "tokenizer.model",
+      "sha256": "34ef7db83df785924fb83d7b887b6e822a031c56e15cff40aaf9b982988180df",
+      "size": 1614363
+    },
+    {
+      "path": "tokenizer_config.json",
+      "sha256": "1f979337347cc0cb72a6282d8a23ed183539aa81a87a906f022aee2bab83c7c5",
+      "size": 186947
+    }
+  ],
+  "license": "Apache-2.0",
+  "runtime": "Native transformers5.20.2; no upstream Python execution"
+}

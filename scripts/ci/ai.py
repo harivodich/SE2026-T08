@@ -11,11 +11,21 @@ import sys
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
+OCR_SUPPORT_TESTS = (
+    "tests/unit/test_cord_ocr_words.py",
+    "tests/unit/test_ocr_recognition_comparison.py",
+    "tests/unit/test_paddle_recognition_probe.py",
+    "tests/unit/test_preserve_faint_marks.py",
+    "tests/unit/test_source_margin_probe.py",
+    "tests/unit/test_uit_line_isolation.py",
+    "tests/unit/test_uit_receipt_lines.py",
+    "tests/unit/test_viesvtr_pilot_contract.py",
+)
 SUITES = (
     "tests/unit/pipeline", "tests/unit/ml", "tests/contract", "tests/architecture",
     "tests/integration/api", "tests/unit/test_ci_gate.py", "tests/unit/test_ci_ai.py",
     "tests/unit/test_ci_release.py", "tests/unit/test_preserve_pr_history.py",
-)
+) + OCR_SUPPORT_TESTS
 REQUIRED_FILES = (
     "tests/unit/pipeline/test_evidence_adapter.py",
     "tests/unit/pipeline/test_attempt_artifacts.py",
@@ -34,7 +44,7 @@ REQUIRED_FILES = (
     "tests/unit/pipeline/test_ocr_handoff.py", "tests/unit/pipeline/test_ocr_preview.py",
     "tests/contract/test_ocr_contracts.py",
     "tests/unit/test_ci_release.py", "tests/unit/test_preserve_pr_history.py",
-)
+) + OCR_SUPPORT_TESTS
 SYMLINK_TEST = "tests/unit/ml/test_release_manifest.py::test_symlinked_file_is_rejected"
 
 

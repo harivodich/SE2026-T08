@@ -22,12 +22,16 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageOps
 
 from vietdoc.contracts.ocr import OcrBlock, OcrPage, PreparedPage, UnreadableRegion
-from vietdoc.pipeline.geometry import GEOMETRY_VERSION, canonical_quad, pixel_quad, reading_order
+from vietdoc.pipeline.geometry import GEOMETRY_VERSION, canonical_quad, pixel_quad, reading_order, inverse_projective_transform
 from vietdoc.pipeline.preprocess import LoadedPage
 from vietdoc.pipeline.ocr import OCR_STAGE_VERSION, OcrError, recognize_document
 from vietdoc.pipeline.ocr.preview import render_preview
 from vietdoc.pipeline.ocr.neural_runtime import (
     CHECKPOINT_SHA256, CONTRACT_LABEL_CHECKPOINT_SHA256, RUNTIME_WHEEL_SHA256, WHEEL_NAME,
+    TRANSFORMER_CHECKPOINT_SHA256, TRANSFORMER_CONFIG_SHA256,
+)
+from vietdoc.pipeline.ocr.senocr_runtime import (
+    RECOGNITION as SENOCR_RECOGNITION, ProseOutputError, source_manifest as senocr_manifest,
 )
 
 
@@ -66,7 +70,12 @@ BILINGUAL_RECOGNITION = "canonical-x2-pad10-numeric-bilingual.v1"
 NEURAL_RECOGNITION = "canonical-neural-trim250-header.v1"
 NEURAL_LABEL_RECOGNITION = "canonical-neural-trim250-contract-labels.v2"
 NEURAL_FRAGMENT_RECOGNITION = "canonical-neural-trim250-header-fragments.v3"
-NEURAL_PROFILES = (NEURAL_RECOGNITION, NEURAL_LABEL_RECOGNITION, NEURAL_FRAGMENT_RECOGNITION)
+NEURAL_TRANSFORMER_RECOGNITION = "canonical-neural-transformer-contrast.v4"
+NEURAL_PRESERVE_RECOGNITION = "canonical-neural-transformer-preserve-marks.v5"
+NEURAL_NUMERIC_RECOGNITION = "canonical-neural-numeric-corroborated.v6"
+CORROBORATED_PROFILES = (NEURAL_NUMERIC_RECOGNITION, SENOCR_RECOGNITION)
+NEURAL_PROFILES = (NEURAL_RECOGNITION, NEURAL_LABEL_RECOGNITION, NEURAL_FRAGMENT_RECOGNITION,
+                   NEURAL_TRANSFORMER_RECOGNITION, NEURAL_PRESERVE_RECOGNITION, *CORROBORATED_PROFILES)
 RECOGNITION_PROFILES = (LEGACY_RECOGNITION, CANONICAL_RECOGNITION, BILINGUAL_RECOGNITION, *NEURAL_PROFILES)
 NEURAL_MODEL = {"files": {
     "model.pth": CHECKPOINT_SHA256,
@@ -74,6 +83,12 @@ NEURAL_MODEL = {"files": {
 }}
 NEURAL_LABEL_MODEL = {"files": {
     "model.pth": CONTRACT_LABEL_CHECKPOINT_SHA256,
+    WHEEL_NAME: RUNTIME_WHEEL_SHA256,
+}}
+NEURAL_TRANSFORMER_MODEL = {"files": {
+    "model.pth": CONTRACT_LABEL_CHECKPOINT_SHA256,
+    "transformer.pth": TRANSFORMER_CHECKPOINT_SHA256,
+    "vgg-transformer.yml": TRANSFORMER_CONFIG_SHA256,
     WHEEL_NAME: RUNTIME_WHEEL_SHA256,
 }}
 BILINGUAL_MODEL = {
@@ -93,6 +108,10 @@ def model_specs(recognition_profile=LEGACY_RECOGNITION):
         specs["tessdata-vie-eng"] = BILINGUAL_MODEL
     if recognition_profile in NEURAL_PROFILES:
         specs["neural-vietocr"] = NEURAL_MODEL if recognition_profile == NEURAL_RECOGNITION else NEURAL_LABEL_MODEL
+        if recognition_profile in (NEURAL_TRANSFORMER_RECOGNITION, NEURAL_PRESERVE_RECOGNITION, *CORROBORATED_PROFILES):
+            specs["neural-vietocr"] = NEURAL_TRANSFORMER_MODEL
+        if recognition_profile == SENOCR_RECOGNITION:
+            specs['senocr_vi'] = {'files': {entry['path']: entry['sha256'] for entry in senocr_manifest()['files']}}
     return specs
 
 
@@ -255,9 +274,22 @@ class _PaddleTessPredictor:
             except (ValueError, TypeError, OverflowError) as exc:
                 raise OcrError("OUTPUT_INVALID", "Detector returned invalid text geometry") from exc
             polygons = self.sorter(polygons)
+            canonical_polygons = None
+            text_angle = None
+            if self.recognition_profile in CORROBORATED_PROFILES:
+                from vietdoc.pipeline.ocr.neural_crop import document_text_angle
+                canonical_polygons = []
+                for polygon in polygons:
+                    quad = _canonical_quad(polygon, metadata)
+                    if quad is None:
+                        raise OcrError('OUTPUT_INVALID', 'Numeric recognition requires canonical geometry')
+                    canonical_polygons.append(np.asarray([[x*metadata.canonical.width, y*metadata.canonical.height]
+                                                         for x,y in quad], dtype=np.float32))
+                text_angle = document_text_angle(canonical_polygons)
+            output_polygons = list(polygons)
             texts, scores = [], []
             total_chars = 0
-            for polygon in polygons:
+            for index, polygon in enumerate(polygons):
                 _check_deadline(deadline)
                 if high_resolution:
                     quad = _canonical_quad(polygon, metadata)
@@ -280,6 +312,26 @@ class _PaddleTessPredictor:
                 _check_deadline(deadline)
                 with ExitStack() as images:
                     image = images.enter_context(Image.fromarray(np.ascontiguousarray(crop[:, :, ::-1])))
+                    recrop = None
+                    envelope = None
+                    used_envelope = False
+                    if canonical_polygons is not None and text_angle is not None:
+                        from vietdoc.pipeline.ocr.neural_crop import ambiguous_text_axis, recognition_envelope
+                        try:
+                            envelope = recognition_envelope(canonical_polygons[index],
+                                canonical_polygons[:index]+canonical_polygons[index+1:],
+                                metadata.canonical.width, metadata.canonical.height,
+                                max_pixels=MAX_RECOGNITION_PIXELS)
+                        except ValueError as exc:
+                            raise OcrError('PROFILE_EXCEEDED', 'Numeric recognition envelope exceeds budget') from exc
+                        if envelope is not None:
+                            left,top,right,bottom = envelope
+                            if (2*(right-left)+20)*(2*(bottom-top)+20) > MAX_RECOGNITION_PIXELS:
+                                raise OcrError('PROFILE_EXCEEDED', 'Numeric recognition envelope exceeds budget')
+                            recrop = images.enter_context(Image.fromarray(np.ascontiguousarray(
+                                canonical_pixels[top:bottom,left:right,::-1])))
+                            if ambiguous_text_axis(canonical_polygons[index], text_angle):
+                                image, recrop, used_envelope = recrop, None, True
                     observed_crop = image
                     if high_resolution:
                         scaled = images.enter_context(image.resize((image.width * 2, image.height * 2), Image.Resampling.LANCZOS))
@@ -310,20 +362,42 @@ class _PaddleTessPredictor:
                         from vietdoc.pipeline.ocr.neural_runtime import choose_observation
                         _check_deadline(deadline)
                         try:
-                            neural = self.neural_recognizer.recognize(observed_crop, deadline=deadline)
+                            conflict = False
+                            if self.recognition_profile in CORROBORATED_PROFILES:
+                                neural, selected_envelope, conflict = self.neural_recognizer.recognize_corroborated(
+                                    observed_crop, recrop=recrop, deadline=deadline)
+                                used_envelope |= selected_envelope
+                            else:
+                                neural = self.neural_recognizer.recognize(observed_crop, deadline=deadline)
                         except TimeoutError as exc:
                             raise OcrError("COMPUTE_TIMEOUT", "Neural OCR budget has expired") from exc
-                        text = choose_observation(text, neural,
-                            preserve_fragments=self.recognition_profile == NEURAL_FRAGMENT_RECOGNITION)
+                        except ProseOutputError as exc:
+                            raise OcrError("OUTPUT_INVALID", "Prose OCR output was incomplete or oversized") from exc
+                        text = '' if conflict or self.recognition_profile == SENOCR_RECOGNITION and not neural.strip() else choose_observation(text, neural,
+                            preserve_fragments=self.recognition_profile in (
+                                NEURAL_FRAGMENT_RECOGNITION, NEURAL_TRANSFORMER_RECOGNITION,
+                                NEURAL_PRESERVE_RECOGNITION, *CORROBORATED_PROFILES))
                         score = None
                         _check_deadline(deadline)
+                    if used_envelope:
+                        left,top,right,bottom = envelope
+                        canonical = np.asarray([[left,top,1],[right,top,1],[right,bottom,1],[left,bottom,1]],dtype=np.float64)
+                        try:
+                            projected = canonical @ np.asarray(inverse_projective_transform(metadata.inverse_transform)).T
+                            if np.any(projected[:,2] == 0):
+                                raise ValueError('Invalid recognition footprint')
+                            selected_polygon = projected[:,:2]/projected[:,2,None]
+                            _source_quad(selected_polygon, metadata.processed.width, metadata.processed.height)
+                        except ValueError as exc:
+                            raise OcrError('OUTPUT_INVALID', 'Cannot map recognition footprint') from exc
+                        output_polygons[index] = selected_polygon
                 total_chars += len(text)
                 if total_chars > MAX_TEXT_CHARS:
                     raise OcrError("OUTPUT_INVALID", "OCR text exceeds output cap")
                 texts.append(text)
                 scores.append(score)
             _check_deadline(deadline)
-            yield {"rec_texts": texts, "rec_polys": polygons, "rec_scores": scores}
+            yield {"rec_texts": texts, "rec_polys": output_polygons, "rec_scores": scores}
 
     def close(self):
         try:
@@ -367,9 +441,16 @@ def _build_predictor(root: Path, *, recognition_profile=LEGACY_RECOGNITION):
             resources.callback(numeric.End)
         neural = None
         if recognition_profile in NEURAL_PROFILES:
-            from vietdoc.pipeline.ocr.neural_runtime import NeuralLineRecognizer
+            from vietdoc.pipeline.ocr.neural_runtime import NeuralLineRecognizer, RoutedLineRecognizer
             expected = model_specs(recognition_profile)["neural-vietocr"]["files"]["model.pth"]
-            neural = NeuralLineRecognizer(root / "neural-vietocr_infer/model.pth", checkpoint_sha256=expected)
+            if recognition_profile == SENOCR_RECOGNITION:
+                from vietdoc.pipeline.ocr.senocr_runtime import SenOCRRoutedRecognizer
+                neural = SenOCRRoutedRecognizer(root / 'neural-vietocr_infer', root / 'senocr_vi_infer')
+            else:
+                neural = (RoutedLineRecognizer(root / 'neural-vietocr_infer',
+                              preserve_marks=recognition_profile in (NEURAL_PRESERVE_RECOGNITION, NEURAL_NUMERIC_RECOGNITION))
+                          if recognition_profile in (NEURAL_TRANSFORMER_RECOGNITION, NEURAL_PRESERVE_RECOGNITION, NEURAL_NUMERIC_RECOGNITION) else
+                          NeuralLineRecognizer(root / "neural-vietocr_infer/model.pth", checkpoint_sha256=expected))
             resources.callback(neural.close)
         predictor = _PaddleTessPredictor(detector, recognizer, _sort_polygons, CropByPolys("quad"),
                                          recognition_profile=recognition_profile, numeric_recognizer=numeric,
@@ -478,6 +559,20 @@ class VietnameseOcrEngine:
                     ocr_version = ocr_version.replace("cpu4.cooperative.v4", f"cpu4+cuda0.cooperative.v{revision}")
                     selected = model_specs(self.recognition_profile)["neural-vietocr"]["files"]["model.pth"]
                     ocr_version += ";detector=max1920;neural=" + selected + ";runtime=" + RUNTIME_WHEEL_SHA256
+                    if self.recognition_profile in (NEURAL_TRANSFORMER_RECOGNITION, NEURAL_PRESERVE_RECOGNITION, *CORROBORATED_PROFILES):
+                        ocr_version += (';text-neural=' + TRANSFORMER_CHECKPOINT_SHA256
+                            + ';routing=seq2seq-lexical-transformer-text.v1;decoder=greedy128;crop=gray-autocontrast1-trim250.v1;config='
+                            + TRANSFORMER_CONFIG_SHA256)
+                        if self.recognition_profile in (NEURAL_PRESERVE_RECOGNITION, *CORROBORATED_PROFILES):
+                            ocr_version = ocr_version.replace('crop=gray-autocontrast1-trim250.v1',
+                                                              'crop=gray-trim250-autocontrast1.v2')
+                        if self.recognition_profile in CORROBORATED_PROFILES:
+                            ocr_version += ';numeric=dual-observation-pixel-envelope.v1;footprint=actual-recognition-envelope.v1'
+                        if self.recognition_profile == SENOCR_RECOGNITION:
+                            from vietdoc.pipeline.ocr.senocr_runtime import VERSION, MODEL_SHA256
+                            ocr_version = ocr_version.replace('routing=seq2seq-lexical-transformer-text.v1',
+                                'routing=seq2seq-lexical-transformer-numeric-senocr-prose.v2')
+                            ocr_version += ';prose=' + MODEL_SHA256 + ';prose-runtime=' + VERSION
                 page = _to_page(result, metadata, artifact_version=self.artifact_version, ocr_version=ocr_version)
             except (ValueError, KeyError, TypeError, OverflowError) as exc:
                 raise OcrError("OUTPUT_INVALID", "OCR output violates the page contract") from exc

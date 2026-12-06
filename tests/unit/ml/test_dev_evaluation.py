@@ -119,7 +119,7 @@ def test_serving_mode_uses_strict_raw_schema_and_observed_evidence_once(
         loader=SimpleNamespace(config=config, generate=generate), serving=True)
     assert calls == ['receipt']
     assert result['output_semantics'] == 'serving-raw-schema-and-evidence.v1'
-    assert result['serving_normalizer_version'] == 'schema-canonical-header-ocr-recovery.v5'
+    assert result['serving_normalizer_version'] == 'schema-receipt-context-evidence.v9'
     prediction = result['predictions'][0]
     assert prediction['status'] == status, prediction
     if status == 'failed':
@@ -128,6 +128,20 @@ def test_serving_mode_uses_strict_raw_schema_and_observed_evidence_once(
     else:
         assert prediction['payload']['total_amount'] == expected
         assert prediction['payload']['merchant_name'] is None
+
+
+def test_serving_evaluation_preserves_receipt_timestamp_like_live_compute(
+        config, prepared, provenance, tmp_path):
+    from test_qwen_evidence import page
+    source=page(('07/09/2024 18:32',.1,.02),('Đơn giá',.1,.2),('SL',.48,.2),('Thành tiền',.75,.2))
+    data=dict(payload(),transaction_date='2024-09-07',transaction_time='18:32')
+    def generate(*args,**kwargs):
+        return SimpleNamespace(raw=json.dumps(data),finish_reason='stop',input_tokens=10,
+                               output_tokens=20,seconds=.1,provenance={})
+    result=ev.infer_method('M0',[{'sample_id':'one','document_type':'receipt'}],
+        {'one':dict(ocr=source.to_dict(),prepared=prepared,provenance=provenance)},config,{},
+        tmp_path/'serving',loader=SimpleNamespace(config=config,generate=generate),serving=True)
+    assert result['predictions'][0]['payload']['transaction_time']=='18:32'
 
 
 @pytest.mark.parametrize('method', ['B0', 'M0'])

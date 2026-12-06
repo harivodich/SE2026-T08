@@ -83,17 +83,34 @@ def _inferred_rows(item, source):
     return rows
 
 
-def verify(payload, page, prepared):
+def verify(payload, page, prepared, *, document_type=None):
     source = snapshot_page(page, prepared)
+    role = _role
+    receipt_layout = None
+    if document_type == 'receipt':
+        from vietdoc.ml.qwen_receipt_layout import layout_view, receipt_table
+        from vietdoc.ml.qwen_receipt_evidence import receipt_role
+        role = lambda text: receipt_role(text, _role)
+        view = layout_view(source)
+        if view is not None:
+            receipt_layout = receipt_table(view, role)
+            if receipt_layout is not None:
+                source = view
     original = deepcopy(payload)
     payload = deepcopy(payload)
     matcher = BoundEvidence(page, prepared) if prepared is not None else None
     layout_failed = False
     layout = None
+    stacked = False
     try:
         mapped = replace(source, blocks=tuple(replace(b, text=HEADER_ALIASES.get(norm(b.text), b.text)) for b in source.blocks))
-        layout = table_layout(mapped, lambda text: _table_scalar(text) or
+        layout = receipt_layout or table_layout(mapped, lambda text: _table_scalar(text) or
                               norm(text.partition(":")[0]) in SCALAR_ALIASES)
+        if document_type == 'receipt' and not layout.located:
+            from vietdoc.ml.qwen_receipt_evidence import stacked_receipt_layout
+            stacked_layout = stacked_receipt_layout(mapped, _role)
+            if stacked_layout is not None:
+                layout, stacked = stacked_layout, True
         rows, located = layout.rows, layout.located
     except BaselineError:
         rows, located = [], False
@@ -105,6 +122,31 @@ def verify(payload, page, prepared):
     table_ids = {b.block_id for row in rows for blocks in row.values() for b in blocks}
     metadata, issues, states, dropped = [], [], {"/items": "present" if located else "unknown"}, []
     recoveries = {}
+    timestamps = {}
+    merchants = {}
+    header_bound = {}
+    merchant_method = 'unique-receipt-header-layout.v1'
+    ignored_merchant_labels = set()
+    if document_type == 'receipt' and matcher is not None:
+        from vietdoc.ml.qwen_receipt_evidence import receipt_merchant_header, receipt_timestamp, receipt_model_header, receipt_summary
+        timestamps = receipt_timestamp(source, payload, role)
+        proposal = receipt_merchant_header(source, role)
+        if proposal is None:
+            proposal = receipt_model_header(source, payload, receipt_layout, timestamps, role)
+            merchant_method = 'model-corroborated-receipt-header.v1'
+        if proposal is not None:
+            fields, anchors, ignored_labels = proposal
+            bound = {}
+            for key, blocks in [*fields.items(), ('merchant_name', anchors)]:
+                for block in blocks:
+                    match = matcher(f'/{key}', block.text, (block.block_id,))
+                    if (match['source_regions'] and all(region['ocr_block_ids'] == [block.block_id]
+                                                        for region in match['source_regions'])):
+                        bound[block.block_id] = match
+            if all(b.block_id in bound for blocks in [*fields.values(), anchors] for b in blocks):
+                merchants = {key: (blocks, bound) for key, blocks in fields.items()}
+                header_bound = bound
+                ignored_merchant_labels = ignored_labels
 
     def issue(code, path):
         if any(existing["id"] == f"{code}:{path}" for existing in issues):
@@ -112,10 +154,14 @@ def verify(payload, page, prepared):
         issues.append(dict(id=f"{code}:{path}", code=code, severity="warning", paths=[path],
                            message=("Vai trò cột do mô hình suy luận; cần đối chiếu chứng từ trước khi duyệt."
                                     if code == 'COLUMN_ROLES_INFERRED' else
-                                    "Giá trị được khôi phục từ nhãn OCR; cần đối chiếu chứng từ trước khi duyệt."
+                                    "Giá trị được xác minh từ nội dung OCR; cần đối chiếu chứng từ trước khi duyệt."
                                     if code == 'OCR_SCALAR_RECOVERED' else
                                     "Dòng hàng được khôi phục từ bảng OCR có tiêu đề; cần đối chiếu trước khi duyệt."
-                                    if code == 'OCR_TABLE_RECOVERED' else "OCR evidence requires source review.")))
+                                    if code == 'OCR_TABLE_RECOVERED' else
+                                    "Ngày–giờ có nguồn OCR nhưng không có nhãn giao dịch; cần xác nhận vai trò trước khi duyệt."
+                                    if code == 'TRANSACTION_ROLE_INFERRED' else
+                                    "Tên quán/địa chỉ suy ra từ cụm đầu hóa đơn; chữ OCR và vai trò phải được đối chiếu trước khi duyệt."
+                                    if code == 'MERCHANT_ROLE_INFERRED' else "OCR evidence requires source review.")))
 
     def field(path, key, target, choices, reason="FIELD_UNSUPPORTED", require_unique_scope=False,
               inferred=False, recovered_match=None, table_recovered=False):
@@ -141,7 +187,8 @@ def verify(payload, page, prepared):
             raw, blocks = selected
             if recovered_match is not None:
                 # Bind the actual full block, never invent a substring rectangle.
-                meta.update(recovered_match, path=path, raw_value=raw, evidence_text=blocks[0].text)
+                meta.update(recovered_match, path=path, raw_value=raw,
+                            evidence_text=' '.join(b.text for b in blocks))
                 if table_recovered:
                     flags.append('OCR_TABLE_RECOVERED')
                     issue('OCR_TABLE_RECOVERED', '/items')
@@ -169,7 +216,12 @@ def verify(payload, page, prepared):
         choices = []
         occurrences = []
         for block in source.blocks:
-            label = _role(block.text)
+            if key in ('merchant_name', 'merchant_address') and block.block_id in ignored_merchant_labels:
+                continue
+            if (key == 'merchant_address' and document_type == 'receipt'
+                    and norm(block.text.partition(':')[0]) == 'đc' and block.block_id not in header_bound):
+                continue
+            label = role(block.text)
             if not label or label[0] != key:
                 continue
             occurrences.append((block, label[1]))
@@ -177,15 +229,60 @@ def verify(payload, page, prepared):
                 choices.append((label[1], (block,)))
                 continue
             for candidate in source.blocks:
-                if (candidate.block_id not in table_ids and candidate is not block and _role(candidate.text) is None
+                if (candidate.block_id not in table_ids and candidate is not block and role(candidate.text) is None
                         and norm(candidate.text) not in HEADERS and (key not in NUMERIC or NUMBER.fullmatch(candidate.text.strip()))
                         and same_visual_row(block, candidate)
                         and horizontally_separate(block, candidate)):
                     choices.append((candidate.text, (candidate,)))
         recovered_match = None
+        if key == 'total_amount' and document_type == 'receipt' and matcher is not None:
+            if receipt_layout is not None and not any(raw for _, raw in occurrences):
+                # Bare labels in the new layout need semantic footer ownership.
+                choices = []
+            pairs = receipt_summary(source, receipt_layout or layout, role)
+            if pairs:
+                bound = {}
+                for _, amount, label in pairs:
+                    for block in (amount, label):
+                        match = matcher('/total_amount', block.text, (block.block_id,))
+                        if match['source_regions'] and all(r['ocr_block_ids'] == [block.block_id] for r in match['source_regions']):
+                            bound[block.block_id] = match
+                if all(b.block_id in bound for _, amount, label in pairs for b in (amount, label)):
+                    model_value = payload[key]
+                    payload[key] = pairs[0][0]
+                    blocks = tuple(amount for _, amount, _ in pairs)
+                    choices = [(blocks[0].text, blocks)]
+                    recovered_match = dict(bound[blocks[0].block_id],
+                        source_regions=[region for b in blocks for region in bound[b.block_id]['source_regions']])
+                    recoveries['/total_amount'] = dict(method='receipt-summary-column.v1', model_value=model_value,
+                        value=payload[key], ocr_block_ids=[b.block_id for b in blocks],
+                        context_block_ids=[label.block_id for _, _, label in pairs])
+        if not occurrences and key in merchants:
+            blocks, bound = merchants[key]
+            raw = ' '.join(b.text for b in blocks)
+            value, state, _ = _normalize(key, raw)
+            if state == 'present' and value is not None:
+                recoveries[f'/{key}'] = dict(method=merchant_method,
+                    model_value=payload[key], observed_text=raw, value=value,
+                    ocr_block_ids=[b.block_id for b in blocks],
+                    context_block_ids=[b.block_id for b in proposal[1]])
+                payload[key] = value
+                choices = [(raw, blocks)]
+                recovered_match = dict(bound[blocks[0].block_id],
+                    source_regions=[region for b in blocks for region in bound[b.block_id]['source_regions']])
+        if not occurrences and key in timestamps:
+            raw, block = timestamps[key]
+            match = matcher(f'/{key}', block.text, (block.block_id,))
+            if (match['source_regions'] and all(region['ocr_block_ids'] == [block.block_id]
+                                                for region in match['source_regions'])):
+                choices = [(raw, (block,))]
+                recovered_match = match
+                recoveries[f'/{key}'] = dict(method='observed-receipt-timestamp.v1',
+                    model_value=payload[key], observed_text=block.text, observed_value=raw,
+                    value=payload[key], ocr_block_ids=[block.block_id])
         if len(occurrences) == 1 and matcher is not None:
             block, raw = occurrences[0]
-            if (raw and block.block_id not in table_ids and block.quad is not None
+            if (recovered_match is None and raw and block.block_id not in table_ids and block.quad is not None
                     and (payload[key] is None or not _equal(key, payload[key], raw))):
                 value, state, _ = _normalize(key, raw)
                 if state == 'present' and value is not None:
@@ -197,6 +294,12 @@ def verify(payload, page, prepared):
                             ocr_block_ids=[block.block_id])
                         payload[key], recovered_match = value, match
         field(f"/{key}", key, payload, choices, require_unique_scope=True, recovered_match=recovered_match)
+        if key in timestamps and recovered_match is not None:
+            metadata[-1]['review_flags'].append('TRANSACTION_ROLE_INFERRED')
+            issue('TRANSACTION_ROLE_INFERRED', f'/{key}')
+        if key in merchants and recovered_match is not None:
+            metadata[-1]['review_flags'].append('MERCHANT_ROLE_INFERRED')
+            issue('MERCHANT_ROLE_INFERRED', f'/{key}')
 
     candidates_by_item = []
     for item in payload["items"]:
@@ -254,7 +357,9 @@ def verify(payload, page, prepared):
         idx, row = candidates[0]
         accepted_by_row[idx] = (item, row, original_index)
     from vietdoc.ml.qwen_table_recovery import COLUMNS, observed_rows
-    recoverable = observed_rows(layout, matcher, lambda text: _role(text) is not None or norm(text) in HEADERS)
+    recovery_options = dict(columns=('description', 'quantity', 'unit_price', 'line_total')) if receipt_layout is not None else {}
+    recoverable = observed_rows(layout, matcher, lambda text: role(text) is not None or norm(text) in HEADERS,
+                               **recovery_options)
     recovered_cells, item_recoveries = {}, []
     for idx, (values, matches) in recoverable.items():
         item, row, original_index = accepted_by_row.get(idx, (dict.fromkeys(COLUMNS), rows[idx], None))
@@ -268,13 +373,13 @@ def verify(payload, page, prepared):
                 recovered_cells[idx, key] = matches[key]
         if changes:
             item_recoveries.append(dict(source_row=idx, model_index=original_index,
-                method='observed-five-header-ocr.v1', fields=changes))
+                method='observed-receipt-four-header-ocr.v1' if receipt_layout is not None else 'observed-five-header-ocr.v1', fields=changes))
         accepted_by_row[idx] = (item, row, original_index)
     accepted = []
     order = sorted(accepted_by_row) if recoverable else list(accepted_by_row)
     for idx in order:
         item, row, _ = accepted_by_row[idx]
-        if infer_roles:
+        if infer_roles or stacked:
             issue('COLUMN_ROLES_INFERRED', '/items')
         index = len(accepted)
         accepted.append(item)
@@ -285,8 +390,11 @@ def verify(payload, page, prepared):
             blocks = row.get(key, ())
             choices = [(" ".join(b.text for b in blocks), tuple(blocks))] if key == "description" and blocks else [(b.text, (b,)) for b in blocks]
             field(f"/items/{index}/{key}", key, item, choices, require_unique_scope=True,
-                  inferred=infer_roles, recovered_match=recovered_cells.get((idx, key)),
+                  inferred=infer_roles or stacked, recovered_match=recovered_cells.get((idx, key)),
                   table_recovered=(idx, key) in recovered_cells)
+            if receipt_layout is not None and len(blocks) > 1:
+                metadata[-1]['review_flags'].append('SOURCE_AMBIGUOUS')
+                issue('SOURCE_AMBIGUOUS', f'/items/{index}/{key}')
     payload["items"] = accepted
     if infer_roles and accepted:
         states['/items'] = 'present'

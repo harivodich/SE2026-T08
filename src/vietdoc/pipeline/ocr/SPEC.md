@@ -14,6 +14,26 @@ Không train extractor hoặc business DB; engine failures không fake text. Sco
 
 ## Profile nhận dạng có phiên bản
 
+Profile 10 `canonical-neural-numeric-corroborated.v6` dùng lại các model/pin của
+profile 9, không sửa profile 1–9. Hướng chữ cần tối thiểu ba quad dài, đồng thuận
+75% trong 3 độ và góc trang tối đa 15 độ. Một quad gần vuông có trục lệch quá 15
+độ dùng envelope nguyên pixel thay vì xoay glyph theo cạnh của riêng quad đó.
+Không sửa ký tự theo vị trí cột, tên file hay phép tính.
+
+Với hai quan sát số hợp lệ nhưng khác giá trị, chỉ thực hiện một crop đối chứng
+nguyên pixel. Hai recognizer phải corroborate cùng một giá trị đã có ở crop ban
+đầu; trả lại nguyên một quan sát ban đầu, không ghép chữ hay tạo giá trị thứ ba.
+ASCII `d` cuối chuỗi chỉ được so sánh như quan sát glyph tiền tệ, không viết lại
+OCR hoặc nới normalizer business. Không đủ corroboration thì vùng đó unreadable,
+không lấy Tesseract để lấp abstention. Ngày–giờ/header và các số không bất đồng
+giữ cách chọn cũ; confidence vẫn null, review bắt buộc.
+
+Envelope bị từ chối nếu ra ngoài ảnh, vượt pixel budget hoặc chứa tâm một region
+khác. Chỉ crop pixel thật, không upscale sinh tạo. Khi dùng envelope, quad nguồn
+trả về chính footprint crop đã dùng, ánh xạ qua PreparedPage về canonical frame;
+không gán pixel ngoài quad mới về quad detector hẹp cũ. Detector/input ảnh gốc
+không bị sửa. Hai ảnh debug không phải benchmark chất lượng độc lập.
+
 Profile cũ giữ `processed.v1`; không sửa byte hoặc đổi nhãn các release đã có.
 Release mới có thể khai báo `profile_version=3`, `ocr_artifact_version=2` và
 `recognition_profile="canonical-x2-pad10.v1"` trong `pipeline.json`, cùng các
@@ -89,6 +109,75 @@ trong một release cũ không cho phép nạp model khác. Native và final c�
 6 phải được nghiệm thu riêng; kết quả DEV không thay thế các bước này.
 
 ## Workflow và kết quả cần kiểm
+
+Profile 11 `canonical-neural-senocr-prose.v7` là candidate thử nghiệm, không thay
+mặc định hoặc các profile 1–10. Nó giữ hai observer cũ để xác nhận số và geometry
+của profile10; chữ thường dùng thêm SenOCR-Vi, giữ header/fragments có vai trò đã
+được Transformer cũ nhận diện. Không ghép chữ giữa các observation. Model/config/
+tokenizer/license được pin ở `senocr-source.json`; serving chỉ dùng implementation
+native Transformers 5.20.2, safetensors, `local_files_only`, không remote Python.
+Cần cả extra `ai1-ocr`, `ai1-neural`, `ai1-senocr` và audited VietOCR wheel đã có.
+
+SenOCR nhận nguyên RGB crop có footprint nguồn, không trim/threshold thêm; native
+processor resize/normalize theo config đã pin. CUDA0 BF16/eager, prompt `OCR:`,
+greedy tối đa128 token, bắt buộc EOS, tối đa512 ký tự. Deadline cooperative trước/
+sau và trong generation không là đảm bảo dừng GPU tức thì. Crop đồng màu không
+có thông tin không gian hoặc observation chỉ có ký hiệu phải abstain; không lấy
+Tesseract để lấp lại abstention. Truncation/oversize trả OUTPUT_INVALID. Confidence
+vẫn null, prediction chưa được duyệt; cải thiện CER trên một tập từ không chứng
+minh mọi tên riêng hoặc pipeline hóa đơn đã đạt chuẩn. Không train trên ảnh debug,
+không đổi frozen V1; mỗi candidate phải được đo/rerun và gắn nguồn riêng.
+
+Profile 9 `canonical-neural-transformer-preserve-marks.v5` giữ nguyên hai model,
+decoder, routing và geometry của profile 8, chỉ lấy bounds crop từ ảnh grayscale
+trước khi tăng tương phản ở nhánh Transformer. Profile 8 cắt viền sau autocontrast
+có thể làm rơi dấu rời mờ bị đẩy lên intensity ≥250; regression bằng pixel đã
+tái hiện mất dấu ở nền 245/dấu 244. Profile 9 tăng tương phản bên trong bounds
+nguồn rồi pad 2 pixel, không cắt lại theo ảnh đã biến đổi. Đây là bảo toàn phạm vi
+crop theo ngưỡng nguồn hiện có, không khẳng định khôi phục dấu đã mất hoặc nhận
+đúng mọi dấu rất nhạt. Profile 1–8 giữ nguyên, candidate/manifest mới phải chọn
+profile 9 rõ ràng; OCR version ghi thứ tự `gray-trim250-autocontrast1.v2`.
+Không train trên ca debug, không điền/sửa chuỗi OCR theo tên quán mong muốn.
+
+Profile 8 `canonical-neural-transformer-contrast.v4` là candidate tường minh,
+artifact 2, giữ detector/crop geometry và các profile 1–7. Dùng cùng audited
+runtime wheel, chạy seq2seq đã pin để quan sát chuỗi số/ngày–giờ và header thật;
+phần chữ còn lại dùng VGG19-BN/Transformer pretrained. Không ghép ký tự giữa hai
+đầu ra, không chọn theo gold/giá trị model trích xuất hoặc score khác engine; load
+`weights_only=True`, offline, không train hoặc tải trong inference. Config
+upstream commit `ebd1a86d1d26ca65306e97b72779563e76e00dd8` có SHA-256
+`0df9feee197754c7381871e5dfd07c6f3e292a4853eece6f1af240923e57c907`;
+checkpoint official `https://vocr.vn/data/vietocr/vgg_transformer.pth` có hash
+quan sát khi provision `380512193a8b6cbf6fad80deacdc9b6939d10d473d199892fc6408d13775ea59`.
+Hash này pin bytes đã nhận qua TLS, không tuyên bố là chữ ký xác thực của tác giả.
+Config, cả hai checkpoint và wheel phải thuộc manifest release mới; không chấp
+nhận config khác hoặc ghép trọng số transformer vào profile seq2seq.
+
+Chỉ pixel crop của nhánh Transformer được chuyển grayscale/autocontrast cutoff 1%, trim/pad
+cũ rồi resize cao 32/rộng 32–512; greedy tối đa 128 bước. Không đổi ảnh gốc,
+canonical hoặc tọa độ detector; không sửa text theo model trích xuất/gold. Header
+và fragments quan sát thật giữ guard cũ, score xuất vẫn null. OCR version ghi
+đủ profile/model/config/crop/decoder; không fallback âm thầm khi load lỗi.
+Một hóa đơn đã xem nhiều lần chỉ là ca DEV/debug. Profile này chưa thay thế
+nghiệm thu V1 hoặc chứng minh chất lượng trên tập ảnh thật độc lập.
+
+Khi `preserve_marks=True`, bounds được tính từ mọi pixel RGB khác trắng trước
+grayscale/contrast, thay vì bỏ các pixel có độ chói từ 250 trở lên. Việc này giữ
+dấu rời rất nhạt trong vùng cắt; không bảo đảm contrast hay recognizer sẽ đọc đúng
+dấu đó. Chế độ legacy không đổi. Không mở rộng vùng sang dòng bên cạnh.
+
+`viesvtr_decoding.py` chỉ dùng kiểm thử/offline, chưa nối vào profile serving.
+Prefix beam giữ mọi lớp, cộng alignment CTC trong log-domain, không dùng từ điển,
+LM, length bonus hoặc sửa dấu. Beam có pruning nên không là xác suất đúng đã hiệu
+chuẩn. Forward CTC tính xác suất của một observation có sẵn để chẩn đoán search;
+không dùng gold để chọn kết quả inference. Input/beam/deadline được giới hạn.
+Guard chỉ abstain ảnh đồng màu hoặc thanh ngang dài, mảnh, liền trên nền thuần;
+giữ mọi pixel khác nền kể cả dấu mờ. Ảnh nhiễu/thanh xiên vẫn undecided; không
+coi guard là bộ phân loại text/nontext tổng quát. Chỉ đưa candidate vào runtime
+sau kiểm chất lượng/negative/verification, giữ nguyên numeric observers cũ.
+`contrast_probe` là một đối chứng offline khác: giữ nguyên ROI, lấy min/max độ
+chói toàn ảnh và dùng cùng LUT cho RGB, cutoff 0, không trim. LUT có thể làm bão
+hòa kênh màu; không bật mặc định hoặc chọn riêng crop theo chữ mong muốn.
 
 1. Nhận một task nhỏ có input/version/output/acceptance từ Lead; xem [doc vai trò](../../../../docs/team/ai-1-ocr.md) khi cần task chi tiết.
 2. Sửa đúng vùng này, báo affected consumer nếu contract/config/version đổi; không tự nhận phần module khác.

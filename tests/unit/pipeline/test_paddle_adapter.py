@@ -24,6 +24,25 @@ from vietdoc.pipeline.ocr.paddle_adapter import (
 
 
 class PaddleAdapterTest(unittest.TestCase):
+    def test_prose_output_rejection_has_a_sanitized_output_error_code(self):
+        from vietdoc.pipeline.ocr.senocr_runtime import RECOGNITION, ProseOutputError
+        for reason in ('Truncated prose output', 'Prose output exceeds cap'):
+            with self.subTest(reason=reason):
+                detector = Mock()
+                detector.predict.return_value = iter([{'dt_polys': self.result['rec_polys']}])
+                tess = Mock(); tess.GetUTF8Text.return_value = '99'; tess.MeanTextConf.return_value = 95
+                neural = Mock(); neural.recognize_corroborated.side_effect = ProseOutputError(reason)
+                predictor = _PaddleTessPredictor(detector, tess, lambda values: values,
+                    Mock(return_value=[np.full((4, 12, 3), 230, dtype=np.uint8)]),
+                    recognition_profile=RECOGNITION, numeric_recognizer=tess, neural_recognizer=neural)
+                engine = VietnameseOcrEngine('unused', artifact_version=2, recognition_profile=RECOGNITION)
+                engine._predictor = predictor
+                try:
+                    error = self.assert_error('OUTPUT_INVALID', lambda: engine.recognize(self.loaded))
+                    self.assertNotIn(reason, str(error))
+                finally:
+                    engine.close()
+
     def setUp(self):
         self.metadata = PreparedPage(
             page=0, canonical=ImageInfo(200, 100, "RGB", "uint8"),

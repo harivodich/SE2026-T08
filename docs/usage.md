@@ -62,14 +62,40 @@ Volume giữ dữ liệu sau khi container dừng. Đây vẫn là H2/fixture; k
 
 ## 2. Dùng giao diện từ tải lên đến xuất JSON
 
+### Đăng ký tài khoản
+
+Ở màn hình đăng nhập, chọn **Chưa có tài khoản? Đăng ký**. Nhập tên đăng nhập
+3–50 ký tự thường ASCII, số, dấu chấm, gạch dưới hoặc gạch ngang; bắt đầu bằng
+chữ hoặc số. Mật khẩu cần ít nhất 12 ký tự, tối đa 72 byte UTF-8; chữ có dấu
+có thể chiếm nhiều byte. Nhập lại mật khẩu rồi chọn **Tạo tài khoản**.
+Đăng ký thành công đưa về form đăng nhập, không tự đăng nhập. Dùng tài khoản
+vừa tạo để tiếp tục; tài khoản mới có danh sách chứng từ riêng, ban đầu trống.
+
+Tên đã có được báo ngay; không ghi đè tài khoản cũ. Sau lỗi gửi form, nhập lại
+mật khẩu. Đăng ký giới hạn 5 lần/phút và đăng nhập 15 lần/phút theo địa chỉ
+kết nối tới server; khi bị giới hạn, đợi một phút. Giới hạn nằm trong từng
+process, không thay thế kiểm soát lưu lượng cho triển khai công khai. Khi đứng
+sau reverse proxy, không tự tin `X-Forwarded-For` từ client.
+Chưa có khôi phục mật khẩu qua email; nên lưu mật khẩu trong trình quản lý mật khẩu.
+Ứng dụng chưa triển khai công khai; đăng ký không thay đổi chế độ xử lý:
+demo vẫn dùng fixture, chỉ runtime `http` có compute/model sẵn sàng mới chạy OCR thật.
+
+### Đối chiếu và xuất kết quả
+
 1. **Tải chứng từ:** chọn đúng receipt/invoice và một file PNG/JPEG/PDF một trang. Giới hạn upload 20 MB, ảnh 20 triệu pixel; file lỗi hoặc PDF nhiều trang bị từ chối.
 2. **Chờ xử lý:** theo dõi job chờ/chạy/thành công hoặc lỗi. Model thật còn cần render/OCR/extraction; không có cam kết hoàn tất trong 5 giây. Xem mã lỗi trước khi thử lại.
-3. **Đối chiếu:** xem ảnh canonical và vùng nguồn nếu có. Thiếu/mơ hồ giữ null và cảnh báo. Bảng bị cắt tiêu đề có thể giữ ô khớp OCR với cảnh báo vai trò cột do model suy luận; phải kiểm lại.
+3. **Đối chiếu:** chọn một ô dữ liệu để tô vùng nguồn tương ứng trên ảnh bên phải; có thể bấm **Xem vùng nguồn** ở cảnh báo để tới ô đó. Không có geometry đã xác minh thì ứng dụng báo rõ, không vẽ tọa độ thay thế. Bấm xem nguồn không tự xác nhận đã đọc cảnh báo. Khung nguồn chỉ cho biết văn bản OCR được lấy ở đâu, không chứng minh chữ/dấu đã đọc đúng. Thiếu/mơ hồ giữ null và cảnh báo. Bảng bị cắt tiêu đề có thể giữ ô khớp OCR với cảnh báo vai trò cột do model suy luận; phải kiểm lại.
 4. **Sửa và lưu:** chỉnh scalar/dòng hàng, nhập lý do khi cần; chờ báo tự lưu thành công trước khi chuyển tài liệu. Sửa tạo revision mới, không đổi prediction gốc. Tiền/số lượng lưu bằng decimal strings.
 5. **Xung đột:** nếu tài liệu đổi ở tab khác, tải lại bản hiện tại rồi áp dụng phần sửa cần giữ. HTTP 409 bảo vệ bản mới; bấm lặp không bỏ qua được.
 6. **Chạy lại:** rerun tạo candidate, giữ nguyên bản đang sửa. Chỉ nhận candidate sau khi đối chiếu; xem lịch sử revision ở chế độ chỉ đọc.
 7. **Duyệt:** bổ sung mọi trường bắt buộc, xác nhận đã review và đánh dấu cảnh báo đã đọc. Lỗi blocking chặn duyệt; xử lý model thành công không tự duyệt.
 8. **Xuất JSON:** xuất revision đã duyệt. Cùng revision/exporter version cho cùng bytes/checksum. Sửa tiếp tạo revision mới, cần duyệt lại để xuất bản mới. Đăng xuất khi xong.
+
+Trong workspace đối chiếu, nếu giá trị đang sửa chưa được lưu, chú thích vùng
+nguồn nói rõ vùng đó thuộc kết quả đã lưu. Hàng mới không mượn nguồn của hàng
+khác; xóa hàng không làm dịch vùng nguồn sang một hàng sai. Xem revision lịch
+sử dùng ảnh và metadata của chính revision đó. Trên điện thoại, chọn ô rồi dùng
+**Xem ảnh chứng từ** để chuyển sang ảnh; **Về dữ liệu** để quay lại.
 
 ## 3. Chạy OCR/model thật
 

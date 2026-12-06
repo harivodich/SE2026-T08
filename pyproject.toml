@@ -21,6 +21,7 @@ ai1-ocr = [
 # Profile 5 also needs the audited, offline-built vietdoc-vietocr-runtime wheel.
 # Keep CUDA/CPU wheel-source selection explicit; loading never installs packages.
 ai1-neural = ["torch==2.14.1", "torchvision==0.29.1", "einops==0.8.2", "PyYAML==6.0.2"]
+ai1-senocr = ["transformers==5.20.2", "safetensors==0.8.0"]
 # Keep these validator pins aligned in contracts/serve/train. Explicit lists
 # also work during the Docker dependency layer, before application source exists.
 contracts = [
@@ -64,7 +65,7 @@ data = [
 ]
 
 [tool.setuptools.package-data]
-"vietdoc.pipeline.ocr" = ["vietocr-source.json"]
+"vietdoc.pipeline.ocr" = ["vietocr-source.json", "senocr-source.json"]
 "vietdoc.data.generator" = ["fake-values.json", "d21.json", "d22.json", "d22-pilot-20261126.json"]
 
 [tool.setuptools.packages.find]
