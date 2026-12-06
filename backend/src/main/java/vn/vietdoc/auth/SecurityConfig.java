@@ -4,8 +4,9 @@ import jakarta.servlet.*;
 import jakarta.servlet.http.*;
 import java.io.IOException;
 import java.util.*;
+import org.springframework.http.HttpMethod;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.ApplicationRunner;
+import org.springframework.beans.factory.InitializingBean;
 import org.springframework.context.annotation.*;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -20,11 +21,12 @@ import vn.vietdoc.common.*;
 @org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication
 public class SecurityConfig {
   @Bean
-  ApplicationRunner seed(
+  InitializingBean seed(
       AuthService auth,
       @Value("${vietdoc.seed-username}") String user,
       @Value("${vietdoc.seed-password}") String password) {
-    return args -> auth.seed(user, password);
+    // Provision legacy names before the web server accepts registrations.
+    return () -> auth.seed(user, password);
   }
 
   @Bean
@@ -38,7 +40,8 @@ public class SecurityConfig {
         .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
         .authorizeHttpRequests(
             a ->
-                a.requestMatchers(
+                a.requestMatchers(HttpMethod.POST, "/api/v1/auth/register").permitAll()
+                    .requestMatchers(
                         "/",
                         "/index.html",
                         "/app.js",
