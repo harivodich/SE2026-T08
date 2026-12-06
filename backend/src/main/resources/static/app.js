@@ -58,6 +58,7 @@ let autosaveFlight = null;
 let editGeneration = 0;
 let autosaveBlocked = false;
 let pendingReviewReason = false;
+let imageView = { scale: 1, left: 0, top: 0 };
 const AUTOSAVE_DELAY_MS = 700;
 const api = () => new ApiClient();
 async function refreshCsrf() {
@@ -283,6 +284,7 @@ function stopPolling() {
 }
 
 function releaseImage() {
+  imageView = { scale: 1, left: 0, top: 0 };
   if (state.imageUrl) URL.revokeObjectURL(state.imageUrl);
   state.imageUrl = "";
 }
@@ -731,6 +733,8 @@ function render({ passive = false } = {}) {
     return;
   }
   const scrollTop = passive ? root.querySelector(".review-scroll")?.scrollTop : undefined;
+  const imageStage = root.querySelector(".image-stage");
+  if (imageStage) { imageView.left = imageStage.scrollLeft; imageView.top = imageStage.scrollTop; }
   if (!state.user) {
     root.innerHTML = renderLogin();
     return;
@@ -742,6 +746,7 @@ function render({ passive = false } = {}) {
   }
   syncMessage();
   syncSourceSelection();
+  syncOverlayFrame();
 }
 
 function syncMessage() {
@@ -846,8 +851,8 @@ function renderWorkspace(document) {
   const revision = state.previewRevisionId ?
     state.revisions.find((item) => item.id === state.previewRevisionId) : document.head;
   return `<div class="review-side" id="review-panel" tabindex="-1">${renderReview(document, status)}</div>
-    <div class="viewer-side" id="source-panel" tabindex="-1"><div class="viewer-toolbar"><strong>Chứng từ gốc${state.previewRevisionId ? " · Revision lịch sử" : ""}<span class="source-status" data-source-status role="status" aria-live="polite"></span></strong><div class="viewer-tools"><a class="btn btn-quiet btn-small mobile-view-switch" href="#review-panel">Về dữ liệu</a><span class="meta-badge">Trang 1 / 1</span>${state.imageUrl ? `<a class="btn btn-secondary btn-small" href="${escapeHtml(state.imageUrl)}" target="_blank" rel="noopener">Mở ảnh gốc<span class="sr-only"> trong tab mới</span></a>` : ""}</div></div>
-      <div class="image-stage">${state.imageUrl ? `<div class="image-frame"><img class="document-image" src="${escapeHtml(state.imageUrl)}" alt="Ảnh chứng từ ${escapeHtml(document.filename)}" /><div data-source-overlay data-revision="${escapeHtml(revision?.id || "")}">${renderSourceOverlay(revision?.field_metadata || [])}</div></div>` : '<div class="loading" role="status" aria-live="polite">Đang tải ảnh…</div>'}</div>
+    <div class="viewer-side" id="source-panel" tabindex="-1"><div class="viewer-toolbar"><strong>Chứng từ gốc${state.previewRevisionId ? " · Revision lịch sử" : ""}<span class="source-status" data-source-status role="status" aria-live="polite"></span></strong><div class="viewer-tools"><a class="btn btn-quiet btn-small mobile-view-switch" href="#review-panel">Về dữ liệu</a><span class="meta-badge">Trang 1 / 1</span><span class="meta-badge" data-image-zoom aria-label="Mức phóng ảnh">${Math.round(imageView.scale * 100)}%</span><button type="button" class="btn btn-quiet btn-small" data-action="image-fit" ${imageView.scale === 1 ? "disabled" : ""}>Vừa khung</button>${state.imageUrl ? `<a class="btn btn-secondary btn-small" href="${escapeHtml(state.imageUrl)}" target="_blank" rel="noopener">Mở ảnh gốc<span class="sr-only"> trong tab mới</span></a>` : ""}</div></div>
+      <div class="image-stage" tabindex="0" role="region" aria-label="Ảnh chứng từ. Ctrl và lăn chuột để phóng ảnh; phím cộng, trừ để đổi mức phóng, phím 0 để vừa khung." title="Ctrl + lăn chuột để phóng ảnh; phím 0 để vừa khung">${state.imageUrl ? `<div class="image-frame"><img class="document-image" src="${escapeHtml(state.imageUrl)}" alt="Ảnh chứng từ ${escapeHtml(document.filename)}" /><div data-source-overlay data-revision="${escapeHtml(revision?.id || "")}">${renderSourceOverlay(revision?.field_metadata || [])}</div></div>` : '<div class="loading" role="status" aria-live="polite">Đang tải ảnh…</div>'}</div>
     </div>`;
 }
 
@@ -950,11 +955,68 @@ function syncOverlayFrame() {
   const frame = root.querySelector(".image-frame");
   const image = frame?.querySelector(".document-image");
   if (!image?.complete || !image.clientWidth || !image.clientHeight) return;
+  frame.classList.remove("is-zoomed");
   frame.style.width = "";
   frame.style.height = "";
-  frame.style.width = `${image.clientWidth}px`;
-  frame.style.height = `${image.clientHeight}px`;
+  const fitted = image.getBoundingClientRect();
+  frame.classList.toggle("is-zoomed", imageView.scale > 1);
+  frame.style.width = `${fitted.width * imageView.scale}px`;
+  frame.style.height = `${fitted.height * imageView.scale}px`;
+  const stage = root.querySelector(".image-stage");
+  if (stage) {
+    stage.scrollLeft = imageView.left;
+    stage.scrollTop = imageView.top;
+  }
+  const label = root.querySelector("[data-image-zoom]");
+  if (label) label.textContent = `${Math.round(imageView.scale * 100)}%`;
+  const fit = root.querySelector('[data-action="image-fit"]');
+  if (fit) fit.disabled = imageView.scale === 1;
 }
+
+function setImageZoom(scale, point) {
+  const stage = root.querySelector(".image-stage");
+  const image = root.querySelector(".image-frame")?.querySelector(".document-image");
+  if (!stage || !image?.complete || !image.clientWidth || !Number.isFinite(scale)) return;
+  const before = image.getBoundingClientRect();
+  const viewport = stage.getBoundingClientRect();
+  const anchor = point || { clientX: viewport.left + viewport.width / 2, clientY: viewport.top + viewport.height / 2 };
+  const x = (anchor.clientX - before.left) / before.width;
+  const y = (anchor.clientY - before.top) / before.height;
+  imageView.scale = Math.max(1, Math.min(6, scale));
+  imageView.left = stage.scrollLeft;
+  imageView.top = stage.scrollTop;
+  syncOverlayFrame();
+  const after = image.getBoundingClientRect();
+  stage.scrollLeft += after.left + x * after.width - anchor.clientX;
+  stage.scrollTop += after.top + y * after.height - anchor.clientY;
+  if (imageView.scale === 1) stage.scrollLeft = stage.scrollTop = 0;
+  imageView.left = stage.scrollLeft;
+  imageView.top = stage.scrollTop;
+}
+
+function handleImageWheel(event) {
+  const stage = event.target.closest?.(".image-stage");
+  if (!event.ctrlKey || !event.cancelable || !stage?.querySelector(".document-image") || !Number.isFinite(event.deltaY)) return;
+  event.preventDefault();
+  const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? stage.clientHeight : 1;
+  const delta = Math.max(-240, Math.min(240, event.deltaY * unit));
+  setImageZoom(imageView.scale * Math.exp(-delta / 400), event);
+}
+
+root.addEventListener("wheel", handleImageWheel, { passive: false });
+root.addEventListener("keydown", event => {
+  if (!event.target.closest?.(".image-stage")) return;
+  if (["+", "=", "-", "0"].includes(event.key)) {
+    event.preventDefault();
+    setImageZoom(event.key === "0" ? 1 : imageView.scale * (event.key === "-" ? 1 / 1.2 : 1.2));
+  }
+});
+root.addEventListener("scroll", event => {
+  if (event.target === root.querySelector(".image-stage")) {
+    imageView.left = event.target.scrollLeft;
+    imageView.top = event.target.scrollTop;
+  }
+}, true);
 
 root.addEventListener("load", (event) => {
   if (event.target.matches?.(".document-image")) syncOverlayFrame();
@@ -1167,6 +1229,7 @@ root.addEventListener("click", (event) => {
   if (adopt) return adoptCandidate(adopt.dataset.adoptRun);
   const action = event.target.closest("[data-action]")?.dataset.action;
   if (action === "logout") return logout();
+  if (action === "image-fit") return setImageZoom(1);
   if (action === "reload") {
     if (state.selectedId && hasUnsavedReview() &&
         !window.confirm("Tải lại sẽ bỏ các thay đổi chưa lưu. Tiếp tục?")) return;

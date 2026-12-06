@@ -97,6 +97,11 @@ khác; xóa hàng không làm dịch vùng nguồn sang một hàng sai. Xem rev
 sử dùng ảnh và metadata của chính revision đó. Trên điện thoại, chọn ô rồi dùng
 **Xem ảnh chứng từ** để chuyển sang ảnh; **Về dữ liệu** để quay lại.
 
+Trong vùng ảnh, giữ **Ctrl + lăn chuột** để phóng/thu riêng ảnh và highlight,
+từ mức vừa khung đến 600%; form không đổi kích thước. Bỏ Ctrl để cuộn ảnh.
+Chọn **Vừa khung** để trở về ban đầu. Khi vùng ảnh có focus, có thể dùng phím
+`+`, `-` và `0` tương ứng. Mở chứng từ khác sẽ đưa ảnh về mức vừa khung.
+
 ## 3. Chạy OCR/model thật
 
 Làm theo [Backend README — PostgreSQL và model thật](../backend/README.md#chạy-v1-với-postgresql-và-model-thật): khôi phục runtime, cài môi trường, tạo token, chạy Python/Java, kiểm readiness, thử hai loại chứng từ và dừng process.

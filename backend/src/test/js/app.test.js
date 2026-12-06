@@ -7,7 +7,7 @@ import { ApiClient as ReviewApiClient } from "../../main/resources/static/api.js
 
 const source = readFileSync(new URL("../../main/resources/static/app.js", import.meta.url), "utf8")
   .replace(/import \{[\s\S]*?\} from "\.\/(?:api|domain)\.js";/g, "")
-  + "\nglobalThis.hooks = { state, openDocument, previewRevision, refreshDocuments, pollJob, rerun, saveReview, approve, adoptCandidate, uploadAndProcess, login, logout, apiFailure, updateBoundValue, render, register, showAuthForm, sourceForField: typeof sourceForField === 'function' ? sourceForField : undefined, selectSource: typeof selectSource === 'function' ? selectSource : undefined, syncSourceSelection: typeof syncSourceSelection === 'function' ? syncSourceSelection : undefined };";
+  + "\nglobalThis.hooks = { state, openDocument, previewRevision, refreshDocuments, pollJob, rerun, saveReview, approve, adoptCandidate, uploadAndProcess, login, logout, apiFailure, updateBoundValue, render, register, showAuthForm, setImageZoom: typeof setImageZoom === 'function' ? setImageZoom : undefined, handleImageWheel: typeof handleImageWheel === 'function' ? handleImageWheel : undefined, sourceForField: typeof sourceForField === 'function' ? sourceForField : undefined, selectSource: typeof selectSource === 'function' ? selectSource : undefined, syncSourceSelection: typeof syncSourceSelection === 'function' ? syncSourceSelection : undefined };";
 
 class ApiError extends Error {
   constructor(status, code = "") { super("API error"); this.status = status; this.code = code; }
@@ -1219,4 +1219,70 @@ test("cancelled navigation keeps the open library and unsaved review", async () 
   assert.equal(app.state.selectedId, "A");
   assert.equal(app.state.libraryOpen, true);
   assert.equal(app.state.payload.total_amount, "250");
+});
+
+
+function viewerFixture(app) {
+  const classes = new Set();
+  const frame = { style: { width: "", height: "" }, classList: {
+    remove: name => classes.delete(name),
+    toggle: (name, enabled) => enabled ? classes.add(name) : classes.delete(name),
+  }, querySelector: () => image };
+  const image = { complete: true, clientWidth: 200, clientHeight: 400,
+    getBoundingClientRect: () => ({ left: 100, top: 100,
+      width: classes.has("is-zoomed") ? parseFloat(frame.style.width) : 200,
+      height: classes.has("is-zoomed") ? parseFloat(frame.style.height) : 400 }) };
+  const stage = { clientHeight: 500, scrollLeft: 0, scrollTop: 0,
+    querySelector: () => image, getBoundingClientRect: () => ({left: 0, top: 0, width: 500, height: 500}) };
+  app.controls[".image-frame"] = frame;
+  app.controls[".image-stage"] = stage;
+  app.controls["[data-image-zoom]"] = { textContent: "" };
+  app.controls['[data-action="image-fit"]'] = { disabled: true };
+  return { image, frame, stage };
+}
+
+function wheel(stage, overrides = {}) {
+  return { target: { closest: () => stage }, ctrlKey: true, cancelable: true,
+    deltaY: -120, deltaMode: 0, clientX: 200, clientY: 250, prevented: false,
+    preventDefault() { this.prevented = true; }, ...overrides };
+}
+
+test("Ctrl wheel zooms only the image without rendering or editing the review", async () => {
+  const app = await harness({ document: async () => doc("zoom", 1) });
+  await app.openDocument("zoom"); const { frame, stage } = viewerFixture(app);
+  const html = app.root.innerHTML, payload = JSON.stringify(app.state.payload);
+  const event = wheel(stage); app.handleImageWheel(event);
+  assert.equal(event.prevented, true);
+  assert.ok(parseFloat(frame.style.width) > 200);
+  assert.equal(app.root.innerHTML, html);
+  assert.equal(JSON.stringify(app.state.payload), payload);
+  assert.equal(app.state.changedPaths.size, 0);
+});
+
+test("ordinary scroll, outside Ctrl wheel and uncancellable events retain native behavior", async () => {
+  const app = await harness(); const { frame, stage } = viewerFixture(app);
+  for (const event of [wheel(stage, {ctrlKey: false}), wheel(null), wheel(stage, {cancelable: false})]) {
+    app.handleImageWheel(event); assert.equal(event.prevented, false);
+  }
+  assert.equal(frame.style.width, "");
+});
+
+test("image zoom is bounded, resettable and survives a routine render", async () => {
+  const app = await harness({ document: async () => doc("zoom", 1) });
+  await app.openDocument("zoom"); const { frame } = viewerFixture(app);
+  app.setImageZoom(100); assert.equal(parseFloat(frame.style.width), 1200);
+  assert.equal(app.controls["[data-image-zoom]"].textContent, "600%");
+  app.render(); assert.equal(parseFloat(frame.style.width), 1200);
+  app.setImageZoom(0); assert.equal(parseFloat(frame.style.width), 200);
+  assert.equal(app.controls["[data-image-zoom]"].textContent, "100%");
+  assert.equal(app.controls['[data-action="image-fit"]'].disabled, true);
+});
+
+test("wheel line units match pixel units and a different image resets zoom", async () => {
+  const app = await harness({ document: async id => doc(id, 1) });
+  await app.openDocument("A"); const { frame, stage } = viewerFixture(app);
+  app.handleImageWheel(wheel(stage, {deltaY: -1, deltaMode: 1})); const width = frame.style.width;
+  app.setImageZoom(1);
+  app.handleImageWheel(wheel(stage, {deltaY: -16})); assert.equal(frame.style.width, width);
+  await app.openDocument("B"); assert.equal(app.controls["[data-image-zoom]"].textContent, "100%");
 });
