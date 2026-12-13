@@ -2,6 +2,8 @@
 
 Scripts vận hành/build/test có logic, không là application services. Owner: Backend; Lead review.
 
+- `offline_qwen_convert.py` ghép LoRA và chuyển đổi GGUF. `prepare_qwen_release.py` xác minh gói V1, tạo cấu hình riêng cho CPU hoặc GPU. `Mo-VietDoc.cmd`, `offline_qwen.py` và `offline_qwen_server.py` chạy bộ Windows qua loopback. [Hướng dẫn và phạm vi kiểm tra](../docs/offline-windows.md).
+
 - [ci](ci/SPEC.md): CI checks và gate của increment hiện có.
 - Không secrets, credential helpers, model weights, business DB writes hoặc deploy tự động trong scripts CI.
 - `preserve_pr_history.py`: inventory và tạo một history-only merge trên **local release ref mới**, tree không đổi; nhận merged primary PRs hoặc feature-chain có integration witness. Lịch sử revert cần chọn explicit và ghi historical-only. Không push/overwrite refs/check out/sửa index, không nhận PR đang mở. Native E2E runner chỉ dùng DB test loopback/caller-owned, không business DB chung.
