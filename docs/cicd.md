@@ -247,7 +247,7 @@ require the recorded runtime checks and Lead review.
 ## Snapshot R5 — 03/12/2026
 
 [Final R5](reviews/v1-final-r5-report.md) đạt đủ 10 ngưỡng và
-[packet source-bound](reviews/v1-acceptance/index.json) đã qua validator thực tế.
+[packet source-bound](reviews/v1-acceptance/index-r5.json) đã qua validator thực tế.
 Các bước owner review, merge develop/main và hosted release checks vẫn riêng;
 không dùng CI source31 trước publication làm CI của một commit mới. Khi chỉ cập
 nhật báo cáo và fingerprint runtime còn nguyên, giữ lại model/native/Docker/DEV

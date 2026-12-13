@@ -4,7 +4,7 @@ Candidate `v1-r4-observed-header-dev`, source31/commit `c3f95a0`, đạt **10/10
 đã chốt trước khi mở final. Chuỗi bằng chứng source, candidate, JAR, native/browser,
 policy, custody, toàn bộ membership và số đếm cũng đã qua bộ kiểm release thực tế.
 Đây là kết quả nghiệm thu tự động để chủ repo review; chưa merge `develop`/`main`
-hoặc deploy. [Acceptance index](v1-acceptance/index.json),
+hoặc deploy. [Acceptance index](v1-acceptance/index-r5.json),
 [kết quả kiểm packet](v1-acceptance/r5/acceptance-check.json) và
 [mười gate gốc](v1-acceptance/r5/quality-gates.json).
 

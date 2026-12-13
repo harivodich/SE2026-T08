@@ -79,19 +79,19 @@ Gói V1 dùng bộ chuẩn hóa v5. Bản phát triển đã bổ sung xử lý 
 
 ## Kết quả V1
 
-Bản V1 đã phát hành đạt **10/10 ngưỡng nghiệm thu** trên bộ R5 gồm **200 chứng từ gốc**, tạo thành **800 biến thể giả lập** thuộc bốn bố cục mới. Bảng này chỉ áp dụng cho phiên bản đã kiểm trong R5. Cấu hình CPU Q8_0 và bộ chuẩn hóa v10 chưa được nghiệm thu trên bộ độc lập tương đương.
+Bản **v10 chạy GPU đạt 10/10 ngưỡng** trên bộ R6. Nhóm dùng 200 chứng từ gốc tổng hợp thuộc bốn bố cục mới, mỗi chứng từ có bốn biến thể. Bản Windows dùng CPU và Q8_0 có [kết quả riêng trên hai ảnh thật](docs/offline-windows.md).
 
 | Chỉ số | Receipt | Invoice |
 |---|---:|---:|
 | JSON gốc đúng schema | 100,00% | 100,00% |
 | Trường đơn có nhãn hiện diện | 100,00% | 100,00% |
 | Tổng tiền có nhãn hiện diện | 100,00% | 100,00% |
-| Ô bảng đã ghép đúng | 97,33% | 94,76% |
-| Dòng đúng đủ năm ô | 83,99% | 81,01% |
+| Ô đúng trong các dòng ghép được | 98,81% | 98,91% |
+| Dòng đúng đủ năm ô | 88,88% | 90,76% |
 
-Các tỷ lệ trường đơn/tổng tiền tính trên trường có nhãn hiện diện; ô bảng là kết quả có điều kiện sau ghép. Các biến thể cùng chứng từ có tương quan. Kết quả trên dữ liệu giả lập **không bảo đảm độ chính xác tương tự trên hóa đơn thực tế**; dữ liệu vẫn cần người dùng kiểm và duyệt.
+Trong mỗi loại, 260 ảnh có tổng tiền đọc được và cả 260 đều khớp. 140 ảnh còn lại bị che hoặc cắt mất giá trị này. Khi đối chiếu ảnh thật, hãy kiểm tra cả những dòng hàng bị bỏ sót và dấu tiếng Việt trước khi duyệt.
 
-[Báo cáo R5 và mẫu số đầy đủ](docs/reviews/v1-final-r5-report.md) · [Model card](docs/reviews/v1-model-card.md) · [Dataset card](docs/reviews/v1-dataset-card.md) · [Evidence nghiệm thu](docs/reviews/v1-acceptance/index.json)
+[Báo cáo R6 và mẫu số](docs/reviews/v10-final-r6-report.md) · [Hồ sơ nghiệm thu R6](docs/reviews/v1-acceptance/index.json) · [Bản V1 ban đầu trên R5](docs/reviews/v1-final-r5-report.md)
 
 ## Bên trong VietDoc
 

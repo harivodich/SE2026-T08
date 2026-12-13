@@ -47,7 +47,7 @@ python -B -m scripts.prepare_qwen_release $kit $out --cpu
 & "$out\Mo-VietDoc.cmd"
 ```
 
-Bước chuyển đổi kiểm tra đúng bản Qwen3-1.7B, cấu hình và checkpoint theo [hồ sơ V1](reviews/v1-acceptance/index.json), ghép 112 phép chiếu LoRA rồi lượng tử hóa Q8_0. Bộ chạy kiểm tra các tệp đã ghi trong manifest. Mã băm cục bộ giúp phát hiện thay đổi sau khi đóng gói, không chứng thực nguồn của một bộ cài lạ.
+Bước chuyển đổi kiểm tra đúng bản Qwen3-1.7B, cấu hình và checkpoint theo [hồ sơ V1](reviews/v1-acceptance/index-r5.json), ghép 112 phép chiếu LoRA rồi lượng tử hóa Q8_0. Bộ chạy kiểm tra các tệp đã ghi trong manifest. Mã băm cục bộ giúp phát hiện thay đổi sau khi đóng gói, không chứng thực nguồn của một bộ cài lạ.
 
 ## Phạm vi đã kiểm ngày 13/12/2026
 
@@ -64,4 +64,4 @@ Hai kết quả trên đi từ đăng ký, đăng nhập, tải ảnh đến nh�
 
 Mẫu kiểm thử hóa đơn tổng hợp D22 `invoice-f01-b0000-clean` đi qua cùng luồng trong 44,7 giây. V9 làm mất dòng hàng khi khung chữ chạm cạnh dưới tiêu đề. V10 giữ đủ năm ô trên cùng dòng và 12 trường hoặc ô có vùng nguồn. Số lượng 0,5, đơn giá 11.000 đồng và thành tiền 5.500 đồng khớp với nhãn gốc. Số hóa đơn còn thừa một chữ số và tiền thuế để trống vì OCR đọc số 0 thành chữ O.
 
-Các kết quả trên kiểm chứng bộ chạy cục bộ dùng H2. Nghiệm thu phát hành cần kiểm riêng PostgreSQL, trình duyệt, sao lưu và khôi phục, cùng bộ đánh giá độc lập theo [quy trình CI](cicd.md).
+Bản Windows dùng H2. [Đợt R6](reviews/v10-final-r6-report.md) đã kiểm PostgreSQL, trình duyệt, sao lưu và khôi phục trên cấu hình GPU. Bản CPU Q8_0 chưa được chấm trên một bộ độc lập tương đương.
