@@ -11,7 +11,7 @@ from vietdoc.pipeline.service import ComputeFailure
 
 VERSION = "qwen3-strict-local.v3"
 SCHEMA_VERSION = "qwen3-schema-guided-local.v1"
-NORMALIZER_VERSION = "schema-receipt-context-evidence.v9"
+NORMALIZER_VERSION = "schema-invoice-header-evidence.v10"
 
 
 def _sha(path):

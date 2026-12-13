@@ -119,7 +119,7 @@ def test_serving_mode_uses_strict_raw_schema_and_observed_evidence_once(
         loader=SimpleNamespace(config=config, generate=generate), serving=True)
     assert calls == ['receipt']
     assert result['output_semantics'] == 'serving-raw-schema-and-evidence.v1'
-    assert result['serving_normalizer_version'] == 'schema-receipt-context-evidence.v9'
+    assert result['serving_normalizer_version'] == 'schema-invoice-header-evidence.v10'
     prediction = result['predictions'][0]
     assert prediction['status'] == status, prediction
     if status == 'failed':

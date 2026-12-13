@@ -105,7 +105,7 @@ def verify(payload, page, prepared, *, document_type=None):
     try:
         mapped = replace(source, blocks=tuple(replace(b, text=HEADER_ALIASES.get(norm(b.text), b.text)) for b in source.blocks))
         layout = receipt_layout or table_layout(mapped, lambda text: _table_scalar(text) or
-                              norm(text.partition(":")[0]) in SCALAR_ALIASES)
+                              norm(text.partition(":")[0]) in SCALAR_ALIASES, invoice=document_type == 'invoice')
         if document_type == 'receipt' and not layout.located:
             from vietdoc.ml.qwen_receipt_evidence import stacked_receipt_layout
             stacked_layout = stacked_receipt_layout(mapped, _role)
@@ -199,6 +199,17 @@ def verify(payload, page, prepared, *, document_type=None):
                 match = matcher(path, raw, tuple(b.block_id for b in blocks))
                 if match["source_regions"]:
                     meta.update(match)
+                elif (document_type == "invoice" and require_unique_scope and len(blocks) == 1
+                      and role(blocks[0].text) == (key, raw) and blocks[0].quad is not None):
+                    # An inline value has no separate rectangle. Bind the complete label/value block.
+                    block = blocks[0]
+                    full = matcher(path, block.text, (block.block_id,))
+                    if full["source_regions"] and all(r["ocr_block_ids"] == [block.block_id]
+                                                      for r in full["source_regions"]):
+                        meta.update(full, raw_value=raw, evidence_text=block.text)
+                        flags.append("SOURCE_REGION_FULL_BLOCK")
+                    else:
+                        flags.append("SOURCE_MATCH_UNAVAILABLE")
                 else:
                     flags.append("SOURCE_GEOMETRY_UNAVAILABLE" if any(b.quad is None for b in blocks) else "SOURCE_MATCH_UNAVAILABLE")
             else:
