@@ -4,15 +4,15 @@
 
 [![VietDoc CI](https://github.com/harivodich/SE2026-T08/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/harivodich/SE2026-T08/actions/workflows/ci.yml)
 
-[Chạy thử](#chạy-thử) · [Giao diện](#giao-diện) · [Kết quả V1](#kết-quả-v1) · [Tài liệu](#tài-liệu)
+[Chạy ngoại tuyến](#chạy-ngoại-tuyến-trên-windows) · [Chạy thử](#chạy-thử) · [Kết quả V1](#kết-quả-v1) · [Tài liệu](#tài-liệu)
 
 ## Giao diện
 
-Ảnh chứng từ và dữ liệu trích xuất được đặt cạnh nhau để kiểm tra, chỉnh sửa và theo dõi cảnh báo.
+Chọn một trường bên trái để xem vị trí trên ảnh bên phải. Đặt chuột trong vùng ảnh rồi giữ **Ctrl** và lăn chuột để phóng to. Bấm **Vừa khung** để xem lại toàn trang.
 
-![VietDoc xử lý ảnh hóa đơn chụp thật: giữ kết quả gốc, tổng tiền và cảnh báo các trường còn thiếu](docs/assets/review-workspace.png)
+![VietDoc chạy trên CPU, tô vùng tổng tiền 32.000 đồng và hiển thị hai dòng hàng](docs/assets/review-offline.png)
 
-Ảnh hóa đơn chụp thật từ [ReceiptVQA](https://github.com/phong-lt/LiGT_VQA), tác giả Thanh-Phong Le và cộng sự, [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Nội dung pixel và kết quả OCR/Qwen được giữ nguyên, không điền tay; bản tải về đã bỏ metadata GPS: mẫu này đọc đúng tổng 32.000 đồng nhưng bỏ sót tên quán và hai dòng hàng. Đây là minh họa giới hạn thực tế, không phải kết quả nghiệm thu chất lượng. [Tải mẫu đã gỡ metadata](samples/receipt-real-00000002.jpg) · [Nguồn và checksum](samples/receipt-real-source.json).
+VietDoc đọc được hai dòng hàng và tổng 32.000 đồng, nhưng còn sai dấu tên quán. Ảnh chụp màn hình giữ nguyên kết quả trước khi người dùng sửa. [Tải mẫu đã gỡ GPS](samples/receipt-real-00000002.jpg) · [ReceiptVQA](https://github.com/phong-lt/LiGT_VQA), Thanh-Phong Le và cộng sự · [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) · [Nguồn và mã kiểm tra](samples/receipt-real-source.json).
 
 ## Làm được gì?
 
@@ -27,12 +27,32 @@
 
 **Phạm vi V1:** chứng từ tiếng Việt một trang, chữ in, tối đa 30 dòng hàng. Chưa hỗ trợ chữ viết tay hoặc PDF nhiều trang.
 
+## Chạy ngoại tuyến trên Windows
+
+Bộ **Qwen-CPU** đã chuẩn bị sẵn chạy Java, H2, OCR và Qwen3-1.7B trên cùng máy. Trọng số LoRA đã được ghép vào mô hình rồi lượng tử hóa Q8_0. Khi mở ứng dụng, máy không cần Internet, GPU hay kết nối SSH. Bản clone Git không kèm mô hình và môi trường chạy.
+
+1. Mở `Mo-VietDoc.cmd` trong **thư mục bộ chạy**. Giữ cửa sổ đó mở.
+2. Vào [127.0.0.1:8913](http://127.0.0.1:8913/), đăng ký tài khoản cục bộ rồi đăng nhập.
+3. Chọn **Hóa đơn bán lẻ**, tải ảnh JPG và chờ xử lý. Dòng “Dịch vụ AI · xử lý trực tuyến” chỉ cách Java gọi dịch vụ qua HTTP. Trong bộ này cả hai dịch vụ AI đều ở trên laptop.
+4. Kiểm tra chữ, dấu, từng dòng tiền và cảnh báo trước khi duyệt. Dùng **Ctrl+C** trong cửa sổ khởi động để dừng.
+
+**Kết quả chạy v10 trên hai ảnh thật** · Windows, Ryzen 7 8840HS, RAM 16 GB, CPU, ngày 13/12/2026.
+
+| Ảnh | Sau đối chiếu OCR | Thời gian xử lý | Cần kiểm lại |
+|---|---|---:|---|
+| Quán ăn | 2 dòng, 32.000 đồng | 59,5 giây | Dấu tên quán |
+| Nhà sách | 4 dòng, 92.000 đồng | 42,6 giây | Tên hai mặt hàng cuối |
+
+Ở ảnh nhà sách, Qwen trả về tổng bằng 0 và không có dòng hàng. VietDoc đọc lại các ô theo tiêu đề bảng và vùng tổng tiền trên ảnh, giữ cảnh báo để người dùng đối chiếu. Hai ảnh chỉ minh họa cách hệ thống xử lý. [Chuẩn bị bộ chạy và kiểm tra ngoại tuyến](docs/offline-windows.md).
+
 ## Chạy thử
+
+Chọn cách này khi chỉ muốn thử giao diện với dữ liệu mẫu.
 
 Cần **Git, JDK 17** và Internet ở lần đầu để Maven Wrapper tải dependencies.
 
 ```powershell
-git clone --branch main https://github.com/harivodich/SE2026-T08.git
+git clone --branch develop https://github.com/harivodich/SE2026-T08.git
 cd SE2026-T08/backend
 .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=demo"
 ```
@@ -47,7 +67,7 @@ Mở **[localhost:8080](http://localhost:8080/)** và đăng nhập bằng tài 
 
 Linux/macOS: từ `backend/`, chạy `bash mvnw spring-boot:run -Dspring-boot.run.profiles=demo`. Xem [hướng dẫn đầy đủ](docs/usage.md) để chạy bằng Docker, xử lý lỗi hoặc đi qua từng thao tác trên giao diện.
 
-### Chạy OCR và model V1
+### Chạy OCR và Qwen trên GPU
 
 Môi trường đã kiểm: Linux, RTX 3060 12 GB, JDK 17, PostgreSQL 16 và Python 3.12. Runtime gồm OCR và Qwen3-1.7B với adapter đã tinh chỉnh; nhận gói model đã kiểm hash từ Lead, không cần train lại để sử dụng.
 
@@ -55,11 +75,11 @@ Môi trường đã kiểm: Linux, RTX 3060 12 GB, JDK 17, PostgreSQL 16 và Pyt
 
 Có thể thử [ảnh hóa đơn thật](samples/receipt-real-00000002.jpg) bằng runtime này. Profile `demo` ở trên chỉ thử giao diện bằng fixture, không nhận dạng nội dung ảnh.
 
-Git không chứa trọng số model. Khả năng chạy model trên máy RAM 16 GB không GPU và suy luận trong GPU container chưa được nghiệm thu. V1 hiện là bản mã nguồn để chạy trong môi trường phù hợp, chưa có dịch vụ công khai.
+Gói V1 dùng bộ chuẩn hóa v5. Bản phát triển đã bổ sung xử lý mép bảng hóa đơn ở v10 và cần tạo cấu hình riêng theo hướng dẫn trên. Chưa triển khai dịch vụ công khai.
 
 ## Kết quả V1
 
-Candidate V1 đạt **10/10 ngưỡng nghiệm thu đã chốt** trên bộ kiểm thử cuối R5: **200 chứng từ gốc**, tạo thành **800 biến thể giả lập** thuộc bốn bố cục mới.
+Bản V1 đã phát hành đạt **10/10 ngưỡng nghiệm thu** trên bộ R5 gồm **200 chứng từ gốc**, tạo thành **800 biến thể giả lập** thuộc bốn bố cục mới. Bảng này chỉ áp dụng cho phiên bản đã kiểm trong R5. Cấu hình CPU Q8_0 và bộ chuẩn hóa v10 chưa được nghiệm thu trên bộ độc lập tương đương.
 
 | Chỉ số | Receipt | Invoice |
 |---|---:|---:|

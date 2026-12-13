@@ -16,17 +16,18 @@ Các lượt [R1](reviews/v1-final-report.md), [R2](reviews/v1-final-r2-report.m
 
 | Chế độ | Chuẩn bị | Mục đích |
 |---|---|---|
+| [Windows ngoại tuyến](offline-windows.md) | Bộ Qwen-CPU đã chuẩn bị trên ổ dữ liệu | Nhận dạng tại máy, Java và H2, cổng 8913 |
 | Demo local | Git, JDK 17; Maven Wrapper tải Maven/dependencies lần đầu | Thử giao diện bằng fixture và H2; không chạy OCR/model thật |
-| Model V1 | Linux, JDK 17, PostgreSQL 16, Python 3.12, GPU/runtime và hai gói model private đã kiểm hash | OCR/Qwen thật, review/approve/export qua Java |
+| GPU | Linux, JDK 17, PostgreSQL 16, Python 3.12, GPU và hai gói V1 đã kiểm mã băm | Tạo cấu hình riêng cho bản phát triển, chạy OCR/Qwen qua Java |
 
-Môi trường model đã kiểm: Linux, RTX 3060 12 GB, RAM host 64 GB, Torch 2.14.1+cu126. Clone Git không chứa weights; máy học tập không GPU có thể dùng demo.
+V1 đã được nghiệm thu trên Linux với RTX 3060 12 GB, RAM 64 GB và Torch 2.14.1+cu126. Bản CPU v10 đã chạy thử trên Windows với RAM 16 GB. Git không chứa trọng số. Nếu chỉ có mã nguồn, bạn có thể thử giao diện bằng chế độ demo.
 
 ## 1. Clone và chạy demo
 
 1. Clone `main`, không dùng shallow clone nếu cần toàn bộ lịch sử:
 
    ```powershell
-   git clone --branch main https://github.com/harivodich/SE2026-T08.git
+   git clone --branch develop https://github.com/harivodich/SE2026-T08.git
    cd SE2026-T08
    java -version
    ```
@@ -103,6 +104,8 @@ Chọn **Vừa khung** để trở về ban đầu. Khi vùng ảnh có focus, c
 `+`, `-` và `0` tương ứng. Mở chứng từ khác sẽ đưa ảnh về mức vừa khung.
 
 ## 3. Chạy OCR/model thật
+
+Nếu có bộ Windows, mở [hướng dẫn chạy không cần mạng](offline-windows.md). Các lệnh bên dưới dùng cho máy Linux có GPU. Bộ chuẩn hóa của bản phát triển khác V1, cần chạy bước tạo cấu hình riêng trong hướng dẫn backend.
 
 Làm theo [Backend README — PostgreSQL và model thật](../backend/README.md#chạy-v1-với-postgresql-và-model-thật): khôi phục runtime, cài môi trường, tạo token, chạy Python/Java, kiểm readiness, thử hai loại chứng từ và dừng process.
 

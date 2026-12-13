@@ -20,9 +20,9 @@ Các lệnh dưới dùng Bash trên Linux, chạy bằng user vận hành riên
 
 ### 1. Chuẩn bị source, runtime và database
 
-Cần JDK 17, Python 3.12 kèm headers/venv, PostgreSQL 16, trình biên dịch C++, `libgomp1`, `libglib2.0-0`, `libgl1`, driver NVIDIA phù hợp CUDA 12.6. Môi trường đã kiểm dùng RTX 3060 12 GB và RAM host 64 GB; không hứa chạy model trên CPU/RAM 16 GB. Không đổi phiên bản runtime chỉ để cài được.
+Cần JDK 17, Python 3.12 kèm headers/venv, PostgreSQL 16, trình biên dịch C++, `libgomp1`, `libglib2.0-0`, `libgl1` và driver NVIDIA phù hợp CUDA 12.6. Môi trường V1 đã kiểm dùng RTX 3060 12 GB và RAM 64 GB. Nếu chạy trên laptop không có GPU NVIDIA, xem [bản Windows ngoại tuyến](../docs/offline-windows.md).
 
-Clone `main` như [README](../README.md), sau đó:
+Clone `develop` theo [README](../README.md) để dùng bản phát triển. Muốn tái hiện bản V1 cũ, dùng đúng mã nguồn và hướng dẫn tại thời điểm phát hành.
 
 ```bash
 cd SE2026-T08
@@ -107,7 +107,13 @@ cd "$REPO"
 "$VD/venv/bin/python" -c "from vietdoc.pipeline import service; print(service.__file__)"
 ```
 
-Đối chiếu source đang nạp theo [bản vá 03/12/2026](../docs/reviews/v1-maintenance-20261203.md). Không đổi trọng số, config hoặc dữ liệu để áp bản vá.
+Bộ V1 lưu cấu hình chuẩn hóa v5. Với mã hiện tại, chạy một lần từ thư mục gốc để tạo cấu hình v10 độc lập. Lệnh kiểm các mã băm gốc và từ chối ghi đè thư mục đã tồn tại. Giữ nguyên cấu hình, trọng số và báo cáo nghiệm thu V1.
+
+```bash
+"$VD/venv/bin/python" -m scripts.prepare_qwen_release "$KIT" "$VD/develop"
+```
+
+Kiểm tra cấu hình này chưa thay thế cho việc chạy nghiệm thu GPU trên đúng phiên bản mới.
 
 Extra `train` cung cấp loader Transformers/PEFT cho adapter; không chạy training. Không cài extra `data` vào env này vì pins Pillow/jsonschema khác nhau. Khi XGrammar cần biên dịch, headers Python phải khớp interpreter; không thay grammar decoder bằng greedy để bỏ lỗi.
 
@@ -134,10 +140,10 @@ Mỗi terminal cần đặt lại `REPO`, `VD`, `KIT` theo bước 1. Chạy t�
 ```bash
 cd "$REPO"
 export VIETDOC_SERVICE_TOKEN_FILE="$VD/secrets/compute-token"
-export VIETDOC_MODELS_DIR="$KIT/models"
+export VIETDOC_MODELS_DIR="$VD/develop/models"
 export VIETDOC_ATTEMPTS_DIR="$VD/attempts"
 export VIETDOC_CONTRACTS_DIR="$REPO/specs/contracts"
-export VIETDOC_PIPELINE_MANIFEST_ID=v1-r4-observed-header-dev
+export VIETDOC_PIPELINE_MANIFEST_ID=local-qwen3-lora-v10
 export VIETDOC_HOST=127.0.0.1 VIETDOC_PORT=8090
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 export PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK=true OMP_NUM_THREADS=4
@@ -159,7 +165,7 @@ curl --fail http://127.0.0.1:8090/health/live
 curl --fail http://127.0.0.1:8090/health/ready
 ```
 
-Chỉ tiếp tục khi readiness HTTP 200, status `READY`, releases chứa `v1-r4-observed-header-dev`. Thiếu weights/config/runtime phải fail closed; liveness 200 không chứng minh model sẵn sàng. CLI không tự tải model.
+Chỉ tiếp tục khi readiness HTTP 200, status `READY`, releases chứa `local-qwen3-lora-v10`. CLI không tự tải mô hình.
 
 ### 5. Khởi động Java ở terminal thứ hai
 
@@ -177,7 +183,7 @@ export STORAGE_ROOT="$VD/storage" AI_ATTEMPTS_ROOT="$VD/attempts"
 export AI_MODE=http WORKER_ENABLED=true
 export AI_WORKER_URL=http://127.0.0.1:8090/internal/v1/compute
 export AI_WORKER_TOKEN="$(cat "$VD/secrets/compute-token")"
-export PIPELINE_MANIFEST=v1-r4-observed-header-dev SERVER_PORT=8080
+export PIPELINE_MANIFEST=local-qwen3-lora-v10 SERVER_PORT=8080
 cd "$REPO/backend"
 bash mvnw -B -DskipTests clean package
 java -Dserver.address=127.0.0.1 -jar target/vietdoc-backend-1.0.0.jar
@@ -185,7 +191,7 @@ java -Dserver.address=127.0.0.1 -jar target/vietdoc-backend-1.0.0.jar
 
 Lệnh đóng gói không chạy lại tests đã nghiệm thu. Nếu dùng đúng JAR private đã bàn giao, kiểm SHA `d5356dd66f6c0b25967b05cbad976e74c333987da2070422899e4a36cd791a6a` rồi chạy `$KIT/java/vietdoc-backend-1.0.0.jar` thay cho build. Không dùng JAR đó nếu đã thay Java source/resources. Flyway migrate khi startup; Hibernate chỉ validate schema.
 
-Seed chỉ tạo user chưa tồn tại; đổi `SEED_PASSWORD` không reset password user cũ. V1 không có đăng ký công khai/reset password/admin-user UI. Không dùng tài khoản demo ngoài profile demo.
+Seed chỉ tạo tài khoản chưa tồn tại. Đổi `SEED_PASSWORD` không đặt lại mật khẩu cũ. Bản phát triển cho phép [tự đăng ký](../docs/usage.md#đăng-ký-tài-khoản). Chỉ dùng tài khoản demo trong chế độ demo.
 
 ### 6. Kiểm toàn luồng và dừng
 
