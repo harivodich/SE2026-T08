@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+from scripts.ci.acceptance import MAINTENANCE_BASELINE
 from vietdoc.ml.compute_extractor import QwenComputeExtractor
 from vietdoc.ml.model_provision import verify_snapshot
 from vietdoc.ml.qwen_config import load_config
@@ -16,8 +17,16 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def archived_v1(repo):
+    """The input kit is always R5, even when a newer release qualifies."""
+    data = (repo / "docs/reviews/v1-acceptance/index-r5.json").read_bytes()
+    if hashlib.sha256(data).hexdigest() != MAINTENANCE_BASELINE:
+        raise ValueError("Unexpected R5 acceptance index")
+    return json.loads(data)
+
+
 def verify(kit, repo):
-    pins = json.loads((repo / "docs/reviews/v1-acceptance/index.json").read_bytes())["candidate_pins"]
+    pins = archived_v1(repo)["candidate_pins"]
     config = load_config(kit / "config.yaml", repo)
     base = kit / "base" / config.revision
     if (digest(kit / "config.yaml") != pins["config-sha256"]

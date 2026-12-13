@@ -12,6 +12,21 @@ from scripts import offline_qwen as launcher
 from scripts import offline_qwen_server as cpu
 
 
+def test_kit_pins_are_bound_to_the_original_r5_archive(tmp_path):
+    from scripts.offline_qwen_convert import archived_v1
+
+    root = Path(__file__).resolve().parents[3]
+    relative = Path("docs/reviews/v1-acceptance/index-r5.json")
+    archive = tmp_path / relative
+    archive.parent.mkdir(parents=True)
+    archive.write_bytes((root / relative).read_bytes())
+    assert archived_v1(tmp_path)["candidate_id"] == "v1-r4-observed-header-dev"
+
+    archive.write_bytes(archive.read_bytes() + b" ")
+    with pytest.raises(ValueError, match="R5"):
+        archived_v1(tmp_path)
+
+
 def test_bundle_requires_all_pins_and_rejects_mutations(tmp_path):
     manifest = tmp_path / "bundle.json"
     manifest.write_text("{}")

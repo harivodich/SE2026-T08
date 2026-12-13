@@ -6,7 +6,7 @@ import shutil
 import tempfile
 
 from scripts.offline_qwen import RELEASE, REQUIRED, sha
-from scripts.offline_qwen_convert import verify
+from scripts.offline_qwen_convert import archived_v1, verify
 from scripts.offline_qwen_server import VERSION
 from vietdoc.ml.compute_extractor import NORMALIZER_VERSION, SCHEMA_VERSION
 from vietdoc.ml.release_manifest import load_release
@@ -20,7 +20,7 @@ CUDA = "local-qwen3-lora-v10"
 
 def build(kit, output, *, cpu=False):
     base, pins = verify(kit, ROOT)
-    index = json.loads((ROOT / "docs/reviews/v1-acceptance/index.json").read_bytes())
+    index = archived_v1(ROOT)
     if sha(kit / "models" / ORIGINAL / "manifest.json") != index["release_manifest_sha256"]:
         raise ValueError("Unexpected V1 model release")
     old = load_release(kit / "models", ORIGINAL)
