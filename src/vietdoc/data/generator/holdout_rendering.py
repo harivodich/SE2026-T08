@@ -15,8 +15,17 @@ _COLUMNS = ('description', 'quantity', 'unit', 'unit_price', 'line_total')
 
 
 def catalog(*, layout_revision=1):
-    if type(layout_revision) is not int or layout_revision not in (1, 2, 3, 4):
+    if type(layout_revision) is not int or layout_revision not in (1, 2, 3, 4, 5):
         raise ValueError('unknown holdout layout revision')
+    if layout_revision == 5:
+        return [dict(family_id=f'{kind}-h{i:02}', document_type=kind, index=i,
+                     source_group=f'holdout-{kind}-h{i:02}', split='final',
+                     header='metadata grid below table' if i == 9 else 'left aligned header card',
+                     totals='four-part top rail' if i == 9 else 'right aligned totals below table',
+                     columns=list(('unit', 'quantity', 'description', 'unit_price', 'line_total') if i == 9
+                                  else ('description', 'unit_price', 'unit', 'quantity', 'line_total')),
+                     vocabulary='standard')
+                for kind in ('receipt', 'invoice') for i in (9, 10)]
     if layout_revision == 4:
         return [dict(family_id=f'{kind}-h{i:02}',document_type=kind,index=i,
                      source_group=f'holdout-{kind}-h{i:02}',split='final',
@@ -55,7 +64,8 @@ def catalog(*, layout_revision=1):
 
 def layout_version(layout_revision):
     catalog(layout_revision=layout_revision)
-    return {1:VERSION,2:'holdout-layouts-v2',3:'holdout-layouts-v3',4:'holdout-layouts-v4'}[layout_revision]
+    return {1:VERSION,2:'holdout-layouts-v2',3:'holdout-layouts-v3',4:'holdout-layouts-v4',
+            5:'holdout-layouts-v5'}[layout_revision]
 
 
 def render_family(payload, family, font_path, *, layout_revision=1):
@@ -164,7 +174,7 @@ def render_family(payload, family, font_path, *, layout_revision=1):
         draw.line((45,2310,1450,2310),fill='#bbbbbb')
         x,y,bottom=45,700,2300
         sizes=(120,540,300,300,140)
-    else:
+    elif index == 8:
         y=2150
         for offset in range(0,len(scalars),3):
             y=max(fields([key],45+column*470,y,450,2490)
@@ -184,6 +194,22 @@ def render_family(payload, family, font_path, *, layout_revision=1):
         if max(draw.textlength(word, font=font) for word in description_words) > description_size - 16:
             raise ValueError('insufficient holdout column capacity')
         sizes = (sizes[0], description_size, sizes[2], sizes[3], unit_size)
+    elif index == 9:
+        for i, key in enumerate(totals):
+            fields([key], 45 + i * 355, 145, 335, 340)
+        for i, key in enumerate(scalars):
+            fields([key], 45 + (i % 2) * 710, 2160 + (i // 2) * 160, 680, 2490)
+        draw.line((45, 350, 1450, 350), fill='#bbbbbb')
+        draw.line((45, 2120, 1450, 2120), fill='#bbbbbb')
+        x, y, bottom = 45, 385, 2100
+        sizes = (140, 140, 540, 290, 290)
+    else:
+        fields(scalars, 45, 135, 910, 450)
+        fields(totals, 650, 2170, 800, 2490)
+        draw.line((45, 465, 965, 465), fill='#bbbbbb')
+        draw.line((650, 2140, 1450, 2140), fill='#bbbbbb')
+        x, y, bottom = 45, 495, 2120
+        sizes = (540, 290, 140, 140, 290)
     columns = []
     for key, size in zip(family['columns'], sizes):
         columns.append((key, x, size - 16))
