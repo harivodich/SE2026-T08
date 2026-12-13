@@ -10,6 +10,23 @@ Error envelope đề xuất: code,message,request_id,details (field/issue paths 
 
 ## Routes và behavior
 
+### Đăng ký tài khoản — triển khai ngày 06/12/2026
+
+`POST /api/v1/auth/register` nhận JSON `{username, password}`, cho phép anonymous
+nhưng vẫn bắt buộc CSRF. HTTP201 trả `{user: {id, username}}`; không tạo phiên
+đăng nhập hoặc cấp bearer token. Người dùng đăng nhập riêng qua `/auth/session`.
+Username mới gồm 3–50 ký tự ASCII thường/số/`._-`, bắt đầu bằng chữ/số;
+không trim hoặc đổi case. Từ chối tên trùng không phân biệt hoa thường với tài
+khoản cũ; login cũ vẫn exact-case. Seed được khởi tạo trước khi web server nhận
+traffic, không phải API cấp tài khoản trong lúc chạy.
+
+Password tối thiểu 12 Unicode code points, tối đa 72 UTF-8 bytes, không normalize
+hoặc truncate. Sai input400; trùng tên409 `USERNAME_UNAVAILABLE`; đã đăng nhập409
+`ALREADY_AUTHENTICATED`; quá 5 lần/phút theo remote address429. Login quá giới hạn
+BCrypt trả401 chung. Giới hạn theo process; deployment nhiều instance cần thiết
+kế admission chung và canonical-name invariant cho mọi nguồn cấp tài khoản.
+Quyền trên chứng từ vẫn kiểm bằng owner; đăng ký không nhận role hoặc owner ID.
+
 | Route | Input chính | Success và guard |
 |---|---|---|
 | POST /api/v1/documents | multipart file + selected type | 201 document_id,type,version,head=null; auth/profile |

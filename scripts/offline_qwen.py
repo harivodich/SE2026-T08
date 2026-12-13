@@ -1,0 +1,113 @@
+"""Launch the isolated Java/H2, Paddle/Tesseract and llama.cpp demo on loopback."""
+import argparse
+from contextlib import ExitStack
+import hashlib
+import json
+import os
+from pathlib import Path
+import secrets
+import socket
+import subprocess
+import time
+from urllib.request import ProxyHandler, build_opener
+import webbrowser
+
+URL = "http://127.0.0.1:8913"
+RELEASE = "local-qwen3-lora-cpu.v10"
+REQUIRED = {"vietdoc.jar", "vietdoc.gguf", "jre/bin/java.exe", "llama/llama-server.exe",
+            "python/python.exe", "scripts/offline_qwen_server.py", f"models/{RELEASE}/manifest.json"}
+
+
+def sha(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def verify_bundle(root):
+    pins = json.loads((root / "bundle.json").read_bytes())
+    if not isinstance(pins, dict) or not REQUIRED.issubset(pins):
+        raise ValueError("Missing required bundle checksums")
+    for file, expected in pins.items():
+        path = (root / file).resolve(strict=True)
+        if not path.is_relative_to(root) or sha(path) != expected:
+            raise ValueError(f"Unexpected file hash: {file}")
+    return pins
+
+
+def start(stack, work, name, command, env, url, expected):
+    log = stack.enter_context((work / (name + ".log")).open("wb"))
+    child = subprocess.Popen(command, cwd=work, env=env, stdin=subprocess.DEVNULL,
+                             stdout=log, stderr=subprocess.STDOUT)
+    stack.callback(child.wait, timeout=15)
+    stack.callback(child.terminate)
+    client = build_opener(ProxyHandler({}))
+    # Loading the CPU OCR libraries can take over a minute on a cold Windows boot.
+    for _ in range(360 if name == "ocr" else 180):
+        if child.poll() is not None:
+            break
+        try:
+            with client.open(url, timeout=2) as response:
+                if json.load(response).get("status") == expected:
+                    print(name, "ready", child.pid, flush=True)
+                    return child
+        except OSError:
+            pass
+        time.sleep(0.5)
+    raise RuntimeError(f"{name} not ready, see {log.name}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("bundle", type=Path)
+    parser.add_argument("--no-browser", action="store_true")
+    args = parser.parse_args()
+    root = args.bundle.resolve()
+    print("Dang kiem tra VietDoc va mo hinh tren may...", flush=True)
+    pins = verify_bundle(root)
+    for port in (8913, 8914, 8915):
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", port))
+    work = root / "runtime"
+    (work / "attempts").mkdir(parents=True, exist_ok=True)
+    tmp = work / "temp"
+    tmp.mkdir(exist_ok=True)
+    env = {k: v for k, v in os.environ.items() if k.upper() in {
+        "SYSTEMROOT", "WINDIR", "USERPROFILE", "HOMEDRIVE", "HOMEPATH",
+        "LOCALAPPDATA", "APPDATA", "PROGRAMFILES", "PROGRAMDATA", "PATH", "COMSPEC",
+        "PATHEXT", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE"}}
+    env.update(TEMP=str(tmp), TMP=str(tmp), TMPDIR=str(tmp))
+    compute_key, model_key = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
+    with ExitStack() as stack:
+        model = start(stack, work, "qwen", [root / "llama/llama-server.exe", "--offline",
+            "-m", root / "vietdoc.gguf", "--host", "127.0.0.1", "--port", "8915",
+            "-c", "11264", "-np", "1", "-t", "6", "-ngl", "0", "--no-webui",
+            "--no-context-shift", "--no-cache-prompt", "--log-disable"],
+            dict(env, LLAMA_API_KEY=model_key), "http://127.0.0.1:8915/health", "ok")
+        worker = start(stack, work, "ocr", [root / "python/python.exe", "-B", root / "scripts/offline_qwen_server.py"],
+            dict(env, PYTHONPATH=os.pathsep.join(map(str, [root / "libs", root / "extras", root / "torchlibs", root / "src"])),
+                 PYTHONUTF8="1", PYTHONNOUSERSITE="1", HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1",
+                 PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK="true", OMP_NUM_THREADS="4",
+                 VIETDOC_MODELS_DIR=str(root / "models"), VIETDOC_ATTEMPTS_DIR=str(work / "attempts"),
+                 VIETDOC_CONTRACTS_DIR=str(root / "specs/contracts"), VIETDOC_PIPELINE_MANIFEST_ID=RELEASE,
+                 VIETDOC_SERVICE_TOKEN=compute_key, LLAMA_API_KEY=model_key,
+                 VIETDOC_GGUF_SHA256=pins["vietdoc.gguf"]), "http://127.0.0.1:8914/health/ready", "READY")
+        java = start(stack, work, "java", [root / "jre/bin/java.exe", "-Xmx512m", f"-Djava.io.tmpdir={tmp}", "-jar",
+            root / "vietdoc.jar", "--server.address=127.0.0.1", "--spring.config.location=classpath:/"],
+            dict(env, SERVER_PORT="8913", AI_WORKER_URL="http://127.0.0.1:8914/internal/v1/compute",
+                 AI_WORKER_TOKEN=compute_key, AI_MODE="http", AI_ATTEMPTS_ROOT=str(work / "attempts"),
+                 PIPELINE_MANIFEST=RELEASE, STORAGE_ROOT="./storage",
+                 DATABASE_URL="jdbc:h2:file:./vietdoc;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH"),
+            URL + "/health/ready", "UP")
+        print("VietDoc CPU ready", URL, flush=True)
+        if not args.no_browser:
+            webbrowser.open(URL)
+        while all(p.poll() is None for p in (java, worker, model)):
+            time.sleep(1)
+        raise RuntimeError("A service stopped unexpectedly")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass

@@ -8,7 +8,9 @@ Phạm vi V1: receipt/invoice một trang, chữ in, tối đa 30 dòng hàng. N
 
 [PR111](https://github.com/harivodich/SE2026-T08/pull/111) đã được Lead merge vào `main` bằng merge commit `62d11dca785b432186cd6eb0958eb01293c6ae86`. Đây là mốc runtime V1 đã nghiệm thu ban đầu. Bản vá ngày 03/12/2026 tách metadata chỉ dùng offline khỏi response API; [báo cáo bản vá](reviews/v1-maintenance-20261203.md) phân biệt bằng chứng mới với kết quả R5 được giữ nguyên. Chưa triển khai dịch vụ công khai. [CI sau merge](https://github.com/harivodich/SE2026-T08/actions/runs/46960869935) đã đạt 18/18 jobs ở attempt 3. Hai lượt trước lỗi tải Maven trước khi test; log được giữ. [Kiểm chứng main](reviews/v1-main-postmerge-verification.json) ghi clone mới, ancestry và hai luồng browser với model thật.
 
-Final R5 đạt **10/10 ngưỡng đã chốt**, trên 200 chứng từ gốc/800 biến thể synthetic thuộc bốn bố cục chưa dùng để phát triển. Hai loại đều đạt schema/scalar/tổng tiền 100%; dòng có đủ năm ô đúng đạt 83,99% receipt và 81,01% invoice. Các biến thể cùng chứng từ có tương quan, không phải 800 chứng từ độc lập. Xem [R5](reviews/v1-final-r5-report.md), [model card](reviews/v1-model-card.md), [dataset card](reviews/v1-dataset-card.md) và [acceptance packet](reviews/v1-acceptance/index.json).
+Bản v10 trên GPU đạt 10/10 ngưỡng trên [R6](reviews/v10-final-r6-report.md). Với laptop Windows, xem [kết quả CPU trên hai ảnh thật](offline-windows.md) để biết thời gian xử lý và các lỗi còn lại.
+
+Final R5 đạt **10/10 ngưỡng đã chốt**, trên 200 chứng từ gốc/800 biến thể synthetic thuộc bốn bố cục chưa dùng để phát triển. Hai loại đều đạt schema/scalar/tổng tiền 100%; dòng có đủ năm ô đúng đạt 83,99% receipt và 81,01% invoice. Các biến thể cùng chứng từ có tương quan, không phải 800 chứng từ độc lập. Xem [R5](reviews/v1-final-r5-report.md), [model card](reviews/v1-model-card.md), [dataset card](reviews/v1-dataset-card.md) và [acceptance packet](reviews/v1-acceptance/index-r5.json).
 
 Các lượt [R1](reviews/v1-final-report.md), [R2](reviews/v1-final-r2-report.md), [R3](reviews/v1-final-r3-report.md) và [R4 chưa mở](reviews/v1-final-r4-preflight-and-r5-plan.md) giữ nguyên. Điểm synthetic không bảo đảm mọi chứng từ thực tế đều đúng. Confidence vẫn null/flags, bắt buộc kiểm trước duyệt. CPU/RAM 16 GB, suy luận trong GPU container và p95 toàn pipeline ≤ 5 giây **chưa được nghiệm thu**.
 
@@ -16,17 +18,18 @@ Các lượt [R1](reviews/v1-final-report.md), [R2](reviews/v1-final-r2-report.m
 
 | Chế độ | Chuẩn bị | Mục đích |
 |---|---|---|
+| [Windows ngoại tuyến](offline-windows.md) | Bộ Qwen-CPU đã chuẩn bị trên ổ dữ liệu | Nhận dạng tại máy, Java và H2, cổng 8913 |
 | Demo local | Git, JDK 17; Maven Wrapper tải Maven/dependencies lần đầu | Thử giao diện bằng fixture và H2; không chạy OCR/model thật |
-| Model V1 | Linux, JDK 17, PostgreSQL 16, Python 3.12, GPU/runtime và hai gói model private đã kiểm hash | OCR/Qwen thật, review/approve/export qua Java |
+| GPU | Linux, JDK 17, PostgreSQL 16, Python 3.12, GPU và hai gói V1 đã kiểm mã băm | Tạo cấu hình riêng cho bản phát triển, chạy OCR/Qwen qua Java |
 
-Môi trường model đã kiểm: Linux, RTX 3060 12 GB, RAM host 64 GB, Torch 2.14.1+cu126. Clone Git không chứa weights; máy học tập không GPU có thể dùng demo.
+V1 đã được nghiệm thu trên Linux với RTX 3060 12 GB, RAM 64 GB và Torch 2.14.1+cu126. Bản CPU v10 đã chạy thử trên Windows với RAM 16 GB. Git không chứa trọng số. Nếu chỉ có mã nguồn, bạn có thể thử giao diện bằng chế độ demo.
 
 ## 1. Clone và chạy demo
 
 1. Clone `main`, không dùng shallow clone nếu cần toàn bộ lịch sử:
 
    ```powershell
-   git clone --branch main https://github.com/harivodich/SE2026-T08.git
+   git clone --branch develop https://github.com/harivodich/SE2026-T08.git
    cd SE2026-T08
    java -version
    ```
@@ -62,16 +65,49 @@ Volume giữ dữ liệu sau khi container dừng. Đây vẫn là H2/fixture; k
 
 ## 2. Dùng giao diện từ tải lên đến xuất JSON
 
+### Đăng ký tài khoản
+
+Ở màn hình đăng nhập, chọn **Chưa có tài khoản? Đăng ký**. Nhập tên đăng nhập
+3–50 ký tự thường ASCII, số, dấu chấm, gạch dưới hoặc gạch ngang; bắt đầu bằng
+chữ hoặc số. Mật khẩu cần ít nhất 12 ký tự, tối đa 72 byte UTF-8; chữ có dấu
+có thể chiếm nhiều byte. Nhập lại mật khẩu rồi chọn **Tạo tài khoản**.
+Đăng ký thành công đưa về form đăng nhập, không tự đăng nhập. Dùng tài khoản
+vừa tạo để tiếp tục; tài khoản mới có danh sách chứng từ riêng, ban đầu trống.
+
+Tên đã có được báo ngay; không ghi đè tài khoản cũ. Sau lỗi gửi form, nhập lại
+mật khẩu. Đăng ký giới hạn 5 lần/phút và đăng nhập 15 lần/phút theo địa chỉ
+kết nối tới server; khi bị giới hạn, đợi một phút. Giới hạn nằm trong từng
+process, không thay thế kiểm soát lưu lượng cho triển khai công khai. Khi đứng
+sau reverse proxy, không tự tin `X-Forwarded-For` từ client.
+Chưa có khôi phục mật khẩu qua email; nên lưu mật khẩu trong trình quản lý mật khẩu.
+Ứng dụng chưa triển khai công khai; đăng ký không thay đổi chế độ xử lý:
+demo vẫn dùng fixture, chỉ runtime `http` có compute/model sẵn sàng mới chạy OCR thật.
+
+### Đối chiếu và xuất kết quả
+
 1. **Tải chứng từ:** chọn đúng receipt/invoice và một file PNG/JPEG/PDF một trang. Giới hạn upload 20 MB, ảnh 20 triệu pixel; file lỗi hoặc PDF nhiều trang bị từ chối.
 2. **Chờ xử lý:** theo dõi job chờ/chạy/thành công hoặc lỗi. Model thật còn cần render/OCR/extraction; không có cam kết hoàn tất trong 5 giây. Xem mã lỗi trước khi thử lại.
-3. **Đối chiếu:** xem ảnh canonical và vùng nguồn nếu có. Thiếu/mơ hồ giữ null và cảnh báo. Bảng bị cắt tiêu đề có thể giữ ô khớp OCR với cảnh báo vai trò cột do model suy luận; phải kiểm lại.
+3. **Đối chiếu:** chọn một ô dữ liệu để tô vùng nguồn tương ứng trên ảnh bên phải; có thể bấm **Xem vùng nguồn** ở cảnh báo để tới ô đó. Không có geometry đã xác minh thì ứng dụng báo rõ, không vẽ tọa độ thay thế. Bấm xem nguồn không tự xác nhận đã đọc cảnh báo. Khung nguồn chỉ cho biết văn bản OCR được lấy ở đâu, không chứng minh chữ/dấu đã đọc đúng. Thiếu/mơ hồ giữ null và cảnh báo. Bảng bị cắt tiêu đề có thể giữ ô khớp OCR với cảnh báo vai trò cột do model suy luận; phải kiểm lại.
 4. **Sửa và lưu:** chỉnh scalar/dòng hàng, nhập lý do khi cần; chờ báo tự lưu thành công trước khi chuyển tài liệu. Sửa tạo revision mới, không đổi prediction gốc. Tiền/số lượng lưu bằng decimal strings.
 5. **Xung đột:** nếu tài liệu đổi ở tab khác, tải lại bản hiện tại rồi áp dụng phần sửa cần giữ. HTTP 409 bảo vệ bản mới; bấm lặp không bỏ qua được.
 6. **Chạy lại:** rerun tạo candidate, giữ nguyên bản đang sửa. Chỉ nhận candidate sau khi đối chiếu; xem lịch sử revision ở chế độ chỉ đọc.
 7. **Duyệt:** bổ sung mọi trường bắt buộc, xác nhận đã review và đánh dấu cảnh báo đã đọc. Lỗi blocking chặn duyệt; xử lý model thành công không tự duyệt.
 8. **Xuất JSON:** xuất revision đã duyệt. Cùng revision/exporter version cho cùng bytes/checksum. Sửa tiếp tạo revision mới, cần duyệt lại để xuất bản mới. Đăng xuất khi xong.
 
+Trong workspace đối chiếu, nếu giá trị đang sửa chưa được lưu, chú thích vùng
+nguồn nói rõ vùng đó thuộc kết quả đã lưu. Hàng mới không mượn nguồn của hàng
+khác; xóa hàng không làm dịch vùng nguồn sang một hàng sai. Xem revision lịch
+sử dùng ảnh và metadata của chính revision đó. Trên điện thoại, chọn ô rồi dùng
+**Xem ảnh chứng từ** để chuyển sang ảnh; **Về dữ liệu** để quay lại.
+
+Trong vùng ảnh, giữ **Ctrl + lăn chuột** để phóng/thu riêng ảnh và highlight,
+từ mức vừa khung đến 600%; form không đổi kích thước. Bỏ Ctrl để cuộn ảnh.
+Chọn **Vừa khung** để trở về ban đầu. Khi vùng ảnh có focus, có thể dùng phím
+`+`, `-` và `0` tương ứng. Mở chứng từ khác sẽ đưa ảnh về mức vừa khung.
+
 ## 3. Chạy OCR/model thật
+
+Nếu có bộ Windows, mở [hướng dẫn chạy không cần mạng](offline-windows.md). Các lệnh bên dưới dùng cho máy Linux có GPU. Bộ chuẩn hóa của bản phát triển khác V1, cần chạy bước tạo cấu hình riêng trong hướng dẫn backend.
 
 Làm theo [Backend README — PostgreSQL và model thật](../backend/README.md#chạy-v1-với-postgresql-và-model-thật): khôi phục runtime, cài môi trường, tạo token, chạy Python/Java, kiểm readiness, thử hai loại chứng từ và dừng process.
 

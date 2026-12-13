@@ -191,7 +191,22 @@ case "${MVNW_PASSWORD:+has-password}" in
 has-password) [ -n "${MVNW_USERNAME-}" ] || MVNW_USERNAME='' MVNW_PASSWORD='' ;;
 esac
 
-if [ -z "${MVNW_USERNAME-}" ] && command -v wget >/dev/null; then
+# Only the public, pinned distribution may fall back to Apache's archive.
+# A private mirror or an authenticated request must stay on its configured URL.
+if [ -z "${MVNW_USERNAME-}" ] && [ -z "${MVNW_REPOURL-}" ] &&
+  [ "$distributionUrl" = "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.9.11/apache-maven-3.9.11-bin.zip" ] &&
+  command -v curl >/dev/null; then
+  distributionSha256Sum=${distributionSha256Sum:-0d7125e8c91097b36edb990ea5934e6c68b4440eef4ea96510a0f6815e7eeadb}
+  fetch_maven_zip() {
+    curl -fsSL --proto '=https' --connect-timeout 10 --max-time 90 --retry 2 --retry-delay 2 \
+      -o "$TMP_DOWNLOAD_DIR/$distributionUrlName" "$1"
+  }
+  if ! fetch_maven_zip "$distributionUrl"; then
+    echo "Maven Central unavailable, trying the pinned ZIP from Apache Archive" >&2
+    fetch_maven_zip "https://archive.apache.org/dist/maven/maven-3/3.9.11/binaries/$distributionUrlName" ||
+      die "Cannot download the Maven distribution"
+  fi
+elif [ -z "${MVNW_USERNAME-}" ] && command -v wget >/dev/null; then
   verbose "Found wget ... using wget"
   wget ${__MVNW_QUIET_WGET:+"$__MVNW_QUIET_WGET"} "$distributionUrl" -O "$TMP_DOWNLOAD_DIR/$distributionUrlName" || die "wget: Failed to fetch $distributionUrl"
 elif [ -z "${MVNW_USERNAME-}" ] && command -v curl >/dev/null; then

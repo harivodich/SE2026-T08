@@ -41,3 +41,44 @@ def test_unvalidated_color_or_empty_geometry_is_rejected(mode, size):
     with Image.new(mode, size) as image:
         with pytest.raises(ValueError):
             prepare_neural_crop(image)
+
+
+def test_preserved_contrast_crop_does_not_trim_a_faint_detached_mark():
+    with Image.new('RGB', (100, 100), (245, 245, 245)) as image:
+        draw = ImageDraw.Draw(image)
+        draw.rectangle((20, 30, 39, 49), fill='black')
+        draw.rectangle((20, 10, 22, 12), fill=(244, 244, 244))
+        original = image.tobytes()
+        with prepare_neural_crop(image) as source, prepare_neural_crop(
+                image, contrast=True, preserve_marks=True) as result:
+            assert result.size == source.size
+            assert 245 < result.getpixel((22, 12))[0] < 255
+        assert image.tobytes() == original
+
+
+def test_preservation_is_explicit_and_keeps_legacy_contrast_crop():
+    with Image.new('RGB', (100, 100), (245, 245, 245)) as image:
+        ImageDraw.Draw(image).rectangle((20, 30, 39, 49), fill='black')
+        with prepare_neural_crop(image, contrast=True) as legacy:
+            assert legacy.size == (24, 24)
+        with prepare_neural_crop(image, contrast=True, preserve_marks=True) as preserved:
+            assert preserved.size == (104, 104)
+
+
+@pytest.mark.parametrize('position', [(0, 0), (97, 0), (0, 97), (97, 97)])
+def test_preserved_contrast_keeps_faint_marks_at_source_edges(position):
+    with Image.new('RGB', (100, 100), (245, 245, 245)) as image:
+        draw = ImageDraw.Draw(image)
+        draw.rectangle((40, 40, 59, 59), fill='black')
+        x, y = position
+        draw.rectangle((x, y, x + 2, y + 2), fill=(244, 244, 244))
+        with prepare_neural_crop(image, contrast=True, preserve_marks=True) as result:
+            assert result.size == (104, 104)
+            assert 245 < result.getpixel((x + 2, y + 2))[0] < 255
+
+
+def test_preserved_contrast_does_not_create_ink_on_blank_white_source():
+    with Image.new('RGB', (20, 10), 'white') as image:
+        with prepare_neural_crop(image, contrast=True, preserve_marks=True) as result:
+            assert result.size == (24, 14)
+            assert result.getextrema() == ((255, 255),) * 3

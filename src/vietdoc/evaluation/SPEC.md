@@ -8,6 +8,10 @@ Independent evaluator Owner: Data; hai AI/Lead review.
 
 Fields/rows/OCR/geometry/evidence/reports; đọc frozen artifacts không production API
 
+`ocr_recognition.py` so sánh riêng whole-observation recognizers: NFC giữ nguyên
+case/dấu, missing prediction tính deletion, CER micro và macro theo document;
+paired bootstrap lấy mẫu document. Không thay D3.1/D3.2 policy hoặc tự duyệt model.
+
 D3.1 implementation: `scalar_ocr.py`, `policy.py`, CLI `python -m vietdoc.evaluation`.
 Input envelope/definitions/version/review points ở [README](README.md).
 Policy `d31-canonical-nfc-v1-proposed` chưa được AI-1/AI-2 duyệt; không thay production normalization.

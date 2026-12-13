@@ -65,6 +65,7 @@ def _check_layouts(exposed_families, samples, layouts):
     known.update({layout['family_id']: layout for layout in holdout_catalog()})
     known.update({layout['family_id']: layout for layout in holdout_catalog(layout_revision=2)})
     known.update({layout['family_id']: layout for layout in holdout_catalog(layout_revision=3)})
+    known.update({layout['family_id']: layout for layout in holdout_catalog(layout_revision=4)})
     for kind in ('receipt', 'invoice'):
         for layout in (0, 1):
             known[f'{kind}-layout-{layout}'] = dict(

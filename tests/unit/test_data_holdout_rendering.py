@@ -27,6 +27,19 @@ class HoldoutRenderingTest(unittest.TestCase):
             self.assertEqual(family['split'], 'final')
             self.assertEqual(set(family['columns']), {'description', 'quantity', 'unit', 'unit_price', 'line_total'})
 
+    def test_revision5_uses_new_families_and_excludes_opened_r5(self):
+        from vietdoc.data import holdout_packet
+        from vietdoc.data.manifest import sha
+        ledger = Path(__file__).resolve().parents[2] / 'datasets/manifests/v1-final-r5-exposure-20261203.json'
+        self.assertEqual(holdout_packet.LEDGER_PINS_R5 - holdout_packet.LEDGER_PINS_R4, {sha(ledger)})
+        families = renderer.catalog(layout_revision=5)
+        self.assertEqual({f['family_id'] for f in families},
+                         {f'{kind}-h{i:02}' for kind in ('receipt','invoice') for i in (9,10)})
+        self.assertEqual(renderer.layout_version(5), 'holdout-layouts-v5')
+        old = {tuple(f['columns']) for r in range(1, 5) for f in renderer.catalog(layout_revision=r)}
+        self.assertFalse({tuple(f['columns']) for f in families} & old)
+        self.check_long_rows(families, 5)
+
     def test_revision4_catalog_and_long_rows_have_independent_physical_flow(self):
         families=renderer.catalog(layout_revision=4)
         self.assertEqual({f['family_id'] for f in families},
@@ -34,6 +47,9 @@ class HoldoutRenderingTest(unittest.TestCase):
         self.assertEqual(renderer.layout_version(4),'holdout-layouts-v4')
         prior=renderer.catalog()+renderer.catalog(layout_revision=2)+renderer.catalog(layout_revision=3)
         self.assertFalse({tuple(f['columns']) for f in families}&{tuple(f['columns']) for f in prior})
+        self.check_long_rows(families, 4)
+
+    def check_long_rows(self, families, revision):
         for family in families:
             for count in (0,1,3,12,30):
                 with self.subTest(family=family['family_id'],rows=count):
@@ -41,7 +57,7 @@ class HoldoutRenderingTest(unittest.TestCase):
                     row=dict(description='Bộ giấy nhiều màu dùng cho trang trí hư cấu',quantity='0.5',
                              unit='quyển',unit_price='12345678',line_total='6172839')
                     payload['items']=[dict(row) for _ in range(count)]
-                    image,geometry=renderer.render_family(payload,family,self.font,layout_revision=4)
+                    image,geometry=renderer.render_family(payload,family,self.font,layout_revision=revision)
                     try:
                         items=[r for r in geometry['regions'] if (r['pointer'] or '').startswith('/items/')]
                         metadata=[r for r in geometry['regions'] if r['pointer'] and not r['pointer'].startswith('/items/')]
@@ -60,7 +76,7 @@ class HoldoutRenderingTest(unittest.TestCase):
         self.assertEqual({f['family_id'] for f in families},
                          {f'{kind}-h{i:02}' for kind in ('receipt', 'invoice') for i in (3,4)})
         self.assertEqual(len({tuple(f['columns']) for f in families}), 2)
-        for revision in (0, 5, True, 1.0, '2'):
+        for revision in (0, 6, True, 1.0, '2'):
             with self.subTest(revision=revision), self.assertRaises(ValueError):
                 renderer.catalog(layout_revision=revision)
         with self.assertRaises(ValueError):

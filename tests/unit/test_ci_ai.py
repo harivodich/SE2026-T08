@@ -12,6 +12,25 @@ import pytest
 from scripts.ci.gate import BUILD_CHECKS, CORE_CHECKS, PG_CHECKS, WEB_CHECKS, evaluate
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_ocr_adapter_and_experiment_contracts_are_required_ci_suites():
+    from scripts.ci.ai import REQUIRED_FILES, SUITES
+
+    contracts = {
+        "tests/unit/test_cord_ocr_words.py",
+        "tests/unit/test_ocr_recognition_comparison.py",
+        "tests/unit/test_paddle_recognition_probe.py",
+        "tests/unit/test_preserve_faint_marks.py",
+        "tests/unit/test_source_margin_probe.py",
+        "tests/unit/test_uit_line_isolation.py",
+        "tests/unit/test_uit_receipt_lines.py",
+        "tests/unit/test_viesvtr_pilot_contract.py",
+    }
+    assert contracts <= set(SUITES)
+    assert contracts <= set(REQUIRED_FILES)
+
+
 PROBE = """
 from pathlib import Path
 import sys

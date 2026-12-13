@@ -16,11 +16,17 @@ test("browser API uses same-origin session and CSRF without exposing bearer auth
     const client = new ApiClient();
     await client.login("operator", "secret");
     await client.me();
+    await client.register("new-user", "test-registration-password");
     assert.equal(calls[0].url, "/api/v1/auth/session");
     assert.equal(calls[0].options.credentials, "same-origin");
     assert.equal(calls[0].options.headers.get("X-CSRF-TOKEN"), "csrf-value");
     assert.equal(calls[0].options.headers.has("Authorization"), false);
     assert.equal(calls[1].options.headers.has("X-CSRF-TOKEN"), false);
+    assert.equal(calls[2].url, "/api/v1/auth/register");
+    assert.equal(calls[2].options.method, "POST");
+    assert.equal(calls[2].options.headers.get("X-CSRF-TOKEN"), "csrf-value");
+    assert.deepEqual(JSON.parse(calls[2].options.body),
+      { username: "new-user", password: "test-registration-password" });
   } finally {
     globalThis.document = previousDocument;
     globalThis.fetch = previousFetch;

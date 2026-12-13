@@ -15,6 +15,17 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class HoldoutSourceTest(unittest.TestCase):
+    def test_v10_value_domain_is_bound_to_the_new_layouts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / 'dataset'
+            options = dict(seed=879, bases_per_family=1, dataset_version='r6-unit-test',
+                           purpose='rehearsal', layout_revision=5, recipe_revision=2)
+            with self.assertRaisesRegex(ValueError, 'independent value domain'):
+                holdout_source.build(ROOT, output, value_revision=2, **options)
+            self.assertFalse(output.exists())
+            self.assertNotEqual(holdout_source.VALUE_DOMAIN['date_start'], holdout_source.V10_VALUE_DOMAIN['date_start'])
+            self.assertNotEqual(holdout_source.VALUE_DOMAIN['unit_price_offset'], holdout_source.V10_VALUE_DOMAIN['unit_price_offset'])
+
     def test_revision4_source_semantic_replay_and_nine_ledger_guard(self):
         from vietdoc.evaluation import extended
         from vietdoc.data.generator import holdout_rendering
