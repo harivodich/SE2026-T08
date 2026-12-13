@@ -157,9 +157,12 @@ def choose_observation(original: str, neural: str, *, preserve_fragments=False,
 
 
 class NeuralLineRecognizer:
-    """One bounded CUDA recognizer, owned by the existing OCR engine slot."""
+    """One bounded recognizer, with device explicitly selected by the profile."""
     def __init__(self, weights: Path, *, checkpoint_sha256=None, transformer_config: Path | None = None,
-                 preserve_marks: bool = False):
+                 preserve_marks: bool = False, device: str = "cuda:0"):
+        if device not in ("cpu", "cuda:0"):
+            raise ValueError("Unsupported OCR device")
+        self.device = device
         expected = CHECKPOINT_SHA256 if checkpoint_sha256 is None else checkpoint_sha256
         self.contrast = transformer_config is not None
         self.preserve_marks = preserve_marks
@@ -192,8 +195,8 @@ class NeuralLineRecognizer:
         if transformer_config is not None:
             config['seq_modeling'] = 'transformer'
         config['cnn']['pretrained'] = False
-        config['device'] = 'cuda:0'
-        if not torch.cuda.is_available():
+        config['device'] = self.device
+        if self.device == 'cuda:0' and not torch.cuda.is_available():
             raise ValueError('This accepted neural profile requires CUDA device 0')
         self.model = None
         with ExitStack() as resources:
@@ -209,7 +212,7 @@ class NeuralLineRecognizer:
         if time.monotonic() >= deadline:
             raise TimeoutError('Neural OCR deadline expired')
         with prepare_neural_crop(image, contrast=self.contrast, preserve_marks=self.preserve_marks) as crop:
-            tensor = self.api.process_input(crop, 32, 32, 512).to('cuda:0')
+            tensor = self.api.process_input(crop, 32, 32, 512).to(self.device)
             with torch.inference_mode():
                 sequences, _ = self.api.translate(tensor, self.model, max_seq_length=128)
             text = self.vocab.decode(sequences[0].tolist()).strip()
@@ -225,14 +228,14 @@ class NeuralLineRecognizer:
 
 class RoutedLineRecognizer:
     """Explicit two-model profile: retain structured observations, recognize prose."""
-    def __init__(self, root: Path, *, preserve_marks: bool = False):
+    def __init__(self, root: Path, *, preserve_marks: bool = False, device: str = "cuda:0"):
         with ExitStack() as resources:
             self.lexical = NeuralLineRecognizer(root / 'model.pth',
-                                               checkpoint_sha256=CONTRACT_LABEL_CHECKPOINT_SHA256)
+                                               checkpoint_sha256=CONTRACT_LABEL_CHECKPOINT_SHA256, device=device)
             resources.callback(self.lexical.close)
             self.text = NeuralLineRecognizer(root / 'transformer.pth',
                 checkpoint_sha256=TRANSFORMER_CHECKPOINT_SHA256,
-                transformer_config=root / 'vgg-transformer.yml', preserve_marks=preserve_marks)
+                transformer_config=root / 'vgg-transformer.yml', preserve_marks=preserve_marks, device=device)
             resources.callback(self.text.close)
             resources.pop_all()
 

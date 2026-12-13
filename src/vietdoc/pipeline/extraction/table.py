@@ -148,7 +148,32 @@ def _ordered_rows(headers: list[Header], cells: list[Block]) -> list[dict]:
     return rows
 
 
-def table_layout(page: Page, is_scalar: Callable[[str], bool]) -> TableLayout:
+def _invoice_fringe(headers, blocks, bottom, is_scalar):
+    """Accept a detection edge only when an entire five-column row corroborates it."""
+    if len(headers) != 5 or any(len(h.parts) != 1 for h in headers):
+        return set()
+    anchors = [h.first for h in headers]
+    if any(not horizontally_separate(a, b) for i, a in enumerate(anchors) for b in anchors[i+1:]):
+        return set()
+    height = min(b.height for b in anchors)
+    near = [b for b in blocks if b.quad is not None and b.y > bottom
+            and min(p[1] for p in b.quad) < bottom + height]
+    if len(near) != 5 or any(is_scalar(b.text) or norm(b.text) in HEADERS
+                            or bottom - min(p[1] for p in b.quad) > .15 * min(height, b.height)
+                            for b in near):
+        return set()
+    if any(not same_visual_row(a, b) or not horizontally_separate(a, b)
+           for i, a in enumerate(near) for b in near[i+1:]):
+        return set()
+    for header, cell in zip(sorted(headers, key=lambda h: h.first.x), sorted(near, key=lambda b: b.x)):
+        if horizontally_separate(header.first, cell):
+            return set()
+        if header.role in ("quantity", "unit_price", "line_total") and not NUMBER.fullmatch(cell.text.strip()):
+            return set()
+    return {b.block_id for b in near}
+
+
+def table_layout(page: Page, is_scalar: Callable[[str], bool], *, invoice=False) -> TableLayout:
     blocks = page.blocks
     candidates = [(i, block) for i, block in enumerate(blocks) if norm(block.text) in HEADERS]
     bands: list[list[tuple[int, Block]]] = []
@@ -186,8 +211,10 @@ def table_layout(page: Page, is_scalar: Callable[[str], bool]) -> TableLayout:
         if all(b.quad is not None for b in header_blocks):
             # Physical header bounds outrank OCR reading order for every layout.
             bottom = max(p[1] for b in header_blocks for p in b.quad)
+            fringe = _invoice_fringe(headers, blocks, bottom, is_scalar) if invoice else set()
             body = [b for i, b in enumerate(blocks) if
                     (b.quad is not None and min(p[1] for p in b.quad) >= bottom)
+                    or b.block_id in fringe
                     or (b.quad is None and i >= end)]
         right_panel = [b for b in blocks if header_right is not None and b.quad is not None
                        and b.x > header_right and b.text.partition(':')[2].strip() and is_scalar(b.text)]

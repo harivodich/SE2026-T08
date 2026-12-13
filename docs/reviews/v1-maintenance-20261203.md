@@ -16,7 +16,7 @@ Bản vá tạo bản sao metadata và chỉ bỏ `evidence_text` ở ranh giớ
 
 ## Tái sử dụng nghiệm thu gốc
 
-[Index R5](v1-acceptance/index.json) và các report đã pin giữ nguyên bytes, source và thời điểm đo. Không đổi chúng thành kết quả chạy trên source mới. [Chứng thư bản vá](v1-acceptance/maintenance-20261203.json) chỉ cho phép đúng chuyển đổi hash đã review của `service.py`, cộng file validator phát hành được bind với module thực thi. Mọi file runtime thêm/xóa/sửa khác, model/config/schema/evaluator/JAR thay đổi, receipt native cũ hoặc thiếu một loại chứng từ đều làm gate từ chối. Những kiểm về metric, quần thể, provenance, browser/restart/restore lịch sử vẫn chạy với định danh gốc.
+[Index R5](v1-acceptance/index-r5.json) và các report đã pin giữ nguyên bytes, source và thời điểm đo. Không đổi chúng thành kết quả chạy trên source mới. [Chứng thư bản vá](v1-acceptance/maintenance-20261203.json) chỉ cho phép đúng chuyển đổi hash đã review của `service.py`, cộng file validator phát hành được bind với module thực thi. Mọi file runtime thêm/xóa/sửa khác, model/config/schema/evaluator/JAR thay đổi, receipt native cũ hoặc thiếu một loại chứng từ đều làm gate từ chối. Những kiểm về metric, quần thể, provenance, browser/restart/restore lịch sử vẫn chạy với định danh gốc.
 
 Bằng chứng mới là kiểm tích hợp có giới hạn cho bản vá; không phải đánh giá lại chất lượng model hay nghiệm thu restart/restore trên source mới.
 

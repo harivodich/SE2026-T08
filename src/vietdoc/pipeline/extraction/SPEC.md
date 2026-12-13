@@ -123,6 +123,15 @@ header, ambiguity và review guard giữ nguyên. Bảng năm cột cũ vẫn y�
 tách biệt hoàn toàn. Chỉ nới geometry của vùng quan sát bối cảnh, không suy ra
 giá trị ô hay dùng arithmetic để chọn số.
 
+`schema-invoice-header-evidence.v10` giữ cách xử lý receipt của v9. Với invoice,
+năm ô tách biệt trên cùng dòng được xét khi tâm ô nằm dưới mép tiêu đề và
+phần chạm mép tối đa 15% chiều cao nhỏ hơn giữa ô và tiêu đề thấp nhất.
+Cần đủ năm tiêu đề riêng, các ô thẳng cột và ba cột số có định dạng hợp lệ.
+Giá trị của mô hình vẫn phải khớp nội dung OCR. Không tự tạo dòng bị thiếu
+từ các ô chạm mép. Nếu nhãn và giá trị nằm chung trong một khối duy nhất,
+vùng nguồn có thể bao trọn khối với cờ `SOURCE_REGION_FULL_BLOCK`.
+Không suy ra tọa độ riêng cho giá trị và không đổi độ tin cậy thành điểm số.
+
 1. Nhận một task nhỏ có input/version/output/acceptance từ Lead; xem [doc vai trò](../../../../docs/team/ai-2-extraction.md) khi cần task chi tiết.
 2. Sửa đúng vùng này, báo affected consumer nếu contract/config/version đổi; không tự nhận phần module khác.
 3. M2/M3/M4: schema/missing/table/false-fill/B0-M0-M1 reports.

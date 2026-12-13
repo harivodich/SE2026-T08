@@ -38,13 +38,16 @@ VALUE_DOMAIN = dict(date_start='2027-01-01', days=365,
                     unit_price_offset='500', scope='prospective synthetic value domain, not a leakage waiver')
 
 
-def _payload_for(record, vocabulary, *, day=None):
+V10_VALUE_DOMAIN = dict(VALUE_DOMAIN, date_start='2028-01-01', days=366, unit_price_offset='250')
+
+
+def _payload_for(record, vocabulary, *, day=None, domain=VALUE_DOMAIN):
     payload = payload_for(record, vocabulary)
     if day is None:
         return payload
     payload['transaction_date' if record['document_type'] == 'receipt' else 'issue_date'] = day.isoformat()
     for row in payload['items']:
-        row['unit_price'] = str(Decimal(row['unit_price']) + Decimal(VALUE_DOMAIN['unit_price_offset']))
+        row['unit_price'] = str(Decimal(row['unit_price']) + Decimal(domain['unit_price_offset']))
         row['line_total'] = str(Decimal(row['quantity']) * Decimal(row['unit_price']))
     subtotal = sum((Decimal(row['line_total']) for row in payload['items']), Decimal(0))
     payload['total_amount'] = str(subtotal)
@@ -90,8 +93,11 @@ def build(root, output, *, seed, bases_per_family, dataset_version, purpose, fon
     """Write a new asset root atomically, with a complete plan before any values."""
     root, output = Path(root).resolve(strict=True), Path(output).absolute()
     require(type(recipe_revision) is int and recipe_revision in (1, 2)
-            and (recipe_revision == 1 or layout_revision in (2,3,4)), 'unknown source recipe revision')
-    require(type(value_revision) is int and value_revision in (1, 2), 'unknown source value revision')
+            and (recipe_revision == 1 or layout_revision in (2,3,4,5)), 'unknown source recipe revision')
+    require(type(value_revision) is int and value_revision in (1, 2, 3), 'unknown source value revision')
+    require((layout_revision == 5) == (value_revision == 3),
+            'incompatible source value revision: layout 5 requires its independent value domain')
+    domain = V10_VALUE_DOMAIN if value_revision == 3 else VALUE_DOMAIN
     require(purpose in ('rehearsal', 'holdout'), 'explicit source purpose required')
     require(type(seed) is int and 0 <= seed < 2**63, 'invalid source seed')
     require(type(bases_per_family) is int and 1 <= bases_per_family <= 50,
@@ -115,8 +121,8 @@ def build(root, output, *, seed, bases_per_family, dataset_version, purpose, fon
                                 row_count=ROWS[i % len(ROWS)],
                                 value_seed=int(digest([seed, base])[:15], 16)))
     records = assign_groups(records)
-    days = (random.Random(seed).sample(range(VALUE_DOMAIN['days']), len(records))
-            if value_revision == 2 else [None] * len(records))
+    days = (random.Random(seed).sample(range(domain['days']), len(records))
+            if value_revision != 1 else [None] * len(records))
     layouts = {f['family_id']: f for f in families}
     samples = []
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -124,8 +130,8 @@ def build(root, output, *, seed, bases_per_family, dataset_version, purpose, fon
         stage = Path(temporary) / 'dataset'
         stage.mkdir()
         for record, day_index in zip(records, days):
-            day = date.fromisoformat(VALUE_DOMAIN['date_start']) + timedelta(days=day_index) if day_index is not None else None
-            payload = _payload_for(record, vocabulary, day=day)
+            day = date.fromisoformat(domain['date_start']) + timedelta(days=day_index) if day_index is not None else None
+            payload = _payload_for(record, vocabulary, day=day, domain=domain)
             kind = record['document_type']
             validate_source(payload, kind, schema, font)
             image, geometry = render_family(payload, layouts[record['family_id']], font,
@@ -167,7 +173,7 @@ def build(root, output, *, seed, bases_per_family, dataset_version, purpose, fon
         if recipe_revision != 1:
             plan['recipe_revision'] = recipe_revision
         if value_revision != 1:
-            plan.update(value_revision=value_revision, value_domain=dict(VALUE_DOMAIN))
+            plan.update(value_revision=value_revision, value_domain=dict(domain))
         manifest = dict(version=version, dataset_version=dataset_version, purpose=purpose,
                         schema_sha256=sha(schema_path), seed=seed, font_sha256=sha(font),
                         generator_sources=sources, vocabulary_sha256=sha(CONFIG),

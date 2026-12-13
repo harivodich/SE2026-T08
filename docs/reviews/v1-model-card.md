@@ -9,7 +9,7 @@ Final độc lập R5 đạt 10/10 ngưỡng trên200 gốc/800 biến thể: sc
 [Báo cáo R5](v1-final-r5-report.md) giữ mẫu số, thiếu/sai, các lớp obscured và
 nguồn synthetic value revision2. Chưa xác nhận chất lượng hóa đơn thật,
 CPU16 GB, GPU container hay latency≤5 giây; confidence null/flags, bắt buộc review.
-[Bằng chứng release](v1-acceptance/index.json) đã qua validator thực tế;
+[Bằng chứng release](v1-acceptance/index-r5.json) đã qua validator thực tế;
 owner review/merge/main/deploy là bước riêng. Các candidate thất bại dưới đây giữ nguyên.
 
 ## Candidate R3 — final đã chấm, chưa đạt V1

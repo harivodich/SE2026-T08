@@ -8,7 +8,9 @@ Phạm vi V1: receipt/invoice một trang, chữ in, tối đa 30 dòng hàng. N
 
 [PR111](https://github.com/harivodich/SE2026-T08/pull/111) đã được Lead merge vào `main` bằng merge commit `62d11dca785b432186cd6eb0958eb01293c6ae86`. Đây là mốc runtime V1 đã nghiệm thu ban đầu. Bản vá ngày 03/12/2026 tách metadata chỉ dùng offline khỏi response API; [báo cáo bản vá](reviews/v1-maintenance-20261203.md) phân biệt bằng chứng mới với kết quả R5 được giữ nguyên. Chưa triển khai dịch vụ công khai. [CI sau merge](https://github.com/harivodich/SE2026-T08/actions/runs/46960869935) đã đạt 18/18 jobs ở attempt 3. Hai lượt trước lỗi tải Maven trước khi test; log được giữ. [Kiểm chứng main](reviews/v1-main-postmerge-verification.json) ghi clone mới, ancestry và hai luồng browser với model thật.
 
-Final R5 đạt **10/10 ngưỡng đã chốt**, trên 200 chứng từ gốc/800 biến thể synthetic thuộc bốn bố cục chưa dùng để phát triển. Hai loại đều đạt schema/scalar/tổng tiền 100%; dòng có đủ năm ô đúng đạt 83,99% receipt và 81,01% invoice. Các biến thể cùng chứng từ có tương quan, không phải 800 chứng từ độc lập. Xem [R5](reviews/v1-final-r5-report.md), [model card](reviews/v1-model-card.md), [dataset card](reviews/v1-dataset-card.md) và [acceptance packet](reviews/v1-acceptance/index.json).
+Bản v10 trên GPU đạt 10/10 ngưỡng trên [R6](reviews/v10-final-r6-report.md). Với laptop Windows, xem [kết quả CPU trên hai ảnh thật](offline-windows.md) để biết thời gian xử lý và các lỗi còn lại.
+
+Final R5 đạt **10/10 ngưỡng đã chốt**, trên 200 chứng từ gốc/800 biến thể synthetic thuộc bốn bố cục chưa dùng để phát triển. Hai loại đều đạt schema/scalar/tổng tiền 100%; dòng có đủ năm ô đúng đạt 83,99% receipt và 81,01% invoice. Các biến thể cùng chứng từ có tương quan, không phải 800 chứng từ độc lập. Xem [R5](reviews/v1-final-r5-report.md), [model card](reviews/v1-model-card.md), [dataset card](reviews/v1-dataset-card.md) và [acceptance packet](reviews/v1-acceptance/index-r5.json).
 
 Các lượt [R1](reviews/v1-final-report.md), [R2](reviews/v1-final-r2-report.md), [R3](reviews/v1-final-r3-report.md) và [R4 chưa mở](reviews/v1-final-r4-preflight-and-r5-plan.md) giữ nguyên. Điểm synthetic không bảo đảm mọi chứng từ thực tế đều đúng. Confidence vẫn null/flags, bắt buộc kiểm trước duyệt. CPU/RAM 16 GB, suy luận trong GPU container và p95 toàn pipeline ≤ 5 giây **chưa được nghiệm thu**.
 
@@ -16,17 +18,18 @@ Các lượt [R1](reviews/v1-final-report.md), [R2](reviews/v1-final-r2-report.m
 
 | Chế độ | Chuẩn bị | Mục đích |
 |---|---|---|
+| [Windows ngoại tuyến](offline-windows.md) | Bộ Qwen-CPU đã chuẩn bị trên ổ dữ liệu | Nhận dạng tại máy, Java và H2, cổng 8913 |
 | Demo local | Git, JDK 17; Maven Wrapper tải Maven/dependencies lần đầu | Thử giao diện bằng fixture và H2; không chạy OCR/model thật |
-| Model V1 | Linux, JDK 17, PostgreSQL 16, Python 3.12, GPU/runtime và hai gói model private đã kiểm hash | OCR/Qwen thật, review/approve/export qua Java |
+| GPU | Linux, JDK 17, PostgreSQL 16, Python 3.12, GPU và hai gói V1 đã kiểm mã băm | Tạo cấu hình riêng cho bản phát triển, chạy OCR/Qwen qua Java |
 
-Môi trường model đã kiểm: Linux, RTX 3060 12 GB, RAM host 64 GB, Torch 2.14.1+cu126. Clone Git không chứa weights; máy học tập không GPU có thể dùng demo.
+V1 đã được nghiệm thu trên Linux với RTX 3060 12 GB, RAM 64 GB và Torch 2.14.1+cu126. Bản CPU v10 đã chạy thử trên Windows với RAM 16 GB. Git không chứa trọng số. Nếu chỉ có mã nguồn, bạn có thể thử giao diện bằng chế độ demo.
 
 ## 1. Clone và chạy demo
 
 1. Clone `main`, không dùng shallow clone nếu cần toàn bộ lịch sử:
 
    ```powershell
-   git clone --branch main https://github.com/harivodich/SE2026-T08.git
+   git clone --branch develop https://github.com/harivodich/SE2026-T08.git
    cd SE2026-T08
    java -version
    ```
@@ -103,6 +106,8 @@ Chọn **Vừa khung** để trở về ban đầu. Khi vùng ảnh có focus, c
 `+`, `-` và `0` tương ứng. Mở chứng từ khác sẽ đưa ảnh về mức vừa khung.
 
 ## 3. Chạy OCR/model thật
+
+Nếu có bộ Windows, mở [hướng dẫn chạy không cần mạng](offline-windows.md). Các lệnh bên dưới dùng cho máy Linux có GPU. Bộ chuẩn hóa của bản phát triển khác V1, cần chạy bước tạo cấu hình riêng trong hướng dẫn backend.
 
 Làm theo [Backend README — PostgreSQL và model thật](../backend/README.md#chạy-v1-với-postgresql-và-model-thật): khôi phục runtime, cài môi trường, tạo token, chạy Python/Java, kiểm readiness, thử hai loại chứng từ và dừng process.
 
