@@ -73,7 +73,8 @@ NEURAL_FRAGMENT_RECOGNITION = "canonical-neural-trim250-header-fragments.v3"
 NEURAL_TRANSFORMER_RECOGNITION = "canonical-neural-transformer-contrast.v4"
 NEURAL_PRESERVE_RECOGNITION = "canonical-neural-transformer-preserve-marks.v5"
 NEURAL_NUMERIC_RECOGNITION = "canonical-neural-numeric-corroborated.v6"
-CORROBORATED_PROFILES = (NEURAL_NUMERIC_RECOGNITION, SENOCR_RECOGNITION)
+CPU_NUMERIC_RECOGNITION = "canonical-neural-numeric-cpu.v1"
+CORROBORATED_PROFILES = (NEURAL_NUMERIC_RECOGNITION, CPU_NUMERIC_RECOGNITION, SENOCR_RECOGNITION)
 NEURAL_PROFILES = (NEURAL_RECOGNITION, NEURAL_LABEL_RECOGNITION, NEURAL_FRAGMENT_RECOGNITION,
                    NEURAL_TRANSFORMER_RECOGNITION, NEURAL_PRESERVE_RECOGNITION, *CORROBORATED_PROFILES)
 RECOGNITION_PROFILES = (LEGACY_RECOGNITION, CANONICAL_RECOGNITION, BILINGUAL_RECOGNITION, *NEURAL_PROFILES)
@@ -448,8 +449,9 @@ def _build_predictor(root: Path, *, recognition_profile=LEGACY_RECOGNITION):
                 neural = SenOCRRoutedRecognizer(root / 'neural-vietocr_infer', root / 'senocr_vi_infer')
             else:
                 neural = (RoutedLineRecognizer(root / 'neural-vietocr_infer',
-                              preserve_marks=recognition_profile in (NEURAL_PRESERVE_RECOGNITION, NEURAL_NUMERIC_RECOGNITION))
-                          if recognition_profile in (NEURAL_TRANSFORMER_RECOGNITION, NEURAL_PRESERVE_RECOGNITION, NEURAL_NUMERIC_RECOGNITION) else
+                              device="cpu" if recognition_profile == CPU_NUMERIC_RECOGNITION else "cuda:0",
+                              preserve_marks=recognition_profile != NEURAL_TRANSFORMER_RECOGNITION)
+                          if recognition_profile in (NEURAL_TRANSFORMER_RECOGNITION, NEURAL_PRESERVE_RECOGNITION, *CORROBORATED_PROFILES) else
                           NeuralLineRecognizer(root / "neural-vietocr_infer/model.pth", checkpoint_sha256=expected))
             resources.callback(neural.close)
         predictor = _PaddleTessPredictor(detector, recognizer, _sort_polygons, CropByPolys("quad"),
@@ -556,7 +558,8 @@ class VietnameseOcrEngine:
                     OCR_VERSION + ";recognition=" + self.recognition_profile)
                 if self.recognition_profile in NEURAL_PROFILES:
                     revision = 5 if self.recognition_profile == NEURAL_RECOGNITION else 6
-                    ocr_version = ocr_version.replace("cpu4.cooperative.v4", f"cpu4+cuda0.cooperative.v{revision}")
+                    device = "cpu4" if self.recognition_profile == CPU_NUMERIC_RECOGNITION else "cpu4+cuda0"
+                    ocr_version = ocr_version.replace("cpu4.cooperative.v4", f"{device}.cooperative.v{revision}")
                     selected = model_specs(self.recognition_profile)["neural-vietocr"]["files"]["model.pth"]
                     ocr_version += ";detector=max1920;neural=" + selected + ";runtime=" + RUNTIME_WHEEL_SHA256
                     if self.recognition_profile in (NEURAL_TRANSFORMER_RECOGNITION, NEURAL_PRESERVE_RECOGNITION, *CORROBORATED_PROFILES):

@@ -4,6 +4,8 @@
 
 OCR adapter Owner: AI-1; AI-2 consumer.
 
+Hồ sơ 12 (`canonical-neural-numeric-cpu.v1`) chọn CPU một cách tường minh cho cả hai bộ nhận dạng VietOCR, dùng cùng quy tắc kiểm chứng số và trả artifact v2. Không tự chuyển đổi thiết bị khi khởi động lỗi.
+
 ## Đặt gì ở đây?
 
 Port và pretrained Vietnamese engine adapter trả blocks/text/order/quads/scores/page dimensions/version.

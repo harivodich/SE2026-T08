@@ -91,23 +91,27 @@ def test_envelope_is_minimal_original_pixel_bounds_and_refuses_other_centers():
     with pytest.raises(ValueError): crops.recognition_envelope(polygon, [],100,100,max_pixels=20)
 
 
-def test_new_numeric_profile_uses_existing_pinned_weights_only(tmp_path):
+@pytest.mark.parametrize("version,name", [
+    (10, "canonical-neural-numeric-corroborated.v6"),
+    (12, "canonical-neural-numeric-cpu.v1"),
+])
+def test_new_numeric_profile_uses_existing_pinned_weights_only(tmp_path, version, name):
     import hashlib,json
     from vietdoc.ml.release_manifest import Release,ReleaseFile
     from vietdoc.pipeline.composition import PROFILE,checked_profile
     from vietdoc.pipeline.ocr.paddle_adapter import model_specs
-    name='canonical-neural-numeric-corroborated.v6'
     assert model_specs(name)['neural-vietocr']==model_specs('canonical-neural-transformer-preserve-marks.v5')['neural-vietocr']
-    raw=json.dumps(dict(PROFILE,profile_version=10,recognition_profile=name,ocr_artifact_version=2)).encode()
+    raw=json.dumps(dict(PROFILE,profile_version=version,recognition_profile=name,ocr_artifact_version=2)).encode()
     (tmp_path/'pipeline.json').write_bytes(raw)
     release=Release('fictional',tmp_path,(ReleaseFile('pipeline.json',hashlib.sha256(raw).hexdigest(),len(raw)),))
-    assert checked_profile(release,ocr_artifact_version=2)['profile_version']==10
+    assert checked_profile(release,ocr_artifact_version=2)['profile_version']==version
     with pytest.raises(ValueError):checked_profile(release)
 
 
 @pytest.mark.parametrize('mode', ['axis', 'conflict', 'unresolved'])
 @pytest.mark.parametrize('shift', [(0,0), (10,20)])
-@pytest.mark.parametrize('profile', ['canonical-neural-numeric-corroborated.v6', 'canonical-neural-senocr-prose.v7'])
+@pytest.mark.parametrize('profile', ['canonical-neural-numeric-corroborated.v6', 'canonical-neural-senocr-prose.v7',
+                                    'canonical-neural-numeric-cpu.v1'])
 def test_predictor_uses_actual_pixel_footprint_and_never_replaces_abstention_with_tesseract(mode,shift,profile):
     import time
     from vietdoc.contracts.ocr import ImageInfo,PreparedPage
