@@ -6,6 +6,18 @@ OCR adapter Owner: AI-1; AI-2 consumer.
 
 Hồ sơ 12 (`canonical-neural-numeric-cpu.v1`) chọn CPU một cách tường minh cho cả hai bộ nhận dạng VietOCR, dùng cùng quy tắc kiểm chứng số và trả artifact v2. Không tự chuyển đổi thiết bị khi khởi động lỗi.
 
+Hồ sơ 13 (`canonical-neural-trim250-header-fragments-cpu.v1`) dùng cùng trọng số và quy tắc giữ mảnh tiêu đề với hồ sơ 7 trên GPU. VietOCR chạy trên CPU.
+
+Hồ sơ 14 (`canonical-neural-auto-cpu.v1`) chọn một cách đọc cho cả trang trước khi nhận dạng. Trên ảnh đã tiền xử lý, lấy mẫu cách 8 điểm ảnh theo mỗi chiều. Khi hơn một nửa số điểm có cả ba kênh từ 250 trở lên, dùng cách đọc của hồ sơ 13. Các trang còn lại dùng hồ sơ 12 để kiểm chứng chữ số. Ngưỡng 250 tương ứng với bước cắt lề sáng của VietOCR. Đây là quy tắc thử nghiệm về nền trang, không phải độ tin cậy của kết quả.
+
+Hồ sơ 14 kiểm đủ trọng số của cả hai bộ đọc trước khi khởi động. Trường `ocr_version` ghi cả hồ sơ tự chọn và `route` thực tế. Không chọn theo tên tệp, nội dung văn bản hoặc nhãn. Không thử lại bằng bộ đọc khác nếu có lỗi hoặc hết thời gian.
+
+Hồ sơ 15 (`canonical-neural-auto-upright-cpu.v1`) giữ cách chọn bộ đọc của hồ sơ 14. Riêng trên nhánh nền sáng, khi PaddleX trả về ảnh cắt nằm ngang cho một ô cao hơn rộng, bộ đọc có thể xoay ảnh cắt 90° theo chiều kim đồng hồ để khôi phục hướng chữ. Tỉ lệ rộng/cao của ảnh cắt phải nằm trong khoảng 1,5 đến 2,25. Trang phải có hướng chữ ngang nhất quán và ô phải thẳng hàng với ít nhất hai vùng chữ ngang tách biệt, có chiều cao tương đương.
+
+Chỉ thay đổi điểm ảnh đưa vào bộ nhận dạng. Giữ tọa độ gốc để đối chiếu, giữ nguyên quy tắc kiểm chứng giá trị và để trống độ tin cậy của trường khi chưa hiệu chuẩn. Không suy ra số lượng từ phép chia thành tiền cho đơn giá.
+
+Trên nhánh nền sáng của hồ sơ 15, bản CPU v10.5.4 dùng lại chữ VietOCR khi kích thước và từng byte RGB sau tiền xử lý trùng khớp trong cùng trang. Bộ nhớ tạm giữ tối đa 128 vùng, mỗi vùng tối đa 8.192 điểm ảnh. Mỗi ô vẫn giữ kết quả Tesseract và tọa độ riêng.
+
 ## Đặt gì ở đây?
 
 Port và pretrained Vietnamese engine adapter trả blocks/text/order/quads/scores/page dimensions/version.

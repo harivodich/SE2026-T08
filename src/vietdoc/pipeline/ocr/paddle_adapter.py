@@ -70,12 +70,17 @@ BILINGUAL_RECOGNITION = "canonical-x2-pad10-numeric-bilingual.v1"
 NEURAL_RECOGNITION = "canonical-neural-trim250-header.v1"
 NEURAL_LABEL_RECOGNITION = "canonical-neural-trim250-contract-labels.v2"
 NEURAL_FRAGMENT_RECOGNITION = "canonical-neural-trim250-header-fragments.v3"
+CPU_FRAGMENT_RECOGNITION = "canonical-neural-trim250-header-fragments-cpu.v1"
 NEURAL_TRANSFORMER_RECOGNITION = "canonical-neural-transformer-contrast.v4"
 NEURAL_PRESERVE_RECOGNITION = "canonical-neural-transformer-preserve-marks.v5"
 NEURAL_NUMERIC_RECOGNITION = "canonical-neural-numeric-corroborated.v6"
 CPU_NUMERIC_RECOGNITION = "canonical-neural-numeric-cpu.v1"
-CORROBORATED_PROFILES = (NEURAL_NUMERIC_RECOGNITION, CPU_NUMERIC_RECOGNITION, SENOCR_RECOGNITION)
-NEURAL_PROFILES = (NEURAL_RECOGNITION, NEURAL_LABEL_RECOGNITION, NEURAL_FRAGMENT_RECOGNITION,
+CPU_AUTO_RECOGNITION = "canonical-neural-auto-cpu.v1"
+CPU_UPRIGHT_RECOGNITION = "canonical-neural-auto-upright-cpu.v1"
+CPU_AUTO_PROFILES = (CPU_AUTO_RECOGNITION, CPU_UPRIGHT_RECOGNITION)
+CORROBORATED_PROFILES = (NEURAL_NUMERIC_RECOGNITION, CPU_NUMERIC_RECOGNITION,
+                         *CPU_AUTO_PROFILES, SENOCR_RECOGNITION)
+NEURAL_PROFILES = (NEURAL_RECOGNITION, NEURAL_LABEL_RECOGNITION, NEURAL_FRAGMENT_RECOGNITION, CPU_FRAGMENT_RECOGNITION,
                    NEURAL_TRANSFORMER_RECOGNITION, NEURAL_PRESERVE_RECOGNITION, *CORROBORATED_PROFILES)
 RECOGNITION_PROFILES = (LEGACY_RECOGNITION, CANONICAL_RECOGNITION, BILINGUAL_RECOGNITION, *NEURAL_PROFILES)
 NEURAL_MODEL = {"files": {
@@ -99,6 +104,25 @@ BILINGUAL_MODEL = {
               "eng.traineddata": "8280aed0782fe27257a68ea10fe7ef324ca0f8d85bd2fd145d1c2b560bcb66ba"},
 }
 MAX_RECOGNITION_PIXELS = 8_000_000
+
+
+def neural_device(recognition_profile: str) -> str:
+    if recognition_profile not in NEURAL_PROFILES:
+        raise ValueError("Expected a neural OCR profile")
+    cpu = (CPU_NUMERIC_RECOGNITION, CPU_FRAGMENT_RECOGNITION, *CPU_AUTO_PROFILES)
+    return "cpu" if recognition_profile in cpu else "cuda:0"
+
+
+def page_profile(profile, pixels):
+    """Use trim250 alone only when near-white pixels dominate the page."""
+    if profile not in CPU_AUTO_PROFILES:
+        return profile
+    # Sample the processed image once, before reading any text. Dark margins
+    # survive trim250 and benefit from contrast adjustment and numeric checks.
+    background = np.all(pixels[::8, ::8] >= 250, axis=2)
+    if np.count_nonzero(background) * 2 > background.size:
+        return CPU_FRAGMENT_RECOGNITION
+    return CPU_NUMERIC_RECOGNITION
 
 
 def model_specs(recognition_profile=LEGACY_RECOGNITION):
@@ -261,7 +285,11 @@ class _PaddleTessPredictor:
 
     def predict(self, pixels, *, deadline: float, canonical_pixels=None, metadata=None):
         _check_deadline(deadline)
-        high_resolution = self.recognition_profile != LEGACY_RECOGNITION
+        profile = page_profile(self.recognition_profile, pixels)
+        reader = self.neural_recognizer
+        if self.recognition_profile in CPU_AUTO_PROFILES and profile == CPU_FRAGMENT_RECOGNITION:
+            reader = reader.lexical
+        high_resolution = profile != LEGACY_RECOGNITION
         if high_resolution and (canonical_pixels is None or metadata is None):
             raise OcrError("OUTPUT_INVALID", "Canonical recognition needs prepared source pixels")
         for detected in self.detector.predict(pixels):
@@ -275,9 +303,15 @@ class _PaddleTessPredictor:
             except (ValueError, TypeError, OverflowError) as exc:
                 raise OcrError("OUTPUT_INVALID", "Detector returned invalid text geometry") from exc
             polygons = self.sorter(polygons)
+            upright = set()
+            page_cache = None
+            if self.recognition_profile == CPU_UPRIGHT_RECOGNITION and profile == CPU_FRAGMENT_RECOGNITION:
+                from vietdoc.pipeline.ocr.neural_crop import upright_row_cells
+                upright = upright_row_cells(polygons)
+                page_cache = {}
             canonical_polygons = None
             text_angle = None
-            if self.recognition_profile in CORROBORATED_PROFILES:
+            if profile in CORROBORATED_PROFILES:
                 from vietdoc.pipeline.ocr.neural_crop import document_text_angle
                 canonical_polygons = []
                 for polygon in polygons:
@@ -306,6 +340,12 @@ class _PaddleTessPredictor:
                         raise OcrError("PROFILE_EXCEEDED", "Canonical crop envelope exceeds pixel budget")
                     crop = self.cropper(canonical_pixels, [canonical_polygon])[0]
                     height, width = crop.shape[:2]
+                    # PaddleX rotates tall crops counter-clockwise for vertical
+                    # text. Undo only a confirmed axis swap for a compact cell.
+                    if (index in upright and envelope_height > envelope_width
+                            and 1.5 * height <= width <= 2.25 * height):
+                        crop = np.rot90(crop, -1)
+                        height, width = crop.shape[:2]
                     if (2 * width + 20) * (2 * height + 20) > MAX_RECOGNITION_PIXELS:
                         raise OcrError("PROFILE_EXCEEDED", "Recognition crop exceeds pixel budget")
                 else:
@@ -359,24 +399,26 @@ class _PaddleTessPredictor:
                                 text, score = candidate, candidate_score
                         finally:
                             self.numeric_recognizer.Clear()
-                    if self.neural_recognizer is not None:
+                    if reader is not None:
                         from vietdoc.pipeline.ocr.neural_runtime import choose_observation
                         _check_deadline(deadline)
                         try:
                             conflict = False
-                            if self.recognition_profile in CORROBORATED_PROFILES:
-                                neural, selected_envelope, conflict = self.neural_recognizer.recognize_corroborated(
+                            if profile in CORROBORATED_PROFILES:
+                                neural, selected_envelope, conflict = reader.recognize_corroborated(
                                     observed_crop, recrop=recrop, deadline=deadline)
                                 used_envelope |= selected_envelope
+                            elif page_cache is not None:
+                                neural = reader.recognize(observed_crop, deadline=deadline, page_cache=page_cache)
                             else:
-                                neural = self.neural_recognizer.recognize(observed_crop, deadline=deadline)
+                                neural = reader.recognize(observed_crop, deadline=deadline)
                         except TimeoutError as exc:
                             raise OcrError("COMPUTE_TIMEOUT", "Neural OCR budget has expired") from exc
                         except ProseOutputError as exc:
                             raise OcrError("OUTPUT_INVALID", "Prose OCR output was incomplete or oversized") from exc
-                        text = '' if conflict or self.recognition_profile == SENOCR_RECOGNITION and not neural.strip() else choose_observation(text, neural,
-                            preserve_fragments=self.recognition_profile in (
-                                NEURAL_FRAGMENT_RECOGNITION, NEURAL_TRANSFORMER_RECOGNITION,
+                        text = '' if conflict or profile == SENOCR_RECOGNITION and not neural.strip() else choose_observation(text, neural,
+                            preserve_fragments=profile in (
+                                NEURAL_FRAGMENT_RECOGNITION, CPU_FRAGMENT_RECOGNITION, NEURAL_TRANSFORMER_RECOGNITION,
                                 NEURAL_PRESERVE_RECOGNITION, *CORROBORATED_PROFILES))
                         score = None
                         _check_deadline(deadline)
@@ -398,7 +440,8 @@ class _PaddleTessPredictor:
                 texts.append(text)
                 scores.append(score)
             _check_deadline(deadline)
-            yield {"rec_texts": texts, "rec_polys": output_polygons, "rec_scores": scores}
+            yield {"rec_texts": texts, "rec_polys": output_polygons, "rec_scores": scores,
+                   "page_profile": profile}
 
     def close(self):
         try:
@@ -449,10 +492,11 @@ def _build_predictor(root: Path, *, recognition_profile=LEGACY_RECOGNITION):
                 neural = SenOCRRoutedRecognizer(root / 'neural-vietocr_infer', root / 'senocr_vi_infer')
             else:
                 neural = (RoutedLineRecognizer(root / 'neural-vietocr_infer',
-                              device="cpu" if recognition_profile == CPU_NUMERIC_RECOGNITION else "cuda:0",
+                              device=neural_device(recognition_profile),
                               preserve_marks=recognition_profile != NEURAL_TRANSFORMER_RECOGNITION)
                           if recognition_profile in (NEURAL_TRANSFORMER_RECOGNITION, NEURAL_PRESERVE_RECOGNITION, *CORROBORATED_PROFILES) else
-                          NeuralLineRecognizer(root / "neural-vietocr_infer/model.pth", checkpoint_sha256=expected))
+                          NeuralLineRecognizer(root / "neural-vietocr_infer/model.pth", checkpoint_sha256=expected,
+                                               device=neural_device(recognition_profile)))
             resources.callback(neural.close)
         predictor = _PaddleTessPredictor(detector, recognizer, _sort_polygons, CropByPolys("quad"),
                                          recognition_profile=recognition_profile, numeric_recognizer=numeric,
@@ -558,11 +602,17 @@ class VietnameseOcrEngine:
                     OCR_VERSION + ";recognition=" + self.recognition_profile)
                 if self.recognition_profile in NEURAL_PROFILES:
                     revision = 5 if self.recognition_profile == NEURAL_RECOGNITION else 6
-                    device = "cpu4" if self.recognition_profile == CPU_NUMERIC_RECOGNITION else "cpu4+cuda0"
+                    device = "cpu4" if neural_device(self.recognition_profile) == "cpu" else "cpu4+cuda0"
                     ocr_version = ocr_version.replace("cpu4.cooperative.v4", f"{device}.cooperative.v{revision}")
                     selected = model_specs(self.recognition_profile)["neural-vietocr"]["files"]["model.pth"]
                     ocr_version += ";detector=max1920;neural=" + selected + ";runtime=" + RUNTIME_WHEEL_SHA256
-                    if self.recognition_profile in (NEURAL_TRANSFORMER_RECOGNITION, NEURAL_PRESERVE_RECOGNITION, *CORROBORATED_PROFILES):
+                    active = self.recognition_profile
+                    if active in CPU_AUTO_PROFILES:
+                        active = result.get("page_profile")
+                        if active not in (CPU_FRAGMENT_RECOGNITION, CPU_NUMERIC_RECOGNITION):
+                            raise ValueError("Missing CPU OCR route")
+                        ocr_version += ";route=" + active
+                    if active in (NEURAL_TRANSFORMER_RECOGNITION, NEURAL_PRESERVE_RECOGNITION, *CORROBORATED_PROFILES):
                         ocr_version += (';text-neural=' + TRANSFORMER_CHECKPOINT_SHA256
                             + ';routing=seq2seq-lexical-transformer-text.v1;decoder=greedy128;crop=gray-autocontrast1-trim250.v1;config='
                             + TRANSFORMER_CONFIG_SHA256)

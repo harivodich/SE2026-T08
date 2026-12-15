@@ -15,6 +15,44 @@ from vietdoc.pipeline.ocr.paddle_adapter import model_specs
 PROFILE_NAME = 'canonical-neural-transformer-contrast.v4'
 
 
+def test_cpu_automatic_route_depends_on_background_and_keeps_fixed_profiles():
+    import numpy as np
+    from vietdoc.pipeline.ocr import paddle_adapter as ocr
+
+    auto = ocr.CPU_AUTO_RECOGNITION
+    assert ocr.neural_device(auto) == "cpu"
+    pixels = np.full((128, 128, 3), 250, dtype=np.uint8)
+    pixels[:32] = 0
+    assert ocr.page_profile(auto, pixels) == ocr.CPU_FRAGMENT_RECOGNITION
+    pixels[32:64] = 249
+    assert ocr.page_profile(auto, pixels) == ocr.CPU_NUMERIC_RECOGNITION
+    for fixed in (ocr.NEURAL_FRAGMENT_RECOGNITION, ocr.CPU_FRAGMENT_RECOGNITION,
+                  ocr.CPU_NUMERIC_RECOGNITION):
+        assert ocr.page_profile(fixed, pixels) == fixed
+
+
+def test_cpu_fragment_profile_uses_gpu_label_weights_without_transformer(tmp_path):
+    from vietdoc.pipeline.ocr import paddle_adapter as ocr
+    name = ocr.CPU_FRAGMENT_RECOGNITION
+    assert ocr.model_specs(name) == ocr.model_specs(ocr.NEURAL_FRAGMENT_RECOGNITION)
+    assert name not in ocr.CORROBORATED_PROFILES
+    assert "transformer.pth" not in ocr.model_specs(name)["neural-vietocr"]["files"]
+    assert ocr.neural_device(name) == "cpu"
+    assert ocr.neural_device(ocr.NEURAL_FRAGMENT_RECOGNITION) == "cuda:0"
+    assert ocr.neural_device(ocr.CPU_NUMERIC_RECOGNITION) == "cpu"
+    for number in (13, 7, 12):
+        profile = dict(PROFILE, profile_version=number, ocr_artifact_version=2, recognition_profile=name)
+        raw = json.dumps(profile).encode()
+        (tmp_path / "pipeline.json").write_bytes(raw)
+        release = Release("fictional", tmp_path,
+                          (ReleaseFile("pipeline.json", hashlib.sha256(raw).hexdigest(), len(raw)),))
+        if number == 13:
+            assert checked_profile(release, ocr_artifact_version=2) == profile
+        else:
+            with pytest.raises(ValueError):
+                checked_profile(release, ocr_artifact_version=2)
+
+
 @pytest.mark.parametrize('name', [PROFILE_NAME, 'canonical-neural-transformer-preserve-marks.v5'])
 def test_transformer_profile_pins_architecture_weights_and_runtime_separately(name):
     spec=model_specs(name)['neural-vietocr']['files']

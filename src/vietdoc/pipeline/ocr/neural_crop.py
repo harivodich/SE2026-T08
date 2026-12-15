@@ -29,6 +29,33 @@ def document_text_angle(polygons):
     return angle
 
 
+def upright_row_cells(polygons):
+    """Find portrait-shaped cells supported by two separate horizontal peers."""
+    if document_text_angle(polygons) is None:
+        return set()
+    boxes = []
+    for polygon in polygons:
+        x, y = zip(*polygon)
+        boxes.append((min(x), min(y), max(x), max(y)))
+    lines = [(l, t, r, b) for l, t, r, b in boxes if r - l >= 3 * (b - t) > 0]
+    cells = set()
+    for index, (left, top, right, bottom) in enumerate(boxes):
+        height = bottom - top
+        if not 0 < right - left < height:
+            continue
+        peers = []
+        for l, t, r, b in lines:
+            if (r > left and l < right) or not .5 * height <= b - t <= 2 * height:
+                continue
+            if min(b, bottom) - max(t, top) < .5 * min(height, b - t):
+                continue
+            if any(r <= start or end <= l for start, end in peers):
+                cells.add(index)
+                break
+            peers.append((l, r))
+    return cells
+
+
 def ambiguous_text_axis(polygon, angle):
     if angle is None:
         return False

@@ -397,6 +397,100 @@ class CompositePredictorTest(unittest.TestCase):
         numeric.End.assert_called_once()
         neural.close.assert_called_once()
 
+    def test_cpu_route_is_chosen_per_page_without_running_both_paths(self):
+        from vietdoc.pipeline.ocr import paddle_adapter as ocr
+        reader = Mock()
+        reader.lexical.recognize.return_value = "Bút màu"
+        reader.recognize_corroborated.return_value = ("Bút chì", False, False)
+        meta = ImageInfo(10, 10, "RGB", "uint8")
+        prepared = PreparedPage(0, meta, meta, "fixture.v1", "available",
+                                ((1, 0, 0), (0, 1, 0), (0, 0, 1)), None)
+        predictor = _PaddleTessPredictor(self.detector, self.recognizer, list, self.cropper,
+            recognition_profile=ocr.CPU_AUTO_RECOGNITION, numeric_recognizer=Mock(), neural_recognizer=reader)
+        for level, route, text in [(255, ocr.CPU_FRAGMENT_RECOGNITION, "Bút màu"),
+                                   (160, ocr.CPU_NUMERIC_RECOGNITION, "Bút chì")]:
+            pixels = np.full_like(self.pixels, level)
+            result = next(predictor.predict(pixels, canonical_pixels=pixels, metadata=prepared,
+                                            deadline=time.monotonic() + 10))
+            self.assertEqual(result["page_profile"], route)
+            self.assertEqual(result["rec_texts"], [text])
+            np.testing.assert_array_equal(result["rec_polys"][0], self.polygon)
+        reader.lexical.recognize.assert_called_once()
+        reader.recognize_corroborated.assert_called_once()
+        predictor.close()
+        reader.close.assert_called_once()
+
+    def test_lexical_reuse_requires_identical_prepared_rgb_within_one_page(self):
+        from contextlib import nullcontext
+        from vietdoc.pipeline.ocr.neural_runtime import NeuralLineRecognizer
+
+        reader = object.__new__(NeuralLineRecognizer)
+        reader.contrast = reader.preserve_marks = False
+        reader.device = "cpu"
+        reader.api, reader.model, reader.vocab = Mock(), Mock(), Mock()
+        reader.api.translate.return_value = ([Mock()], None)
+        reader.vocab.decode.side_effect = ["a", "b", "c", "d", "e"]
+        cache = {}
+        deadline = time.monotonic() + 20
+        with patch.dict("sys.modules", torch=Mock(inference_mode=nullcontext)), \
+                Image.new("RGB", (20, 20), "white") as small, \
+                Image.new("RGB", (40, 30), "white") as wide:
+            small.putpixel((6, 8), (0, 0, 0))
+            wide.putpixel((8, 9), (0, 0, 0))
+            self.assertEqual(reader.recognize(small, deadline=deadline, page_cache=cache), "a")
+            self.assertEqual(reader.recognize(wide, deadline=deadline, page_cache=cache), "a")
+            with self.assertRaises(TimeoutError):
+                reader.recognize(wide, deadline=0, page_cache=cache)
+            wide.putpixel((8, 9), (0, 0, 1))
+            self.assertEqual(reader.recognize(wide, deadline=deadline, page_cache=cache), "b")
+            self.assertEqual(reader.recognize(wide, deadline=deadline, page_cache={}), "c")
+            self.assertEqual(reader.recognize(wide, deadline=deadline), "d")
+            self.assertEqual(reader.recognize(wide, deadline=deadline), "e")
+        self.assertEqual(reader.api.translate.call_count, 5)
+        self.assertEqual(len(cache), 2)
+
+    def test_only_upright_profile_undoes_vendor_axis_swap_and_preserves_footprint(self):
+        from vietdoc.pipeline.ocr import paddle_adapter as ocr
+        def box(x, y, width, height):
+            return np.array([[x,y],[x+width,y],[x+width,y+height],[x,y+height]])
+
+        peer_boxes = [box(x, 20, 60, 18) for x in (40, 120, 200)]
+        target = box(8, 20, 12, 18)
+        self.detector.predict.return_value = [{"dt_polys": [target, *peer_boxes]}]
+        pixels = np.full((100, 300, 3), 255, dtype=np.uint8)
+        meta = ImageInfo(300, 100, "RGB", "uint8")
+        prepared = PreparedPage(0, meta, meta, "fixture.v1", "available",
+                                ((1,0,0),(0,1,0),(0,0,1)), None)
+        glyph = pixels[20:38, 8:20].copy()
+        glyph[:4, 1:7] = 0
+        for profile, crop, expected in [
+                (ocr.CPU_AUTO_RECOGNITION, np.rot90(glyph), np.rot90(glyph)),
+                (ocr.CPU_UPRIGHT_RECOGNITION, np.rot90(glyph), glyph),
+                (ocr.CPU_UPRIGHT_RECOGNITION, glyph, glyph)]:
+            reader = Mock()
+            seen = []
+            reader.lexical.recognize.side_effect = lambda image, **kw: seen.append(np.array(image)) or "A"
+            cropper = Mock(side_effect=[[crop]] + [[pixels[20:38, :60]]] * 3)
+            predictor = _PaddleTessPredictor(self.detector, self.recognizer, list, cropper,
+                recognition_profile=profile, numeric_recognizer=Mock(), neural_recognizer=reader)
+            result = next(predictor.predict(pixels, canonical_pixels=pixels, metadata=prepared,
+                                            deadline=time.monotonic()+10))
+            np.testing.assert_array_equal(seen[0], expected)
+            calls = reader.lexical.recognize.call_args_list
+            if profile == ocr.CPU_UPRIGHT_RECOGNITION:
+                page_cache = calls[0].kwargs["page_cache"]
+                self.assertTrue(all(c.kwargs["page_cache"] is page_cache for c in calls))
+                cropper.side_effect = [[crop]] + [[pixels[20:38, :60]]] * 3
+                next(predictor.predict(pixels, canonical_pixels=pixels, metadata=prepared,
+                                       deadline=time.monotonic()+10))
+                self.assertIsNot(reader.lexical.recognize.call_args.kwargs["page_cache"], page_cache)
+            else:
+                self.assertNotIn("page_cache", calls[0].kwargs)
+            np.testing.assert_array_equal(result["rec_polys"][0], target)
+            self.assertEqual(result["rec_texts"][0], "A")
+            self.assertIsNone(result["rec_scores"][0])
+            predictor.close()
+
     def test_fragment_profile_selects_actual_prior_word_without_changing_geometry(self):
         metadata = PreparedPage(0, ImageInfo(20,20,'RGB','uint8'), ImageInfo(10,10,'RGB','uint8'),
                                 'fixture.v1','available',((2,0,0),(0,2,0),(0,0,1)),None)
