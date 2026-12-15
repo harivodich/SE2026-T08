@@ -83,7 +83,7 @@ def _inferred_rows(item, source):
     return rows
 
 
-def verify(payload, page, prepared, *, document_type=None):
+def verify(payload, page, prepared, *, document_type=None, projection=None):
     source = snapshot_page(page, prepared)
     role = _role
     receipt_layout = None
@@ -125,7 +125,22 @@ def verify(payload, page, prepared, *, document_type=None):
     # Baseline extraction and located/ambiguous tables keep their strict column rules.
     infer_roles = (not located and not layout_failed
                    and not any(norm(b.text) in HEADERS for b in mapped.blocks))
+    from vietdoc.ml.qwen_dense_table import ALTERNATE, PROJECTION, dense_grid
+    grid = None
+    skip_first = False
+    projected_grid = projection in (PROJECTION, ALTERNATE)
+    if projected_grid and matcher is not None:
+        proposal = dense_grid(snapshot_page(page, prepared), matcher, _role, alternate=projection == ALTERNATE)
+        if proposal:
+            columns_ok, first_ok = proposal.confirmation(payload["items"], _equal)
+            if columns_ok:
+                grid = proposal
+                rows, located, infer_roles, stacked = grid.rows, True, False, bool(grid.anchors)
+                skip_first = not first_ok
     table_ids = {b.block_id for row in rows for blocks in row.values() for b in blocks}
+    if skip_first:
+        # Reserve the original source index and keep its cells out of scalar evidence.
+        rows = [{}, *rows[1:]]
     metadata, issues, states, dropped = [], [], {"/items": "present" if located else "unknown"}, []
     recoveries = {}
     timestamps = {}
@@ -162,12 +177,22 @@ def verify(payload, page, prepared, *, document_type=None):
                                     if code == 'COLUMN_ROLES_INFERRED' else
                                     "Giá trị được xác minh từ nội dung OCR; cần đối chiếu chứng từ trước khi duyệt."
                                     if code == 'OCR_SCALAR_RECOVERED' else
-                                    "Dòng hàng được khôi phục từ bảng OCR có tiêu đề; cần đối chiếu trước khi duyệt."
+                                    "Dòng đầu sát tiêu đề chưa được xác nhận. Hãy đối chiếu dòng này với ảnh gốc."
+                                    if code == 'TABLE_PROJECTION_UNCONFIRMED' and skip_first else
+                                    "Không xác nhận được vai trò cột. Hãy đối chiếu toàn bộ bảng với ảnh gốc."
+                                    if code == 'TABLE_PROJECTION_UNCONFIRMED' else
+                                    "Các số trên dòng không khớp. Hãy kiểm tra số lượng, đơn giá và thành tiền."
+                                    if code == 'OCR_ROW_CONFLICT' else
+                                    ("Dòng hàng được khôi phục từ các ô OCR. Cần đối chiếu trước khi duyệt."
+                                     if grid else "Dòng hàng được khôi phục từ bảng OCR có tiêu đề; cần đối chiếu trước khi duyệt.")
                                     if code == 'OCR_TABLE_RECOVERED' else
                                     "Ngày–giờ có nguồn OCR nhưng không có nhãn giao dịch; cần xác nhận vai trò trước khi duyệt."
                                     if code == 'TRANSACTION_ROLE_INFERRED' else
                                     "Tên quán/địa chỉ suy ra từ cụm đầu hóa đơn; chữ OCR và vai trò phải được đối chiếu trước khi duyệt."
                                     if code == 'MERCHANT_ROLE_INFERRED' else "OCR evidence requires source review.")))
+
+    if projected_grid and (grid is None or skip_first):
+        issue("TABLE_PROJECTION_UNCONFIRMED", "/items")
 
     def field(path, key, target, choices, reason="FIELD_UNSUPPORTED", require_unique_scope=False,
               inferred=False, recovered_match=None, table_recovered=False):
@@ -375,10 +400,16 @@ def verify(payload, page, prepared, *, document_type=None):
         accepted_by_row[idx] = (item, row, original_index)
     from vietdoc.ml.qwen_table_recovery import COLUMNS, observed_rows
     recovery_options = dict(columns=('description', 'quantity', 'unit_price', 'line_total')) if receipt_layout is not None else {}
-    recoverable = observed_rows(layout, matcher, lambda text: role(text) is not None or norm(text) in HEADERS,
-                               **recovery_options)
+    recoverable = grid.recovered if grid else observed_rows(
+        layout, matcher, lambda text: role(text) is not None or norm(text) in HEADERS, **recovery_options)
+    method = ("observed-receipt-four-header-ocr.v1" if receipt_layout is not None
+              else "observed-five-header-ocr.v1")
+    if grid:
+        method = "model-confirmed-columns.v1" if grid.anchors else "visible-four-columns.v1"
     recovered_cells, item_recoveries = {}, []
     for idx, (values, matches) in recoverable.items():
+        if skip_first and idx == 0:
+            continue
         item, row, original_index = accepted_by_row.get(idx, (dict.fromkeys(COLUMNS), rows[idx], None))
         changes = {}
         for key, value in values.items():
@@ -390,12 +421,15 @@ def verify(payload, page, prepared, *, document_type=None):
                 recovered_cells[idx, key] = matches[key]
         if changes:
             item_recoveries.append(dict(source_row=idx, model_index=original_index,
-                method='observed-receipt-four-header-ocr.v1' if receipt_layout is not None else 'observed-five-header-ocr.v1', fields=changes))
+                method=method, fields=changes))
         accepted_by_row[idx] = (item, row, original_index)
     accepted = []
     order = sorted(accepted_by_row) if recoverable else list(accepted_by_row)
     for idx in order:
         item, row, _ = accepted_by_row[idx]
+        if grid and idx in grid.conflicts:
+            item["quantity"] = None
+            issue("OCR_ROW_CONFLICT", f"/items/{len(accepted)}/quantity")
         if infer_roles or stacked:
             issue('COLUMN_ROLES_INFERRED', '/items')
         index = len(accepted)
