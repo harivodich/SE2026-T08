@@ -11,7 +11,7 @@ from scripts.offline_qwen_server import VERSION
 from vietdoc.ml.compute_extractor import NORMALIZER_VERSION, SCHEMA_VERSION
 from vietdoc.ml.release_manifest import load_release
 from vietdoc.pipeline.composition import checked_profile
-from vietdoc.pipeline.ocr.paddle_adapter import CPU_NUMERIC_RECOGNITION, model_specs
+from vietdoc.pipeline.ocr.paddle_adapter import CPU_UPRIGHT_RECOGNITION, model_specs
 
 ROOT = Path(__file__).resolve().parents[1]
 ORIGINAL = "v1-r4-observed-header-dev"
@@ -42,7 +42,7 @@ def build(kit, output, *, cpu=False):
                     or conversion["adapter_sha256"] != sha(kit / "run/checkpoint/adapter/adapter_model.safetensors")
                     or conversion["gguf_sha256"] != sha(output / "vietdoc.gguf")):
                 raise ValueError("Unexpected LoRA conversion")
-            profile.update(profile_version=12, recognition_profile=CPU_NUMERIC_RECOGNITION,
+            profile.update(profile_version=15, recognition_profile=CPU_UPRIGHT_RECOGNITION,
                            extractor_version=VERSION)
             shutil.copyfile(output / "vietdoc.json", dest / "extractor.json")
             shutil.copyfile(kit / "config.yaml", dest / "config.yaml")
