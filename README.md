@@ -31,19 +31,36 @@ VietDoc đọc được hai dòng hàng và tổng 32.000 đồng, nhưng còn s
 
 Bộ **Qwen-CPU** đã chuẩn bị sẵn chạy Java, H2, OCR và Qwen3-1.7B trên cùng máy. Trọng số LoRA đã được ghép vào mô hình rồi lượng tử hóa Q8_0. Khi mở ứng dụng, máy không cần Internet, GPU hay kết nối SSH. Bản clone Git không kèm mô hình và môi trường chạy.
 
-1. Mở `Mo-VietDoc.cmd` trong **thư mục bộ chạy**. Giữ cửa sổ đó mở.
-2. Vào [127.0.0.1:8913](http://127.0.0.1:8913/), đăng ký tài khoản cục bộ rồi đăng nhập.
-3. Chọn **Hóa đơn bán lẻ**, tải ảnh JPG và chờ xử lý. Dòng “Dịch vụ AI · xử lý trực tuyến” chỉ cách Java gọi dịch vụ qua HTTP. Trong bộ này cả hai dịch vụ AI đều ở trên laptop.
-4. Kiểm tra chữ, dấu, từng dòng tiền và cảnh báo trước khi duyệt. Dùng **Ctrl+C** trong cửa sổ khởi động để dừng.
+1. Mở `Mo-VietDoc.cmd` trong thư mục **Qwen-CPU-v10.5.4**. Chờ dòng `VietDoc CPU ready` và giữ cửa sổ mở.
+2. Vào [127.0.0.1:8913](http://127.0.0.1:8913/). Đăng ký tài khoản cục bộ ở lần đầu, sau đó đăng nhập.
+3. Chọn **Hóa đơn bán lẻ**, tải [ảnh mẫu thật](samples/receipt-real-00000002.jpg) đã lưu trên máy và chờ xử lý.
+4. Chọn ô tổng tiền để xem vùng tương ứng trên ảnh. Kiểm tra từng dòng hàng, tên quán và các cảnh báo trước khi duyệt và xuất JSON.
+5. Dùng **Ctrl+C** trong cửa sổ khởi động để dừng. Giữ thư mục `runtime` để lần sau có thể mở lại dữ liệu.
 
-**Kết quả chạy v10 trên hai ảnh thật** · Windows, Ryzen 7 8840HS, RAM 16 GB, CPU, ngày 13/12/2026.
+**Trước khi trình bày**, hãy lưu ảnh mẫu trên laptop và thử toàn bộ luồng khi đã ngắt Wi-Fi. Chỉ mở một phiên VietDoc. Dòng “Dịch vụ AI · xử lý trực tuyến” cho biết Java gọi dịch vụ qua HTTP. Trong bộ này, Java, OCR và Qwen đều chạy trên cùng laptop qua `127.0.0.1`.
+
+**Kết quả chạy v10.5.4 trên hai ảnh thật** · Windows, Ryzen 7 8840HS, RAM 16 GB, CPU, ngày 15/12/2026.
 
 | Ảnh | Sau đối chiếu OCR | Thời gian xử lý | Cần kiểm lại |
 |---|---|---:|---|
-| Quán ăn | 2 dòng, 32.000 đồng | 59,5 giây | Dấu tên quán |
-| Nhà sách | 4 dòng, 92.000 đồng | 42,6 giây | Tên hai mặt hàng cuối |
+| [Quán ăn](samples/receipt-real-00000002.jpg) | 2 dòng, 32.000 đồng | 65,3 giây | Dấu tên quán |
+| Nhà sách (ảnh trong bộ chạy ngoại tuyến) | 4 dòng, 92.000 đồng | 54,0 giây | Tên hai mặt hàng cuối |
 
-Ở ảnh nhà sách, Qwen trả về tổng bằng 0 và không có dòng hàng. VietDoc đọc lại các ô theo tiêu đề bảng và vùng tổng tiền trên ảnh, giữ cảnh báo để người dùng đối chiếu. Hai ảnh chỉ minh họa cách hệ thống xử lý. [Chuẩn bị bộ chạy và kiểm tra ngoại tuyến](docs/offline-windows.md).
+Thời gian tính từ lúc bấm tải lên trong Chrome đến lúc ứng dụng trả kết quả, chưa tính khởi động. Cả sáu dòng đều khớp số lượng, đơn giá và thành tiền. Hai ảnh chỉ minh họa cách hệ thống xử lý. Với bảng dày, cần kiểm tra dòng đầu sát tiêu đề và đếm lại số dòng trước khi duyệt. [Cách chuẩn bị và kiểm tra ngoại tuyến](docs/offline-windows.md).
+
+**Bảng dài.** Trên bốn bảng DEV gồm hai ảnh rõ và hai ảnh có nhiễu, v10.5.4 trả đủ 120 dòng, đúng 600/600 ô sau chuẩn hóa và 24/24 trường đơn có nhãn hiện rõ. Mỗi ảnh mất từ 48,9 đến 65,9 giây qua Chrome. Đây là các mẫu đã dùng trong quá trình phát triển. [Lịch sử sửa lỗi số lượng và tiêu đề cột](docs/reviews/cpu-v10-5-quantity.md).
+
+**Kiểm định độc lập.** Bản CPU v10.5.3 đạt 10/10 ngưỡng trên [R9](docs/reviews/cpu-v10-5-quantity.md#kết-quả-r9-ngày-15122026). Trong 800 ảnh tổng hợp có 794 lượt thành công và 6 lượt quá hạn. Trung vị là 31,2 giây, p95 là 82,3 giây. Kết quả này chỉ áp dụng cho v10.5.3. Bản v10.5.4 đã thay đổi cách xử lý lần thử thứ hai của Qwen.
+
+### CPU và GPU trên cùng ảnh
+
+**v10.3** chọn cách đọc theo nền trang. Bản thử dùng cấu hình GPU trên CPU cho mọi ảnh đã bỏ sót cả bảng nhà sách. Với nền tối, v10.3 dùng thêm bộ đọc thứ hai để đối chiếu chữ số. Với nền trắng chiếm đa số, VietDoc dùng bộ đọc của GPU trên CPU. [Quy tắc chọn bộ đọc](src/vietdoc/pipeline/ocr/SPEC.md).
+
+Trên [16 ảnh phát triển cùng đầu vào](docs/reviews/cpu-v10-3-dev.md), v10.3 và GPU cùng đúng 72/72 trường đơn được chấm và 134/152 dòng đủ năm ô. Lượt chạy qua Chrome mất trung vị 66,4 giây, lâu nhất 176,3 giây. Hai ảnh chụp thật được kiểm riêng. Chưa có kết quả kiểm định độc lập cho v10.3.
+
+Trong nhóm đối chứng gồm 80 ảnh R6 từ 20 chứng từ gốc, CPU v10.1 đạt **4/10 ngưỡng** và GPU v10 đạt **10/10**. Với mỗi loại chứng từ, CPU đọc đúng 23/26 tổng tiền có thể nhìn thấy, GPU đọc đúng 26/26. Cần kiểm tra số tiền trên ảnh trước khi duyệt. [Kết quả từng chỉ số và giới hạn của phép so sánh](docs/reviews/cpu-v10-1-evaluation.md).
+
+Ở 79 ảnh có kết quả OCR từ cả hai bản, giữ JSON của Qwen CPU và đổi nguồn đối chiếu sang OCR GPU giúp khôi phục 5 tổng tiền và thêm 51 dòng đúng đủ năm ô. Bản laptop và bản GPU dùng hai cấu hình OCR khác nhau. Xem [phép kiểm chéo OCR và Qwen](docs/reviews/cpu-v10-1-evaluation.md#vì-sao-bản-laptop-thấp-điểm-hơn) để hiểu ảnh hưởng đến kết quả.
 
 ## Chạy thử
 
@@ -52,7 +69,7 @@ Chọn cách này khi chỉ muốn thử giao diện với dữ liệu mẫu.
 Cần **Git, JDK 17** và Internet ở lần đầu để Maven Wrapper tải dependencies.
 
 ```powershell
-git clone --branch develop https://github.com/harivodich/SE2026-T08.git
+git clone --branch main https://github.com/harivodich/SE2026-T08.git
 cd SE2026-T08/backend
 .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=demo"
 ```
@@ -75,7 +92,7 @@ Môi trường đã kiểm: Linux, RTX 3060 12 GB, JDK 17, PostgreSQL 16 và Pyt
 
 Có thể thử [ảnh hóa đơn thật](samples/receipt-real-00000002.jpg) bằng runtime này. Profile `demo` ở trên chỉ thử giao diện bằng fixture, không nhận dạng nội dung ảnh.
 
-Gói V1 dùng bộ chuẩn hóa v5. Bản phát triển đã bổ sung xử lý mép bảng hóa đơn ở v10 và cần tạo cấu hình riêng theo hướng dẫn trên. Chưa triển khai dịch vụ công khai.
+Gói V1 gốc dùng bộ chuẩn hóa v5. Khi dùng mã trên `main` từ [PR #126](https://github.com/harivodich/SE2026-T08/pull/126), hãy tạo cấu hình v10 theo hướng dẫn trên để giữ các dòng hàng chạm mép tiêu đề bảng. Chưa triển khai dịch vụ công khai.
 
 ## Kết quả V1
 
