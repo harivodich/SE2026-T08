@@ -114,4 +114,4 @@ Hai kết quả trên đi từ đăng ký, đăng nhập, tải ảnh đến nh�
 
 Mẫu kiểm thử hóa đơn tổng hợp D22 `invoice-f01-b0000-clean` đi qua cùng luồng trong 44,7 giây. V9 làm mất dòng hàng khi khung chữ chạm cạnh dưới tiêu đề. V10 giữ đủ năm ô trên cùng dòng và 12 trường hoặc ô có vùng nguồn. Số lượng 0,5, đơn giá 11.000 đồng và thành tiền 5.500 đồng khớp với nhãn gốc. Số hóa đơn còn thừa một chữ số và tiền thuế để trống vì OCR đọc số 0 thành chữ O.
 
-Bản Windows dùng H2. [Đợt R6](reviews/v10-final-r6-report.md) đã kiểm PostgreSQL, trình duyệt, sao lưu và khôi phục trên cấu hình GPU. Bản CPU Q8_0 chưa được chấm trên một bộ độc lập tương đương.
+Bản Windows dùng H2. [R9](reviews/cpu-v10-5-quantity.md#kết-quả-r9-ngày-15122026) đã chấm CPU Q8_0 v10.5.3. Bản v10.5.4 đã chạy hai ảnh thật và bốn bảng DEV. [R10](reviews/v10-final-r10-report.md) kiểm tra riêng bản GPU với PostgreSQL, trình duyệt, sao lưu và khôi phục.
