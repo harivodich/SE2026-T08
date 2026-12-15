@@ -129,9 +129,10 @@ def test_source_block_shared_between_parser_rows_cannot_be_recovered(monkeypatch
     from dataclasses import replace
     import vietdoc.ml.qwen_evidence as evidence
     original = evidence.table_layout
-    def reused(source, is_scalar, *, invoice=False):
+    def reused(source, is_scalar, *, invoice=False, confirm_fringe=None):
         assert not invoice  # Receipt processing must keep the original header boundary.
-        layout = original(source, is_scalar, invoice=invoice)
+        assert confirm_fringe is None  # No model items can confirm a row at the boundary.
+        layout = original(source, is_scalar, invoice=invoice, confirm_fringe=confirm_fringe)
         return replace(layout, rows=[layout.rows[0], layout.rows[0]])
     monkeypatch.setattr(evidence, 'table_layout', reused)
     assert run(dict(payload(), items=[]), source_rows(row())).payload['items'] == []

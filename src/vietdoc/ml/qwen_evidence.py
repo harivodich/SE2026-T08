@@ -102,10 +102,16 @@ def verify(payload, page, prepared, *, document_type=None):
     layout_failed = False
     layout = None
     stacked = False
+
+    def confirms_first_row(observed):
+        return sum(all(item.get(k) is not None and _equal(k, item[k], raw)
+                       for k, raw in observed.items()) for item in payload["items"]) == 1
+
     try:
         mapped = replace(source, blocks=tuple(replace(b, text=HEADER_ALIASES.get(norm(b.text), b.text)) for b in source.blocks))
         layout = receipt_layout or table_layout(mapped, lambda text: _table_scalar(text) or
-                              norm(text.partition(":")[0]) in SCALAR_ALIASES, invoice=document_type == 'invoice')
+                              norm(text.partition(":")[0]) in SCALAR_ALIASES, invoice=document_type == 'invoice',
+                              confirm_fringe=confirms_first_row if matcher and payload.get("items") else None)
         if document_type == 'receipt' and not layout.located:
             from vietdoc.ml.qwen_receipt_evidence import stacked_receipt_layout
             stacked_layout = stacked_receipt_layout(mapped, _role)
