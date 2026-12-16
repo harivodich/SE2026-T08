@@ -113,7 +113,7 @@ Bộ V1 lưu cấu hình chuẩn hóa v5. Với mã hiện tại, chạy một l
 "$VD/venv/bin/python" -m scripts.prepare_qwen_release "$KIT" "$VD/develop"
 ```
 
-Đối chiếu mã SHA-256 của `manifest.json` vừa tạo với trường `release_manifest_sha256` trong [hồ sơ R6](../docs/reviews/v1-acceptance/index.json). [Báo cáo v10](../docs/reviews/v10-final-r6-report.md) ghi rõ môi trường GPU và các bước kiểm tra PostgreSQL.
+Đối chiếu mã SHA-256 của `manifest.json` vừa tạo với trường `release_manifest_sha256` trong [hồ sơ R10](../docs/reviews/v1-acceptance/index.json). [Kết quả v10](../docs/reviews/v10-final-r10-report.md) ghi rõ môi trường GPU và các bước kiểm tra PostgreSQL.
 
 Extra `train` cung cấp loader Transformers/PEFT cho adapter; không chạy training. Không cài extra `data` vào env này vì pins Pillow/jsonschema khác nhau. Khi XGrammar cần biên dịch, headers Python phải khớp interpreter; không thay grammar decoder bằng greedy để bỏ lỗi.
 

@@ -82,6 +82,22 @@ def test_square_quad_orientation_never_rotates_a_normal_upright_glyph():
     assert not crops.ambiguous_text_axis(rectangle(20,20,12,13,45), None)
 
 
+@pytest.mark.parametrize("angle", [0, 3, -4])
+def test_isolated_vertical_glyph_in_horizontal_row_keeps_page_orientation(angle):
+    peers = [rectangle(x, 40, 96, 20, angle) for x in (50, 170, 300)]
+    glyph = rectangle(10, 40, 14, 22, angle)
+    assert crops.upright_row_cells([glyph, *peers]) == {0}
+
+
+def test_no_rotation_for_vertical_words_sparse_or_disagreeing_rows():
+    glyph = rectangle(10, 40, 14, 22)
+    peers = [rectangle(x, 40, 96, 20) for x in (50, 170, 300)]
+    assert not crops.upright_row_cells([glyph, *peers[:2]])
+    assert not crops.upright_row_cells([rectangle(10, 40, 10, 60), *peers])
+    assert not crops.upright_row_cells([rectangle(10, 90, 14, 22), *peers])
+    assert not crops.upright_row_cells([glyph, *peers[:2], rectangle(300, 40, 96, 20, 30)])
+
+
 def test_envelope_is_minimal_original_pixel_bounds_and_refuses_other_centers():
     polygon = rectangle(30,20,12,13,45)
     box = crops.recognition_envelope(polygon, [], 100, 100, max_pixels=10000)
@@ -94,6 +110,8 @@ def test_envelope_is_minimal_original_pixel_bounds_and_refuses_other_centers():
 @pytest.mark.parametrize("version,name", [
     (10, "canonical-neural-numeric-corroborated.v6"),
     (12, "canonical-neural-numeric-cpu.v1"),
+    (14, "canonical-neural-auto-cpu.v1"),
+    (15, "canonical-neural-auto-upright-cpu.v1"),
 ])
 def test_new_numeric_profile_uses_existing_pinned_weights_only(tmp_path, version, name):
     import hashlib,json
@@ -111,7 +129,7 @@ def test_new_numeric_profile_uses_existing_pinned_weights_only(tmp_path, version
 @pytest.mark.parametrize('mode', ['axis', 'conflict', 'unresolved'])
 @pytest.mark.parametrize('shift', [(0,0), (10,20)])
 @pytest.mark.parametrize('profile', ['canonical-neural-numeric-corroborated.v6', 'canonical-neural-senocr-prose.v7',
-                                    'canonical-neural-numeric-cpu.v1'])
+                                    'canonical-neural-numeric-cpu.v1', 'canonical-neural-auto-cpu.v1'])
 def test_predictor_uses_actual_pixel_footprint_and_never_replaces_abstention_with_tesseract(mode,shift,profile):
     import time
     from vietdoc.contracts.ocr import ImageInfo,PreparedPage

@@ -13,7 +13,7 @@ from urllib.request import ProxyHandler, build_opener
 import webbrowser
 
 URL = "http://127.0.0.1:8913"
-RELEASE = "local-qwen3-lora-cpu.v10"
+RELEASE = "local-qwen3-lora-cpu.v10.5.4"
 REQUIRED = {"vietdoc.jar", "vietdoc.gguf", "jre/bin/java.exe", "llama/llama-server.exe",
             "python/python.exe", "scripts/offline_qwen_server.py", f"models/{RELEASE}/manifest.json"}
 
@@ -41,19 +41,38 @@ def start(stack, work, name, command, env, url, expected):
     stack.callback(child.wait, timeout=15)
     stack.callback(child.terminate)
     client = build_opener(ProxyHandler({}))
-    # Loading the CPU OCR libraries can take over a minute on a cold Windows boot.
-    for _ in range(360 if name == "ocr" else 180):
-        if child.poll() is not None:
+    # Cold DLL/model loading is outside the 180 s per-document compute budget.
+    deadline = time.monotonic() + (480 if name == "ocr" else 180)
+    while child.poll() is None:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
             break
         try:
-            with client.open(url, timeout=2) as response:
+            with client.open(url, timeout=min(2, remaining)) as response:
                 if json.load(response).get("status") == expected:
                     print(name, "ready", child.pid, flush=True)
                     return child
         except OSError:
             pass
-        time.sleep(0.5)
+        time.sleep(max(0, min(0.5, deadline - time.monotonic())))
     raise RuntimeError(f"{name} not ready, see {log.name}")
+
+
+def model_command(root):
+    # llama.cpp keeps a separate RAM cache for idle slots even with prompt reuse off.
+    return [root / "llama/llama-server.exe", "--offline", "-m", root / "vietdoc.gguf",
+            "--host", "127.0.0.1", "--port", "8915", "-c", "11264", "-np", "1",
+            "-t", "6", "-ngl", "0", "--no-webui", "--no-context-shift",
+            "--no-cache-prompt", "--cache-ram", "0", "--log-disable"]
+
+
+def check_ports():
+    for port in (8913, 8914, 8915):
+        with socket.socket() as sock:
+            try:
+                sock.bind(("127.0.0.1", port))
+            except OSError:
+                raise SystemExit(f"Khong the mo cong {port}. Kiem tra phien VietDoc hoac luot cham dang chay.") from None
 
 
 def main():
@@ -62,11 +81,10 @@ def main():
     parser.add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
     root = args.bundle.resolve()
+    check_ports()
     print("Dang kiem tra VietDoc va mo hinh tren may...", flush=True)
     pins = verify_bundle(root)
-    for port in (8913, 8914, 8915):
-        with socket.socket() as sock:
-            sock.bind(("127.0.0.1", port))
+    check_ports()
     work = root / "runtime"
     (work / "attempts").mkdir(parents=True, exist_ok=True)
     tmp = work / "temp"
@@ -78,15 +96,15 @@ def main():
     env.update(TEMP=str(tmp), TMP=str(tmp), TMPDIR=str(tmp))
     compute_key, model_key = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
     with ExitStack() as stack:
-        model = start(stack, work, "qwen", [root / "llama/llama-server.exe", "--offline",
-            "-m", root / "vietdoc.gguf", "--host", "127.0.0.1", "--port", "8915",
-            "-c", "11264", "-np", "1", "-t", "6", "-ngl", "0", "--no-webui",
-            "--no-context-shift", "--no-cache-prompt", "--log-disable"],
+        model = start(stack, work, "qwen", model_command(root),
             dict(env, LLAMA_API_KEY=model_key), "http://127.0.0.1:8915/health", "ok")
         worker = start(stack, work, "ocr", [root / "python/python.exe", "-B", root / "scripts/offline_qwen_server.py"],
             dict(env, PYTHONPATH=os.pathsep.join(map(str, [root / "libs", root / "extras", root / "torchlibs", root / "src"])),
                  PYTHONUTF8="1", PYTHONNOUSERSITE="1", HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1",
-                 PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK="true", OMP_NUM_THREADS="4",
+                 # VietOCR decodes small line crops serially. Keep BLAS pools
+                 # independent of the detector's four threads and llama.cpp.
+                 PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK="true", OMP_NUM_THREADS="1",
+                 MKL_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1",
                  VIETDOC_MODELS_DIR=str(root / "models"), VIETDOC_ATTEMPTS_DIR=str(work / "attempts"),
                  VIETDOC_CONTRACTS_DIR=str(root / "specs/contracts"), VIETDOC_PIPELINE_MANIFEST_ID=RELEASE,
                  VIETDOC_SERVICE_TOKEN=compute_key, LLAMA_API_KEY=model_key,

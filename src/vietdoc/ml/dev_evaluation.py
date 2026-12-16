@@ -382,7 +382,8 @@ def infer_method(
                         from vietdoc.ml.qwen_evidence import verify
 
                         payload, _, field_metadata, issues, _ = verify(
-                            json.loads(raw), page, prepared, document_type=kind)
+                            json.loads(raw), page, prepared, document_type=kind,
+                            projection=strict.provenance.get("ocr", {}).get("projection"))
                         detail['serving_issues'] = issues
                     canonical_sha = provenance.get('canonical_sha256')
                     if not isinstance(canonical_sha, str) or not re.fullmatch('[0-9a-f]{64}', canonical_sha):

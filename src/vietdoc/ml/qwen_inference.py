@@ -61,6 +61,10 @@ class QwenInference:
             generated = self.loader.generate(page,prepared,provenance,document_type,deadline=deadline)
         except MLFailure as error:
             return InferenceResult(error=error.code,stage=error.stage)
+        return self.validate_generation(generated, document_type, selected)
+
+    def validate_generation(self, generated, document_type, selected):
+        """Apply the same raw and normalized checks before selecting a retry."""
         raw = generated.raw
         metadata = dict(raw_output=raw,input_tokens=generated.input_tokens,
             output_tokens=generated.output_tokens,finish_reason=generated.finish_reason,

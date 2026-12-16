@@ -127,5 +127,6 @@ class QwenComputeExtractor:
         # quantities. Strict original-byte/schema checks have succeeded above.
         from vietdoc.ml.qwen_evidence import verify
         payload, raw, metadata, issues, states = verify(
-            json.loads(result.raw_output), page, prepared, document_type=request['document_type'])
+            json.loads(result.raw_output), page, prepared, document_type=request['document_type'],
+            projection=result.provenance.get("ocr", {}).get("projection"))
         return BaselineResult(payload, {"model_provenance": result.provenance, **raw}, metadata, issues, states)

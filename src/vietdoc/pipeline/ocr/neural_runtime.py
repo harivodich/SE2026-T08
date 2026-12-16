@@ -207,17 +207,28 @@ class NeuralLineRecognizer:
             self.model, self.vocab, self.api = model.eval(), vocab, api
             resources.pop_all()
 
-    def recognize(self, image: Image.Image, *, deadline: float) -> str:
+    def recognize(self, image: Image.Image, *, deadline: float,
+                  page_cache: dict[tuple[tuple[int, int], bytes], str] | None = None) -> str:
         import torch
         if time.monotonic() >= deadline:
             raise TimeoutError('Neural OCR deadline expired')
+        key = None
         with prepare_neural_crop(image, contrast=self.contrast, preserve_marks=self.preserve_marks) as crop:
+            # Match the exact model input, including its shape. At most 3 MiB of RGB per page.
+            if page_cache is not None and crop.width * crop.height <= 8192:
+                key = (crop.size, crop.tobytes())
+                if time.monotonic() >= deadline:
+                    raise TimeoutError('Neural OCR deadline expired')
+                if key in page_cache:
+                    return page_cache[key]
             tensor = self.api.process_input(crop, 32, 32, 512).to(self.device)
             with torch.inference_mode():
                 sequences, _ = self.api.translate(tensor, self.model, max_seq_length=128)
             text = self.vocab.decode(sequences[0].tolist()).strip()
         if time.monotonic() >= deadline:
             raise TimeoutError('Neural OCR deadline expired')
+        if key is not None and page_cache is not None and text and len(page_cache) < 128:
+            page_cache[key] = text
         return text
 
     def close(self):

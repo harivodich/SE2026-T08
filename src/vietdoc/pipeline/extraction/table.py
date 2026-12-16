@@ -148,32 +148,56 @@ def _ordered_rows(headers: list[Header], cells: list[Block]) -> list[dict]:
     return rows
 
 
-def _invoice_fringe(headers, blocks, bottom, is_scalar):
+def _invoice_fringe(headers, blocks, bottom, is_scalar, *, confirm=None):
     """Accept a detection edge only when an entire five-column row corroborates it."""
-    if len(headers) != 5 or any(len(h.parts) != 1 for h in headers):
+    if len(headers) != 5:
         return set()
-    anchors = [h.first for h in headers]
-    if any(not horizontally_separate(a, b) for i, a in enumerate(anchors) for b in anchors[i+1:]):
+    if confirm is None and any(len(h.parts) != 1 for h in headers):
+        return set()
+    anchors = [b for h in headers for _, b in h.parts]
+    if any(not horizontally_separate(a, b) for i, h in enumerate(headers)
+           for other in headers[i+1:] for _, a in h.parts for _, b in other.parts):
         return set()
     height = min(b.height for b in anchors)
     near = [b for b in blocks if b.quad is not None and b.y > bottom
             and min(p[1] for p in b.quad) < bottom + height]
-    if len(near) != 5 or any(is_scalar(b.text) or norm(b.text) in HEADERS
-                            or bottom - min(p[1] for p in b.quad) > .15 * min(height, b.height)
-                            for b in near):
+    if confirm is not None:
+        # A tall second row may start within one header height. Only use
+        # the first visual band, without discarding competitors in that band.
+        touching = [b for b in near if min(y for _, y in b.quad) < bottom]
+        if not touching:
+            return set()
+        first = min(touching, key=lambda b: b.y)
+        near = [b for b in blocks if b.quad is not None and b.y > bottom
+                and same_visual_row(first, b)]
+        if any(b not in near for b in touching):
+            return set()
+    if len(near) != 5 or any(is_scalar(b.text) or norm(b.text) in HEADERS for b in near):
         return set()
     if any(not same_visual_row(a, b) or not horizontally_separate(a, b)
            for i, a in enumerate(near) for b in near[i+1:]):
         return set()
+    observed = {}
     for header, cell in zip(sorted(headers, key=lambda h: h.first.x), sorted(near, key=lambda b: b.x)):
-        if horizontally_separate(header.first, cell):
+        if any(horizontally_separate(part, cell) for _, part in header.parts):
+            return set()
+        # A taller heading in another column should not determine this
+        # cell's overlap. Retain the legacy boundary without model evidence.
+        lowest = max((b for _, b in header.parts), key=lambda b: max(y for _, y in b.quad))
+        edge = max(y for _, y in lowest.quad) if confirm is not None else bottom
+        limit = lowest.height if confirm is not None else height
+        if edge - min(y for _, y in cell.quad) > .15 * min(limit, cell.height):
             return set()
         if header.role in ("quantity", "unit_price", "line_total") and not NUMBER.fullmatch(cell.text.strip()):
             return set()
+        observed[header.role] = cell.text
+    if confirm is not None and not confirm(observed):
+        return set()
     return {b.block_id for b in near}
 
 
-def table_layout(page: Page, is_scalar: Callable[[str], bool], *, invoice=False) -> TableLayout:
+def table_layout(page: Page, is_scalar: Callable[[str], bool], *, invoice=False,
+                 confirm_fringe: Callable[[dict[str, str]], bool] | None = None) -> TableLayout:
     blocks = page.blocks
     candidates = [(i, block) for i, block in enumerate(blocks) if norm(block.text) in HEADERS]
     bands: list[list[tuple[int, Block]]] = []
@@ -207,18 +231,25 @@ def table_layout(page: Page, is_scalar: Callable[[str], bool], *, invoice=False)
         header_blocks = [b for h in headers for _, b in h.parts]
         header_left = min(b.x for b in header_blocks) if all(b.quad is not None for b in header_blocks) else None
         header_right = max(p[0] for b in header_blocks for p in b.quad) if header_left is not None else None
+        right_panel = [b for b in blocks if header_right is not None and b.quad is not None
+                       and b.x > header_right and b.text.partition(':')[2].strip() and is_scalar(b.text)]
+        anchored = any(same_visual_row(b, h) for b in right_panel for h in header_blocks)
         body = list(blocks[end:])
         if all(b.quad is not None for b in header_blocks):
             # Physical header bounds outrank OCR reading order for every layout.
             bottom = max(p[1] for b in header_blocks for p in b.quad)
             fringe = _invoice_fringe(headers, blocks, bottom, is_scalar) if invoice else set()
+            if not fringe and confirm_fringe is not None:
+                # Only exclude known label:value blocks in a header-anchored sidebar.
+                candidates = blocks
+                if anchored and any(len(h.parts) > 1 for h in headers):
+                    panel_ids = {b.block_id for b in right_panel}
+                    candidates = [b for b in blocks if b.block_id not in panel_ids]
+                fringe = _invoice_fringe(headers, candidates, bottom, is_scalar, confirm=confirm_fringe)
             body = [b for i, b in enumerate(blocks) if
                     (b.quad is not None and min(p[1] for p in b.quad) >= bottom)
                     or b.block_id in fringe
                     or (b.quad is None and i >= end)]
-        right_panel = [b for b in blocks if header_right is not None and b.quad is not None
-                       and b.x > header_right and b.text.partition(':')[2].strip() and is_scalar(b.text)]
-        anchored = any(same_visual_row(b, h) for b in right_panel for h in header_blocks)
         first_cell = min((b for b in body if header_left is not None and b.quad is not None
                           and header_left <= b.x <= header_right and not is_scalar(b.text)),
                          key=lambda b: b.y, default=None)

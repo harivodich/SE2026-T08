@@ -3,7 +3,7 @@
   "status": "accepted",
   "final_status": "completed",
   "candidate_id": "local-qwen3-lora-v10",
-  "source_sha": "09a1aa9e0ee80e1fc31c43c3afe0260dd3576920",
+  "source_sha": "3ce585c76f853dc4d1b0df6ea8b9fbd9211e254d",
   "source_files": {
     ".dockerignore": "b954dd68aee3fb952205dbfbd9305b1f794195d3e6c22a773c349fe0531b1cc6",
     ".github/workflows/ci.yml": "e666261842541bc2f7afb409c1b31e3ac00ad57ce1d61fd8b324e311947e8900",
@@ -156,16 +156,17 @@
     "src/vietdoc/infrastructure/storage/__init__.py": "5f9e5f2bf1d2998e2659f9da848d5e2855e965ebd94fe571cb2dad6abe198697",
     "src/vietdoc/jobs/__init__.py": "7c27c9b8be84380b6fab4e48923edd9ed1f68242b505809990766e8998d4d411",
     "src/vietdoc/ml/__init__.py": "5cd90922ea7d848a730fe2737bfb33bd68fb813f31adacc829c4d41457d18c67",
-    "src/vietdoc/ml/compute_extractor.py": "12bde17f978bb97fb8e135312f94c6673281efda9c86ac879de9283e19336459",
+    "src/vietdoc/ml/compute_extractor.py": "bbaffaa3018088349f36d2da89fd6f09d634f14667166f31e944a857a17af69b",
     "src/vietdoc/ml/configs/qwen-g0.yaml": "8fa504ac30a9a5d487cd9d112f0e8ee5246860ff1b4decbe26320583472ecaa2",
-    "src/vietdoc/ml/dev_evaluation.py": "1da0a244257f0635449716b7683766382a51b53187b6406cd1750906d6960135",
+    "src/vietdoc/ml/dev_evaluation.py": "aa47aadc636d8d2fcb7f3166ae7209281c68d0f7d9cff4b6530af9794a2cd0f1",
     "src/vietdoc/ml/model_loading.py": "9863cf81a71df201fb78a6a0d8f740c7af9b1ee28d2b39849e3fdc0b79a80533",
     "src/vietdoc/ml/model_provision.py": "1ed74d68ca899fa6a5e2e00c0d08ad56ac928b9c514878bf8882237af6316668",
     "src/vietdoc/ml/ocr_adapter.py": "83d7a3324b396a4599bb69808873232a4a82d896b5b44811a8eaf99c1b691549",
     "src/vietdoc/ml/ocr_handoff.py": "ef2700b5352d93125e371c58499895c242d1bea89b2a4d9001a028f9f54e7146",
     "src/vietdoc/ml/qwen_config.py": "f2df8a172c69348fd6adfb0557b86c12996fc693b39da674e7fd2ee12201b131",
-    "src/vietdoc/ml/qwen_evidence.py": "346940874304a240050f3ffe6edeb0fdb037b6f4718be8300126ec50dbfbf60b",
-    "src/vietdoc/ml/qwen_inference.py": "d30f5e96ef68518a21fb5fd508b13e698edd5a4f3214052809a5dc27133d3bf4",
+    "src/vietdoc/ml/qwen_dense_table.py": "5652294b1700170b469b93514c53018793cd1d3a727794acc981f35baa2ee36b",
+    "src/vietdoc/ml/qwen_evidence.py": "55c05d781540dd005a8c53156caef0fbce30e71d63cf4a4c968222a37f6f5f3e",
+    "src/vietdoc/ml/qwen_inference.py": "69cce8ac59e114b88c45f9787d07ceaef5a394ee28dce5aa6227732157d759e7",
     "src/vietdoc/ml/qwen_receipt_evidence.py": "c527e3106c1271f41c1712ec527d19aeb42d2ccd27d00a62c168933a08b14b81",
     "src/vietdoc/ml/qwen_receipt_layout.py": "cb5a776b7cd406602dce82d7f9a62a113075dc167e6ed9eea855107733bdab2b",
     "src/vietdoc/ml/qwen_smoke.py": "018a74813d97a3b9f995e8e078d4a72a7c432152a4ce6ce6f96ed3cf21f0d280",
@@ -175,7 +176,7 @@
     "src/vietdoc/ml/training_g0.py": "3f8cdeee69c36917e3cd99166f4e0a84d6b58d61da9a3b626708bf16f4d572be",
     "src/vietdoc/pipeline/__init__.py": "956f7d3ef5ef42cdad469f24a0077f23281c54d24f142b93ff76c3208e4905fa",
     "src/vietdoc/pipeline/attempt_artifacts.py": "233a3dec73ca3c9d538f6324d1077aae0e277c301c96329b446733e60f0c06ba",
-    "src/vietdoc/pipeline/composition.py": "1642280bbca0117a3f7b97872b210588395587b757a9dfe1f8f7b3aaea37cc66",
+    "src/vietdoc/pipeline/composition.py": "5c0a3e82883b29f2d2aa547e21e881313b1e62ac27c12bb581c785afeea4353b",
     "src/vietdoc/pipeline/evidence.py": "dde7083f8540c5e9c649a98a2a106d1a7cb72912aa2fb47b9281048427fd5603",
     "src/vietdoc/pipeline/extraction/__init__.py": "375d0bd146c648e8a5785a86ab3b77c4fa1cfb8c3931363c0258559d3bd9d107",
     "src/vietdoc/pipeline/extraction/baseline.py": "84a191f13f09e7e70fa6581d86f2e573fceca5c1c9034283466f0d56effb8887",
@@ -184,7 +185,7 @@
     "src/vietdoc/pipeline/extraction/ocr_input.py": "3a970ef0191401fa24da831802c8845b9b0c0279b26f4b73f4cf2aa3c3d04271",
     "src/vietdoc/pipeline/extraction/output_parser.py": "a32bf2d938530f9a0887fcf098267276e18d7ae765afd1067a15bc3947d2a199",
     "src/vietdoc/pipeline/extraction/predictions.py": "6a63a3a6c4415e423384a0f7d6d49748340e8fccb410ed162f18d86971815192",
-    "src/vietdoc/pipeline/extraction/table.py": "7c16e552036db60b4ea44baf56abaf43b1f74b730693afaf650fb9e52c31f05f",
+    "src/vietdoc/pipeline/extraction/table.py": "40af11597b68db4ce42b0603945293962a1b3bbd5bc0e044e97667309223d683",
     "src/vietdoc/pipeline/geometry.py": "209ff53487f60a05525132bc4868e71c18c4c6ef6643e224281f964d93caaf4a",
     "src/vietdoc/pipeline/normalization.py": "57f79a65555e516d4624ed466c7310b251684ed801420c835bdfec569f426323",
     "src/vietdoc/pipeline/ocr/__init__.py": "ae0021cedf15d0b9b3358e941536ab065aef2967e52a607d78dc629f6870db8f",
@@ -194,9 +195,9 @@
     "src/vietdoc/pipeline/ocr/diagnose.py": "53de277759969264b7a3ec68392ef4e27ce3990654d95fd0c838250602edd4d1",
     "src/vietdoc/pipeline/ocr/handoff.py": "dad00f3c6de28c8685731d305a50087095072bd7d1855b9ded0340902f0f7efb",
     "src/vietdoc/pipeline/ocr/http_replay.py": "25fdb30d2997703be9e1660e41b5c17cb9647889c4c9f41967583e76ef7fdd08",
-    "src/vietdoc/pipeline/ocr/neural_crop.py": "b2b4b572427716899bf2ada83d8c53964f45acda49b761b459f2914fcb2f1dfc",
-    "src/vietdoc/pipeline/ocr/neural_runtime.py": "0c0ea32ccd12530a1d6c5fcb60cc2a1d8db2368bcd6c4e336f4a87d51d94dc54",
-    "src/vietdoc/pipeline/ocr/paddle_adapter.py": "b0d57d7b1a60928c57e2e47d4a735cc26f7a681e8158b8ee44cea556cb8ab4f6",
+    "src/vietdoc/pipeline/ocr/neural_crop.py": "1b353d0dc47747fffbd4014f6a5d9c3f5c8adf0ea3b2b83326c883f295691d08",
+    "src/vietdoc/pipeline/ocr/neural_runtime.py": "a71577d0e8de8de7195baf0f5f85f671f34707bb6034080eccd3dc5106818f7e",
+    "src/vietdoc/pipeline/ocr/paddle_adapter.py": "fd21ad5bb40ae82a5c2011c5994b65df152aa82e48ad64f2d26c4ec74262b36f",
     "src/vietdoc/pipeline/ocr/preview.py": "c135b19102b59df907cad0e46d8eed1189120ea117781f7216f85fc38e9f2e04",
     "src/vietdoc/pipeline/ocr/profile_compare.py": "9c7e84bfa466a2da288ffb7b44f6b6e2b491c42401011625b6a5de43a137c7f3",
     "src/vietdoc/pipeline/ocr/release_bundle.py": "7133473dda019114611563af2c4ca3239d29d3f4780a95b92b8e566655238afe",
@@ -220,48 +221,48 @@
   },
   "reports": {
     "quality": {
-      "path": "r6/quality.json",
-      "sha256": "9a7bc1e49d4b9161182a1ac643c3e59ca6eb7c942c8a1540268973496aa12c72"
+      "path": "r10/quality.json",
+      "sha256": "252b9a7059e7c3ac7bcabf8ac19d3a37e93584f1a2418a2073acf4a60b85382f"
     },
     "raw_schema": {
-      "path": "r6/raw_schema.json",
-      "sha256": "90e0eac097a906825c9c520afd3a167789cd30c1c6a134e5e82e3fc76c0a1aec"
+      "path": "r10/raw_schema.json",
+      "sha256": "1b81250f6666f48899f246d0290a42b0a736f2fb17937cf119524694f7a91b5a"
     },
     "policy": {
-      "path": "r6/policy.json",
+      "path": "r10/policy.json",
       "sha256": "7c4d2deadd6970d291e56951dad71bcf0d8c213a7988ab0355524e018296021b"
     },
     "final_protocol": {
-      "path": "r6/final_protocol.json",
-      "sha256": "1b8f7559e822956d5ddd113fb6ee79c563875e9ee3effce8fadefac3e2ef52c8"
+      "path": "r10/final_protocol.json",
+      "sha256": "0e6d8fc56a08b3ce16744a3a83dfda9a334c852da6e19b9505a8a3d3349d19e4"
     },
     "final_controls": {
-      "path": "r6/final_controls.json",
-      "sha256": "a1db3ce3d58670281a8fbe137244c98deda738211e3c0a05b19a8d4bdbe81110"
+      "path": "r10/final_controls.json",
+      "sha256": "ba4f6e3aaef95fb929cb854b2d94b198a399791472c8962d8f9ed2b2e780c2ee"
     },
     "final_scores": {
-      "path": "r6/final_scores.json",
-      "sha256": "e25fda72a3f142179c108d845c7bf5f27b14630dd9c9cf2314b70049eba421cc"
+      "path": "r10/final_scores.json",
+      "sha256": "f61f647f0b7dc597d6babf23a34b8238054df0889ba0567edb66fef20a536d1f"
     },
     "custody": {
-      "path": "r6/custody.json",
-      "sha256": "6c29dda6477e8264a3f3c73db971cec0c9666b6536baf414a48c8bddaf870cf1"
+      "path": "r10/custody.json",
+      "sha256": "f657e74d5fc6d12216596cef88fa50d9f82b526029796d431ca1f9dc2b499e35"
     },
     "final_manifest": {
-      "path": "r6/final_manifest.json",
-      "sha256": "309b6f8bec194053ba2ca1eb661e30739bd468dfb10d06351cde39c561afa6f8"
+      "path": "r10/final_manifest.json",
+      "sha256": "102f5b49e285f10b0721a5d19f280d901acde0ea4fa1c632ad4670eb9b212265"
     },
     "source_inventory": {
-      "path": "r6/source_inventory.json",
-      "sha256": "e1fbad5d5653469aac15d55825b56e87a1cf35eb26a6703c42965f1e967712f5"
+      "path": "r10/source_inventory.json",
+      "sha256": "58ab78105b2afc9a28e3dc915ccaa1ba758c0d83f0d5aa6dbaef6b38d99eecf4"
     },
     "ocr_identity": {
-      "path": "r6/ocr_identity.json",
+      "path": "r10/ocr_identity.json",
       "sha256": "eda21ced8967bd6ed86b8016d0218bf4f0f89b2d5f266ef43e68c0897129a3d8"
     },
     "candidate_e2e": {
-      "path": "r6/candidate_e2e.json",
-      "sha256": "a8de2032e11b8cfadd65ec7da802240f4e0d9303d6e95255ef8b4c28e629016d"
+      "path": "r10/candidate_e2e.json",
+      "sha256": "f4909a07d118fd0743796ca949f3db0c8adc3bac97e69a454a63b7b2cfd558f2"
     }
   },
   "checks": [
@@ -328,8 +329,8 @@
   ],
   "acceptance_scope": "Automated frozen numeric/source/native qualification. No fabricated human signature; owner review/merge/main release remain separate. Every original failure preserved.",
   "private_evidence": {
-    "quality_report_sha256": "d9977d35b06bf6280cf3c317e4d15c10b116f55c66a8fef85bd00a72607db0d7",
-    "predictions_sha256": "1529b832fa8f511d328f4956249245a69327564e1e4533e4fe794242c6cfc9cc",
-    "diagnostics_sha256": "97d6fab7bbc1013ece79258966c6519bff522b985171585c2c315b8cb132e78f"
+    "quality_report_sha256": "ef5fa23dedb3e9c2b28bebd6fb5688e391fe69c0fee200f924687aa501d239c6",
+    "predictions_sha256": "8708485d9dc09f32e79eedd11423acfeeff52095d4ce09aa4cc479622720c68e",
+    "diagnostics_sha256": "f8510cbec8c76c4f90a7bb65a283791dbc9cfbbc8e1859080f05ddd641e40831"
   }
 }
