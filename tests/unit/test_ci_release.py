@@ -132,6 +132,44 @@ def test_release_fingerprint_tracks_native_provisioner_and_build_context(tmp_pat
     assert acceptance.fingerprint(tmp_path)['scripts/provision_vietocr_runtime.py'] != first['scripts/provision_vietocr_runtime.py']
 
 
+class ReviewUiReleaseTest(unittest.TestCase):
+    def setUp(self):
+        base = acceptance.ROOT / 'docs/reviews/v1-acceptance'
+        self.packet = acceptance.read(base / 'index.json')
+        self.cert = acceptance.read(base / 'review-ui-20261224.json')
+        self.current = dict(self.packet['source_files'])
+        self.current['backend/src/main/resources/static/app.js'] = application.sha(
+            acceptance.ROOT / 'backend/src/main/resources/static/app.js')
+        self.current['scripts/ci/acceptance.py'] = application.sha(Path(acceptance.__file__))
+
+    def verify(self):
+        return acceptance.review_jar(self.packet, self.current, self.cert)
+
+    def test_bound_ui_replay(self):
+        self.assertEqual(self.verify(), self.cert['replay']['jar_sha256'])
+        self.assertNotEqual(self.verify(), self.packet['jar_sha256'])
+
+    def test_no_other_inventory_change_can_reuse_replay(self):
+        for name in ('backend/src/main/resources/static/app.js', 'scripts/ci/acceptance.py',
+                     'src/vietdoc/pipeline/service.py', 'extra.py', '.github/workflows/ci.yml'):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                acceptance.review_jar(self.packet, {**self.current, name: '0'*64}, self.cert)
+        del self.current['backend/pom.xml']
+        with self.assertRaises(ValueError):
+            self.verify()
+
+    def test_changed_or_incomplete_replay_fails(self):
+        for key in ('source_files', 'browser', 'cpu_bundle', 'process_restart', 'cases',
+                    'backup_restore', 'jar_sha256', 'database', 'release_manifest_sha256'):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                evidence = copy.deepcopy(self.cert)
+                del evidence['replay'][key]
+                acceptance.review_jar(self.packet, self.current, evidence)
+        self.cert['validator_sha256'] = '0'*64
+        with self.assertRaises(ValueError):
+            self.verify()
+
+
 class NativeCommandTest(unittest.TestCase):
     def test_browser_handoff_binds_session_and_removes_private_credentials(self):
         from unittest.mock import patch

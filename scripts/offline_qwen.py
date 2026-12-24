@@ -75,6 +75,67 @@ def check_ports():
                 raise SystemExit(f"Khong the mo cong {port}. Kiem tra phien VietDoc hoac luot cham dang chay.") from None
 
 
+# A local control belongs to this launcher only. No browser shutdown endpoint.
+STOP_CONFIRMED = 42
+STOP_WINDOW = r"""
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+[Windows.Forms.Application]::EnableVisualStyles()
+$form = New-Object Windows.Forms.Form
+$form.Text = 'VietDoc | Điều khiển'
+$form.StartPosition = 'CenterScreen'
+$form.FormBorderStyle = 'FixedDialog'
+$form.MaximizeBox = $false
+$form.ClientSize = New-Object Drawing.Size(372, 134)
+$form.Font = New-Object Drawing.Font('Segoe UI', 10)
+$label = New-Object Windows.Forms.Label
+$label.SetBounds(15,12,344,48)
+$label.Text = "VietDoc đang chạy trên máy này.`nHãy lưu bản sửa trước khi dừng."
+$open = New-Object Windows.Forms.Button
+$open.Text = 'Mở VietDoc'
+$open.SetBounds(16,77,158,38)
+$open.Add_Click({ Start-Process 'http://127.0.0.1:8913/' })
+$stop = New-Object Windows.Forms.Button
+$stop.Text = 'Dừng VietDoc'
+$stop.SetBounds(188,77,168,38)
+$stop.BackColor = [Drawing.Color]::FromArgb(15,112,91)
+$stop.ForeColor = [Drawing.Color]::White
+$stop.Add_Click({ $form.Close() })
+$form.Controls.AddRange(@($label,$open,$stop))
+$form.Add_FormClosing({
+    param($sender,$eventArgs)
+    $choice = [Windows.Forms.MessageBox]::Show($form,
+        'Dừng ứng dụng, OCR và Qwen? Tác vụ đang chạy sẽ bị ngắt. Dữ liệu đã lưu vẫn được giữ.',
+        'Dừng VietDoc', 'YesNo', 'Question', 'Button2')
+    if ($choice -ne 'Yes') { $eventArgs.Cancel = $true } else { $form.Tag = 'stop' }
+})
+[Windows.Forms.Application]::Run($form)
+if ($form.Tag -eq 'stop') { exit 42 }
+"""
+
+
+def start_stop_window(stack, *, headless):
+    if headless or os.name != "nt":
+        return None
+    exe = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    try:
+        control = subprocess.Popen(
+            [str(exe), "-NoProfile", "-STA", "-Command", STOP_WINDOW],
+            stdin=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+    except OSError:
+        print("Khong mo duoc cua so dieu khien. Nhan Ctrl+C de dung.", flush=True)
+        return None
+    stack.callback(control.wait, timeout=10)
+    stack.callback(control.terminate)
+    return control
+
+
+def stop_requested(exit_code):
+    return exit_code == STOP_CONFIRMED
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bundle", type=Path)
@@ -119,8 +180,16 @@ def main():
         print("VietDoc CPU ready", URL, flush=True)
         if not args.no_browser:
             webbrowser.open(URL)
+        control = start_stop_window(stack, headless=args.no_browser)
         while all(p.poll() is None for p in (java, worker, model)):
-            time.sleep(1)
+            code = control.poll() if control is not None else None
+            if stop_requested(code):
+                print("Dang dung VietDoc...", flush=True)
+                return
+            if code is not None:
+                print("Khong mo duoc cua so dieu khien. Nhan Ctrl+C de dung.", flush=True)
+                control = None
+            time.sleep(0.5)
         raise RuntimeError("A service stopped unexpectedly")
 
 

@@ -34,8 +34,8 @@ Bộ **Qwen-CPU** đã chuẩn bị sẵn chạy Java, H2, OCR và Qwen3-1.7B tr
 1. Mở `Mo-VietDoc.cmd` trong thư mục **Qwen-CPU-v10.5.4**. Chờ dòng `VietDoc CPU ready` và giữ cửa sổ mở.
 2. Vào [127.0.0.1:8913](http://127.0.0.1:8913/). Đăng ký tài khoản cục bộ ở lần đầu, sau đó đăng nhập.
 3. Chọn **Hóa đơn bán lẻ**, tải [ảnh mẫu thật](samples/receipt-real-00000002.jpg) đã lưu trên máy và chờ xử lý.
-4. Chọn ô tổng tiền để xem vùng tương ứng trên ảnh. Kiểm tra từng dòng hàng, tên quán và các cảnh báo trước khi duyệt và xuất JSON.
-5. Dùng **Ctrl+C** trong cửa sổ khởi động để dừng. Giữ thư mục `runtime` để lần sau có thể mở lại dữ liệu.
+4. Chọn ô tổng tiền để xem vùng tương ứng trên ảnh. Kiểm tra tên quán, các khoản tiền và từng dòng hàng. Tích **Tôi đã đối chiếu…**, chọn **Duyệt bản này** rồi **Xuất JSON**. Nếu chưa thấy tệp, chọn **Tải lại JSON**.
+5. Chọn **Dừng VietDoc** trong cửa sổ **VietDoc | Điều khiển** và xác nhận, hoặc nhấn **Ctrl+C** trong cửa sổ khởi động. Giữ thư mục `runtime` để lần sau có thể mở lại dữ liệu.
 
 **Trước khi trình bày**, hãy lưu ảnh mẫu trên laptop và thử toàn bộ luồng khi đã ngắt Wi-Fi. Chỉ mở một phiên VietDoc. Dòng “Dịch vụ AI · xử lý trực tuyến” cho biết Java gọi dịch vụ qua HTTP. Trong bộ này, Java, OCR và Qwen đều chạy trên cùng laptop qua `127.0.0.1`.
 
