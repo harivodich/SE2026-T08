@@ -1407,3 +1407,72 @@ test("an older autosave response cannot carry confirmation onto its new revision
   assert.equal(view.reviewed.checked, false);
   assert.equal(view.approve.disabled, true);
 });
+
+test("active job polling updates progress text in place and still redraws on completion", async () => {
+  let current = doc("A", 1);
+  current.job = { id: "job-12345", state: "QUEUED", stage: "WAITING", attempts: 0 };
+  let polled = { ...current.job, state: "RUNNING", stage: "OCR", attempts: 1 };
+  const app = await harness({
+    document: async () => current, request: async () => polled,
+    listDocuments: async () => ({ items: [current] }),
+  });
+  await app.openDocument("A");
+  assert.match(app.root.innerHTML, /data-job-label>Đang chờ xử lý</);
+  const label = app.controls["[data-job-label]"] = { textContent: "Đang chờ xử lý" };
+  const detail = app.controls["[data-job-detail]"] = { textContent: "" };
+  const view = reviewFixture(app);
+  await app.pollJob();
+  assert.equal(view.writes, 0, "replacing the root restarts the progress animation");
+  assert.equal(label.textContent, "Đang xử lý chứng từ");
+  assert.equal(detail.textContent, "Mã tác vụ job-1234 · Giai đoạn: OCR · Lần thử 1");
+  assert.equal(app.state.document.job.state, "RUNNING");
+  polled = { ...polled, state: "SUCCEEDED" };
+  current = { ...doc("A", 1), job: polled };
+  await app.pollJob();
+  assert.ok(view.writes > 0);
+  assert.doesNotMatch(app.root.innerHTML, /class="job-progress"/);
+});
+
+test("list refresh redraws job status without restarting the same job's animations", async () => {
+  const withJob = job => ({ ...doc("A", 1), job });
+  const job = { id: "job-12345", state: "QUEUED", stage: "WAITING", attempts: 0 };
+  let listed = withJob(job);
+  const app = await harness({
+    document: async () => withJob(job), listDocuments: async () => ({ items: [listed] }),
+  });
+  await app.openDocument("A");
+  const view = reviewFixture(app);
+  // Like the browser: each root replacement cancels the old animations and starts new ones at 0.
+  let animations = [], drawn = -1;
+  Object.defineProperty(app.controls, ".job-progress", { get() {
+    if (drawn !== view.writes) {
+      for (const old of animations) old.currentTime = null;
+      animations = ["spin", "progress"].map(animationName => ({ animationName, currentTime: 0 }));
+      drawn = view.writes;
+    }
+    const jobId = /data-job-id="([^"]+)"/.exec(app.root.innerHTML)?.[1];
+    return jobId ? { dataset: { jobId }, getAnimations: () => animations } : null;
+  } });
+  const times = () => {
+    assert.ok(app.controls[".job-progress"], "the active job is shown");
+    return animations.map(animation => animation.currentTime);
+  };
+  times();
+  animations[0].currentTime = 300;
+  animations[1].currentTime = 900;
+
+  listed = withJob({ ...job, state: "RUNNING", stage: "OCR", attempts: 1 });
+  await app.refreshDocuments();
+  assert.equal(view.writes, 1, "the list still redraws");
+  assert.match(app.root.innerHTML, /data-job-label>Đang xử lý chứng từ</);
+  assert.match(app.root.innerHTML, /Giai đoạn: OCR · Lần thử 1/);
+  assert.deepEqual(times(), [300, 900]);
+
+  listed = withJob({ ...job, id: "job-67890" });
+  await app.refreshDocuments();
+  assert.deepEqual(times(), [0, 0], "a different job starts its own animation");
+
+  listed = withJob({ ...job, id: "job-67890", state: "SUCCEEDED" });
+  await app.refreshDocuments();
+  assert.doesNotMatch(app.root.innerHTML, /class="job-progress"/);
+});

@@ -520,7 +520,7 @@ async function pollJob() {
       await refreshDocuments();
       return;
     }
-    render({ passive: true });
+    if (!syncJobProgress(updatedJob)) render({ passive: true });
   } catch (error) { if (currentView(session, navigation, id)) apiFailure(error, { passive: true }); }
 }
 
@@ -764,7 +764,13 @@ function render({ passive = false } = {}) {
     root.innerHTML = renderLogin();
     return;
   }
+  // Replacing the DOM restarts CSS animations, so the same job resumes where it was.
+  const running = passive ? jobAnimations() : [];
   root.innerHTML = renderShell();
+  if (running.length) for (const { animation, key } of jobAnimations()) {
+    const time = running.find((old) => old.key === key)?.time;
+    if (time != null) animation.currentTime = time;
+  }
   if (scrollTop !== undefined) {
     const scroll = root.querySelector(".review-scroll");
     if (scroll) scroll.scrollTop = scrollTop;
@@ -1123,9 +1129,35 @@ root.addEventListener("toggle", (event) => {
   if (event.target === root.querySelector("[data-library]")) state.libraryOpen = event.target.open;
 }, true);
 
-function renderJobProgress(job) {
+function jobProgressText(job) {
   const labels = { QUEUED: "Đang chờ xử lý", RUNNING: "Đang xử lý chứng từ", RETRYING: "Đang thử xử lý lại" };
-  return `<div class="job-progress" role="status" aria-live="polite"><strong><span class="spinner" aria-hidden="true"></span> ${escapeHtml(labels[job.state] || "Đang xử lý")}</strong><p>Mã tác vụ ${escapeHtml(job.id.slice(0, 8))} · Giai đoạn: ${escapeHtml(job.stage || "WAITING")} · Lần thử ${escapeHtml(job.attempts)}</p><div class="progress-track" aria-hidden="true"><span></span></div></div>`;
+  return {
+    label: labels[job.state] || "Đang xử lý",
+    detail: `Mã tác vụ ${job.id.slice(0, 8)} · Giai đoạn: ${job.stage || "WAITING"} · Lần thử ${job.attempts ?? ""}`,
+  };
+}
+
+function renderJobProgress(job) {
+  const { label, detail } = jobProgressText(job);
+  return `<div class="job-progress" data-job-id="${escapeHtml(job.id)}" role="status" aria-live="polite"><strong><span class="spinner" aria-hidden="true"></span> <span data-job-label>${escapeHtml(label)}</span></strong><p data-job-detail>${escapeHtml(detail)}</p><div class="progress-track" aria-hidden="true"><span></span></div></div>`;
+}
+
+function jobAnimations() {
+  const panel = root.querySelector(".job-progress");
+  return (panel?.getAnimations?.({ subtree: true }) ?? []).map((animation) => ({
+    animation, key: `${panel.dataset.jobId}/${animation.animationName}`, time: animation.currentTime,
+  }));
+}
+
+function syncJobProgress(job) {
+  const label = root.querySelector("[data-job-label]");
+  const detail = root.querySelector("[data-job-detail]");
+  if (!label || !detail) return false;
+  const text = jobProgressText(job);
+  // Unchanged text is left alone so the live region stays quiet.
+  if (label.textContent !== text.label) label.textContent = text.label;
+  if (detail.textContent !== text.detail) detail.textContent = text.detail;
+  return true;
 }
 
 function renderCandidates(runs) {
