@@ -203,7 +203,6 @@ test("source selection highlights only the focused field without reviewing or sa
   assert.deepEqual(app.controls.sourcePolygons.map(p => p.attributes.visibility), ["visible", "hidden"]);
   assert.match(app.controls['[data-source-status]'].textContent, /Tổng tiền/);
   assert.equal(app.state.changedPaths.size, 0);
-  assert.equal(app.state.acknowledged.size, 0);
   assert.equal(app.state.reviewed, false);
   assert.equal(JSON.stringify(app.state.payload), before);
   assert.equal(app.root.innerHTML, html, "choosing evidence must not redraw the editor");
@@ -263,7 +262,7 @@ test("a focused field rebinds evidence to the saved revision without replacing t
   assert.equal(app.document.activeElement, input);
 });
 
-test("source overlay rejects degenerate geometry and keeps warning source buttons outside acknowledgment labels", async () => {
+test("source overlay rejects degenerate geometry without rendering a separate warning checklist", async () => {
   const current = doc("geometry", 1);
   current.head.field_metadata = [{ path: "/total_amount", source_regions: [
     { page: 0, quad: [[.1, .1], [.1, .1], [.1, .1], [.1, .1]] },
@@ -272,8 +271,7 @@ test("source overlay rejects degenerate geometry and keeps warning source button
   const app = await harness({ document: async () => current, listDocuments: async () => ({ items: [current] }) });
   await app.openDocument(current.id);
   assert.doesNotMatch(app.root.innerHTML, /<polygon/);
-  assert.match(app.root.innerHTML, /<\/label><button[^>]*data-warning-source="\/total_amount"/);
-  assert.match(app.root.innerHTML, /aria-label="Xem vùng nguồn: Tổng tiền"/);
+  assert.doesNotMatch(app.root.innerHTML, /data-ack=|data-warning-source|Điểm cần đối chiếu/);
 });
 
 test("invoice source selection uses invoice labels and ignores receipt-only fields", async () => {
@@ -559,7 +557,7 @@ test("editor inputs are locked while save is pending", async () => {
   assert.match(app.root.innerHTML, /data-scalar="total_amount"[^>]*disabled/);
   assert.match(app.root.innerHTML, /data-reason[^>]*disabled/);
   assert.match(app.root.innerHTML, /data-reviewed[^>]*disabled/);
-  assert.match(app.root.innerHTML, /data-ack="warn-1"[^>]*disabled/);
+  assert.doesNotMatch(app.root.innerHTML, /data-ack=/);
   pending.resolve(doc("A", 2, "200"));
   await saving;
   assert.equal(app.state.payload.total_amount, "200");
@@ -1285,4 +1283,127 @@ test("wheel line units match pixel units and a different image resets zoom", asy
   app.setImageZoom(1);
   app.handleImageWheel(wheel(stage, {deltaY: -16})); assert.equal(frame.style.width, width);
   await app.openDocument("B"); assert.equal(app.controls["[data-image-zoom]"].textContent, "100%");
+});
+
+function warningDoc(version, warnings = 6, extra = []) {
+  const current = doc("A", version);
+  current.head.issues = [...Array.from({ length: warnings }, (_, i) => ({
+    id: `v${version}-w${i + 1}`, severity: "warning", code: "CHECK", message: `Cảnh báo ${i + 1}`,
+  })), ...extra];
+  return current;
+}
+
+const warningIds = (version, count = 6) => Array.from({ length: count }, (_, i) => `v${version}-w${i + 1}`);
+
+function reviewFixture(app) {
+  const view = { writes: 0 };
+  let html = app.root.innerHTML;
+  Object.defineProperty(app.root, "innerHTML", {
+    get: () => html, set(value) { html = value; view.writes++; },
+  });
+  view.reviewed = app.controls["[data-reviewed]"] = {
+    checked: false, matches: s => s === "[data-reviewed]" || s === "input, textarea, select",
+  };
+  view.scroll = app.controls[".review-scroll"] = { scrollTop: 120 };
+  view.gates = app.controls["[data-review-gates]"] = { innerHTML: "" };
+  view.approve = app.controls['[data-action="approve"]'];
+  app.root.contains = element => element === view.reviewed;
+  view.toggle = (box, checked) => {
+    app.document.activeElement = box;
+    box.checked = checked;
+    return app.emit("change", box);
+  };
+  return view;
+}
+
+async function openWarnings(current, routes = {}) {
+  const app = await harness({
+    document: async () => current, listDocuments: async () => ({ items: [current] }), ...routes,
+  });
+  await app.openDocument("A");
+  return { app, view: reviewFixture(app) };
+}
+
+test("one review checkbox confirms warnings in place without the old checklist", async () => {
+  const { app, view } = await openWarnings(warningDoc(1, 15));
+  assert.doesNotMatch(app.root.innerHTML, /data-ack=|Điểm cần đối chiếu|Chọn ô trên|Cảnh báo 15/);
+  assert.equal(app.root.innerHTML.match(/data-reviewed/g).length, 1);
+  await view.toggle(view.reviewed, true);
+  assert.equal(view.approve.disabled, false);
+  await view.toggle(view.reviewed, false);
+  assert.equal(app.state.reviewed, false);
+  assert.equal(view.approve.disabled, true);
+  assert.equal(view.writes, 0);
+  assert.equal(view.scroll.scrollTop, 120);
+  assert.equal(app.document.activeElement, view.reviewed);
+});
+
+for (const [gate, setup] of [
+  ["a blocker", null],
+  ["an unsaved edit", app => app.state.changedPaths.add("/total_amount")],
+  ["a newer remote revision", app => { app.state.remoteDocument = warningDoc(2); }],
+  ["a running request", app => { app.state.busy = true; }],
+]) {
+  test(`the final review box cannot bypass ${gate}`, async () => {
+    let calls = 0;
+    const { app, view } = await openWarnings(
+      warningDoc(1, 2, setup ? [] : [{ id: "block", severity: "blocking", code: "BLOCK", message: "Chặn" }]),
+      { approve: async () => { calls++; return doc("A", 2); } });
+    setup?.(app);
+    await view.toggle(view.reviewed, true);
+    if (!setup) assert.match(app.root.innerHTML, /Chặn/);
+    assert.equal(view.approve.disabled, true);
+    await app.approve();
+    assert.equal(calls, 0);
+  });
+}
+
+test("approve requires explicit confirmation and sends exactly the current warnings", async () => {
+  const sent = [];
+  const { app, view } = await openWarnings(warningDoc(1), {
+    approve: async (_id, body) => { sent.push(body); return doc("A", 2); },
+  });
+
+  await app.approve();
+  assert.equal(sent.length, 0, "acknowledging warnings is not a confirmed review");
+  await view.toggle(view.reviewed, true);
+  assert.equal(sent.length, 0, "confirming must not approve by itself");
+  await app.approve();
+  assert.equal(sent.length, 1);
+  assert.deepEqual(Array.from(sent[0].acknowledged_issue_ids), warningIds(1));
+  assert.equal(sent[0].confirmed_review, true);
+  assert.equal(sent[0].revision_id, "A-r1");
+  assert.equal(app.state.reviewed, false);
+});
+
+test("autosave under a focused checkbox drops stale confirmation", async () => {
+  const { app, view } = await openWarnings(warningDoc(1), { save: async () => warningDoc(2, 3) });
+  app.updateBoundValue({ dataset: { scalar: "total_amount" }, value: "200" });
+  await view.toggle(view.reviewed, true);
+  assert.equal(view.approve.disabled, true, "an unsaved edit still blocks approval");
+  await app.advance(700);
+  assert.equal(app.state.editorBase.version, 2);
+  assert.equal(app.state.reviewed, false);
+  assert.equal(view.reviewed.checked, false);
+  assert.equal(view.approve.disabled, true);
+  await view.toggle(view.reviewed, true);
+  assert.equal(app.state.document.head.issues.length, 3);
+  assert.equal(view.approve.disabled, false);
+  assert.equal(view.writes, 0);
+});
+
+test("an older autosave response cannot carry confirmation onto its new revision", async () => {
+  const first = deferred();
+  const { app, view } = await openWarnings(warningDoc(1), { save: () => first.promise });
+  app.updateBoundValue({ dataset: { scalar: "total_amount" }, value: "200" });
+  await app.advance(700);
+  await view.toggle(view.reviewed, true);
+  app.updateBoundValue({ dataset: { scalar: "total_amount" }, value: "300" });
+  first.resolve(warningDoc(2));
+  await new Promise(setImmediate);
+  assert.equal(app.state.document.head.id, "A-r2");
+  assert.equal(app.state.payload.total_amount, "300");
+  assert.equal(app.state.reviewed, false);
+  assert.equal(view.reviewed.checked, false);
+  assert.equal(view.approve.disabled, true);
 });
