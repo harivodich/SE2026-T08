@@ -27,6 +27,7 @@ const state = {
   rowIds: [],
   changedPaths: new Set(),
   changedItemFields: new Map(),
+  download: null,
   reviewed: false,
   reviewReason: "Đã đối chiếu với ảnh nguồn",
   exportRevisionId: "",
@@ -260,6 +261,7 @@ function clearSession() {
   navigationAbort?.abort();
   state.user = null;
   state.documents = [];
+  state.download = null;
   state.document = null;
   state.editorBase = null;
   state.remoteDocument = null;
@@ -451,6 +453,7 @@ async function openDocument(id, { force = false, transferFrom = null } = {}) {
     setEditorDocument(document);
     state.reviewReason = "Đã đối chiếu với ảnh nguồn";
     state.exportRevisionId = "";
+    state.download = null;
     state.message = null;
     state.revisions = revisions.items || [];
     state.runs = runs.items || [];
@@ -652,21 +655,24 @@ async function approve() {
 }
 
 async function exportRevision() {
-  const document = state.document;
-  if (!document || !state.exportRevisionId || state.busy) return;
-  const session = sessionGeneration, navigation = navigationGeneration, id = document.id;
+  const selectedDocument = state.document;
+  if (!selectedDocument || !state.exportRevisionId || state.busy) return;
+  const session = sessionGeneration, navigation = navigationGeneration, id = selectedDocument.id;
   const selected = state.revisions.find((revision) => revision.id === state.exportRevisionId);
   if (!selected?.approved_at) return message("Chỉ revision đã duyệt mới được xuất.", "error");
   const owner = beginBusy("export");
   try {
-    const artifact = await api().createExport(document.id, selected.id);
-    const blob = await api().downloadExport(artifact.id);
-    if (!currentView(session, navigation, id)) return;
-    const url = URL.createObjectURL(blob);
-    const anchor = documentElement("a", { href: url, download: `vietdoc-${selected.id}.json` });
-    anchor.click();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
-    state.message = { text: `Đã xuất JSON của revision ${selected.id}.`, kind: "success" };
+    const artifact = await api().createExport(id, selected.id);
+    if (!currentView(session, navigation, id) || state.exportRevisionId !== selected.id) return;
+    if (!artifact.id || artifact.revision_id !== selected.id || artifact.document_id !== id)
+      return message("Tệp xuất không khớp với bản đã chọn.", "error");
+    // Let Chrome handle the attachment. Keep a real link for a user-initiated retry.
+    const href = `/api/v1/exports/${encodeURIComponent(artifact.id)}/download`;
+    state.download = { documentId: id, revisionId: selected.id, href };
+    const anchor = documentElement("a", { href, download: "" });
+    document.body.append(anchor);
+    try { anchor.click(); } finally { anchor.remove(); }
+    state.message = { text: "Đã tạo tệp JSON. Nếu trình duyệt chưa tải, chọn “Tải lại JSON”.", kind: "success" };
   } catch (error) { if (currentView(session, navigation, id)) apiFailure(error); }
   finally { releaseBusy(owner); }
 }
@@ -1166,7 +1172,9 @@ function renderCandidates(runs) {
 
 function renderExport(document, approved, selectedId) {
   if (!approved.length) return `<div class="section-heading"><h3>Xuất dữ liệu</h3></div><div class="empty-state empty-state-compact">Chưa có bản nào được duyệt. Bản nháp không thể xuất.</div>`;
-  return `<div class="section-heading"><h3>Xuất JSON đã duyệt</h3></div><div class="upload-controls"><div class="field"><label for="export-revision">Bản đã duyệt</label><select id="export-revision" data-export-revision>${approved.map((revision) => `<option value="${escapeHtml(revision.id)}" ${selectedId === revision.id ? "selected" : ""}>${escapeHtml(revision.id.slice(0, 8))} · ${escapeHtml(formatDate(revision.approved_at))}</option>`).join("")}</select></div><button type="button" class="btn btn-primary" data-action="export" ${state.busy ? "disabled" : ""}>${state.busyAction === "export" ? '<span class="spinner" aria-hidden="true"></span> Đang xuất' : "Xuất JSON"}</button></div><p class="upload-note">Chỉ xuất đúng bản đã duyệt đang chọn; bản nháp không thể xuất.</p>`;
+  const retry = state.download?.documentId === document.id && state.download.revisionId === selectedId
+    ? `<a class="btn btn-secondary btn-small" data-download-retry href="${escapeHtml(state.download.href)}" download>Tải lại JSON</a>` : "";
+  return `<div class="section-heading"><h3>Xuất JSON đã duyệt</h3></div><div class="upload-controls"><div class="field"><label for="export-revision">Bản đã duyệt</label><select id="export-revision" data-export-revision ${state.busy ? "disabled" : ""}>${approved.map((revision) => `<option value="${escapeHtml(revision.id)}" ${selectedId === revision.id ? "selected" : ""}>${escapeHtml(revision.id.slice(0, 8))} · ${escapeHtml(formatDate(revision.approved_at))}</option>`).join("")}</select></div><button type="button" class="btn btn-primary" data-action="export" ${state.busy ? "disabled" : ""}>${state.busyAction === "export" ? '<span class="spinner" aria-hidden="true"></span> Đang xuất' : "Xuất JSON"}</button></div>${retry}<p class="upload-note">Chỉ xuất đúng bản đã duyệt đang chọn; bản nháp không thể xuất.</p>`;
 }
 
 function formatDate(value) {
@@ -1204,7 +1212,11 @@ root.addEventListener("change", (event) => {
     state.reviewed = target.checked;
     return syncApproveButton();
   }
-  if (target.matches("[data-export-revision]")) { state.exportRevisionId = target.value; }
+  if (target.matches("[data-export-revision]")) {
+    state.exportRevisionId = target.value;
+    state.download = null;
+    root.querySelector("[data-download-retry]")?.remove();
+  }
 });
 
 root.addEventListener("click", (event) => {

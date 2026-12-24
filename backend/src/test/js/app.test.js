@@ -7,7 +7,7 @@ import { ApiClient as ReviewApiClient } from "../../main/resources/static/api.js
 
 const source = readFileSync(new URL("../../main/resources/static/app.js", import.meta.url), "utf8")
   .replace(/import \{[\s\S]*?\} from "\.\/(?:api|domain)\.js";/g, "")
-  + "\nglobalThis.hooks = { state, openDocument, previewRevision, refreshDocuments, pollJob, rerun, saveReview, approve, adoptCandidate, uploadAndProcess, login, logout, apiFailure, updateBoundValue, render, register, showAuthForm, setImageZoom: typeof setImageZoom === 'function' ? setImageZoom : undefined, handleImageWheel: typeof handleImageWheel === 'function' ? handleImageWheel : undefined, sourceForField: typeof sourceForField === 'function' ? sourceForField : undefined, selectSource: typeof selectSource === 'function' ? selectSource : undefined, syncSourceSelection: typeof syncSourceSelection === 'function' ? syncSourceSelection : undefined };";
+  + "\nglobalThis.hooks = { state, openDocument, previewRevision, refreshDocuments, pollJob, rerun, saveReview, approve, exportRevision, adoptCandidate, uploadAndProcess, login, logout, apiFailure, updateBoundValue, render, register, showAuthForm, setImageZoom: typeof setImageZoom === 'function' ? setImageZoom : undefined, handleImageWheel: typeof handleImageWheel === 'function' ? handleImageWheel : undefined, sourceForField: typeof sourceForField === 'function' ? sourceForField : undefined, selectSource: typeof selectSource === 'function' ? selectSource : undefined, syncSourceSelection: typeof syncSourceSelection === 'function' ? syncSourceSelection : undefined };";
 
 class ApiError extends Error {
   constructor(status, code = "") { super("API error"); this.status = status; this.code = code; }
@@ -32,6 +32,7 @@ async function harness(routes = {}) {
     '[data-message]': { hidden: true, textContent: "", className: "notice" },
     '[data-source-status]': { textContent: "" },
     sourcePolygons: [],
+    downloads: [],
   };
   const root = {
     innerHTML: "",
@@ -47,6 +48,12 @@ async function harness(routes = {}) {
   const mode = { content: routes.mode ?? "demo" };
   const document = {
     activeElement: null,
+    body: { append(link) { link.connected = true; } },
+    createElement() {
+      return { setAttribute(key, value) { this[key] = value; },
+        click() { assert.equal(this.connected, true); controls.downloads.push(this.href); },
+        remove() { this.connected = false; } };
+    },
     querySelector(selector) { return selector === "#app" ? root : selector === 'meta[name="vietdoc-mode"]' ? mode : meta; },
     addEventListener() {},
   };
@@ -62,6 +69,7 @@ async function harness(routes = {}) {
     save(id, body) { return routes.reviewClient ? routes.reviewClient.save(id, body) : routes.save(id, body); }
     hasPendingSave(id, body) { return routes.reviewClient?.hasPendingSave(id, body) ?? false; }
     request(path) { return routes.request?.(path) ?? Promise.resolve({ state: "QUEUED" }); }
+    createExport(id, body) { return routes.createExport(id, body); }
     createJob(id) { return routes.createJob?.(id) ?? Promise.resolve({ id: "job", state: "QUEUED" }); }
     approve(id, body) { return routes.approve?.(id, body) ?? Promise.resolve(doc(id, 2)); }
     adoptRun(id, body) { return routes.adoptRun?.(id, body) ?? Promise.resolve(doc(id, 2)); }
@@ -1406,6 +1414,42 @@ test("an older autosave response cannot carry confirmation onto its new revision
   assert.equal(app.state.reviewed, false);
   assert.equal(view.reviewed.checked, false);
   assert.equal(view.approve.disabled, true);
+});
+
+test("each approved revision starts a native download and offers only its own retry link", async () => {
+  const revs = [1, 2].map(i => ({ ...doc("A", i).head, approved_at: "2026-10-24T00:00:00Z" }));
+  const app = await harness({
+    document: async id => doc(id, 2),
+    revisions: async id => ({ items: id === "A" ? revs : [] }),
+    createExport: async (id, rev) => ({ id: "file-" + rev, revision_id: rev, document_id: id }),
+  });
+  await app.openDocument("A");
+  for (const rev of revs) {
+    await app.emit("change", { value: rev.id, matches: s => s === "[data-export-revision]" });
+    await app.exportRevision();
+    app.render({ passive: true });
+    assert.equal(app.controls.downloads.at(-1), "/api/v1/exports/file-" + rev.id + "/download");
+    assert.match(app.root.innerHTML, /Tải lại JSON/);
+  }
+  assert.equal(app.controls.downloads.length, 2);
+  assert.doesNotMatch(app.root.innerHTML, /file-A-r1/);
+  await app.openDocument("B");
+  assert.doesNotMatch(app.root.innerHTML, /Tải lại JSON/);
+});
+
+test("an export for a different revision never starts a download", async () => {
+  const current = doc("A", 2);
+  current.head.approved_at = "2026-10-24T00:00:00Z";
+  const app = await harness({
+    document: async () => current,
+    revisions: async () => ({ items: [current.head] }),
+    createExport: async () => ({ id: "wrong", document_id: "A", revision_id: "A-r1" }),
+  });
+  await app.openDocument("A");
+  await app.exportRevision();
+  assert.equal(app.controls.downloads.length, 0);
+  assert.doesNotMatch(app.root.innerHTML, /Tải lại JSON/);
+  assert.equal(app.state.message.kind, "error");
 });
 
 test("active job polling updates progress text in place and still redraws on completion", async () => {
