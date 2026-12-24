@@ -253,3 +253,27 @@ không dùng CI source31 trước publication làm CI của một commit mới. 
 nhật báo cáo và fingerprint runtime còn nguyên, giữ lại model/native/Docker/DEV
 evidence đã kiểm thay vì chạy lại inference. Main-only jobs phải chạy trong
 release PR/main thực tế; hai job skip trên development PR không phải main PASS.
+
+## Phát hành giao diện sau PR #150
+
+Gói Java mới chỉ khác bản R10 ở `BOOT-INF/classes/static/app.js`. Để kiểm lại,
+mở hai JAR dưới dạng ZIP, từ chối tên trùng, đối chiếu tập tên rồi tính SHA-256
+từng mục sau giải nén. Giá trị `unchanged_entries_sha256` là SHA-256 của đối tượng
+JSON ánh xạ 308 tên còn lại sang mã băm, sắp khóa và dùng dấu phân cách
+`(',', ':')` của Python. CI ràng buộc cả tệp JAR bằng SHA-256.
+
+[Hồ sơ kiểm tra giao diện](reviews/v1-acceptance/review-ui-20261224.json)
+ghi nhận JAR do CI tạo cho `74d311f`, mã ứng dụng đã ghép ở `fa4c977`
+và bản chạy CPU v10.5.4 trên Windows. Bộ kiểm thử dùng PostgreSQL 16 riêng,
+hai mẫu tổng hợp trong `samples/` và Chrome. Bộ chạy cục bộ dùng
+`scripts/ci/native_e2e.py` với tiến trình OCR và Qwen Q8 của gói Windows
+trên cổng tạm. Ngoài luồng duyệt và xuất, bộ thử so tệp tải với SHA-256 của
+máy chủ, gửi lại yêu cầu sau khi khởi động lại Java và khôi phục cơ sở dữ liệu
+cùng kho tệp.
+
+`python -m scripts.ci.acceptance` kiểm riêng hồ sơ này và toàn bộ
+[hồ sơ R10](reviews/v1-acceptance/index.json). Kết quả chất lượng R10 vẫn
+thuộc về cấu hình GPU đã đo. Lượt CPU chỉ kiểm tích hợp ứng dụng.
+Bất kỳ thay đổi nào khác trong danh mục nguồn, gói Java, bộ chạy CPU hoặc
+hồ sơ kiểm thử đều cần xác minh lại. Khi đối chiếu trên Windows, dùng bản
+checkout sạch theo `.gitattributes` để giữ nguyên byte xuống dòng.
