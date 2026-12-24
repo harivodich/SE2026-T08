@@ -5,8 +5,8 @@
 1. Mở thư mục **Qwen-CPU-v10.5.4** trên ổ dữ liệu. Chạy `Mo-VietDoc.cmd` và giữ cửa sổ mở. Tệp này nằm cạnh `bundle.json` trong bộ đã chuẩn bị. Dữ liệu đăng nhập và chứng từ của mỗi bản nằm riêng trong thư mục `runtime` của bản đó.
 2. Chờ dòng `VietDoc CPU ready`, sau đó mở [127.0.0.1:8913](http://127.0.0.1:8913/). Nên khởi động trước buổi trình bày vài phút. Lần đầu nạp OCR trên Windows có thể mất hơn ba phút.
 3. Chọn [Đăng ký](usage.md#đăng-ký-tài-khoản), tạo tài khoản rồi đăng nhập. Tài khoản đã tạo được lưu trên máy này.
-4. Chọn **Hóa đơn bán lẻ**, tải [ảnh mẫu thật](../samples/receipt-real-00000002.jpg) và đợi xử lý. Mở từng ô để đối chiếu với ảnh. Kiểm tra dấu tiếng Việt, các khoản tiền và cảnh báo trước khi duyệt.
-5. Để dừng, nhấn **Ctrl+C** ở cửa sổ đã chạy lệnh. Dữ liệu H2, bản gốc, kết quả và nhật ký nằm trong `runtime`. Giữ riêng thư mục này, không gửi kèm khi chia sẻ bộ cài.
+4. Chọn **Hóa đơn bán lẻ**, tải [ảnh mẫu thật](../samples/receipt-real-00000002.jpg) và đợi xử lý. Mở từng ô để đối chiếu với ảnh. Kiểm tra dấu tiếng Việt, các khoản tiền và từng dòng hàng. Tích ô xác nhận chung, chọn **Duyệt bản này** rồi **Xuất JSON**. Nếu cần, bấm **Tải lại JSON**.
+5. Sau khi lưu xong, ở cửa sổ **VietDoc | Điều khiển**, chọn **Dừng VietDoc** và xác nhận. Đóng tab trình duyệt vẫn giữ dịch vụ chạy. Nếu không thấy cửa sổ điều khiển hoặc dùng chế độ `--no-browser`, nhấn **Ctrl+C** ở cửa sổ đã chạy lệnh. Dữ liệu H2, bản gốc, kết quả và nhật ký nằm trong `runtime`. Giữ riêng thư mục này, không gửi kèm khi chia sẻ bộ cài.
 
 Java phục vụ trình duyệt ở cổng 8913 và gọi Python ở 8914. Python dùng Paddle, Tesseract và VietOCR trên CPU rồi gửi mã token đến llama.cpp ở 8915. Cả ba chỉ lắng nghe trên `127.0.0.1`. Dòng “xử lý trực tuyến” trên giao diện cho biết Java gọi một dịch vụ HTTP. Trong bộ này, dịch vụ đó chạy cùng máy. Không cần mở SSH, Docker, Vercel hay Maven.
 
@@ -89,7 +89,7 @@ Chỉ chạy một phiên trên cổng 8913–8915. Nếu đang chạy bản cũ
 - **Nhận dạng.** VietDoc chọn bộ đọc theo [độ sáng nền trang](../src/vietdoc/pipeline/ocr/SPEC.md). Trang có nền trắng chiếm đa số dùng bộ đọc của bản GPU trên CPU. Ảnh có nền tối hơn dùng thêm Transformer để đối chiếu số. Cả hai dùng cùng mô hình Qwen Q8_0.
 - **Bảng dài.** Khi có ít nhất sáu dòng đủ năm ô, mỗi ô có nguồn OCR riêng, VietDoc loại các khối chữ đã xác minh khỏi phần gửi Qwen. Bước đối chiếu cuối vẫn dùng trang gốc và đánh dấu các ô khôi phục từ OCR. Cần kiểm tra dòng đầu sát tiêu đề, kể cả khi tổng tiền khớp.
 
-Khi trình bày, mở từng ảnh trong thư mục `samples` của bộ chạy và chờ kết quả trước khi tải ảnh tiếp theo. Ảnh quán ăn có hai dòng, ảnh nhà sách có bốn dòng. Kiểm tra các cảnh báo trước khi duyệt. [Số đo trên hai ảnh và 16 mẫu phát triển](reviews/cpu-v10-3-dev.md) bao gồm một lần xử lý sát giới hạn 180 giây.
+Khi trình bày, mở từng ảnh trong thư mục `samples` của bộ chạy và chờ kết quả trước khi tải ảnh tiếp theo. Ảnh quán ăn có hai dòng, ảnh nhà sách có bốn dòng. Đối chiếu các trường và dòng hàng trước khi duyệt. [Số đo trên hai ảnh và 16 mẫu phát triển](reviews/cpu-v10-3-dev.md) bao gồm một lần xử lý sát giới hạn 180 giây.
 
 ## Bản CPU v10.1 ngày 14/12/2026
 
