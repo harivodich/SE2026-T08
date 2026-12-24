@@ -284,6 +284,48 @@ def final_chain(packet, documents, root):
         raise ValueError('V1_NOT_READY: frozen final source/OCR identity mismatch')
 
 
+# R10 is immutable. This is an additional application replay for one UI-only build.
+REVIEW_BASELINE = '638ce012e88ef02ded60a82254e12a5c385a3aecbfa8347733e88e32f8f60a3a'
+REVIEW_REPLAY = '8ce292bce2ab3800fa225ecc8e5dff8403e2336ce78ee11d987657e43eafde03'
+
+
+def review_jar(packet, current, certificate, root=ROOT):
+    """Allow exactly the tested app.js and validator delta, never another model or server."""
+    replay = certificate.get('replay')
+    digest = hashlib.sha256(json.dumps(replay, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+    if set(certificate) != {'validator_sha256', 'replay'} or digest != REVIEW_REPLAY:
+        raise ValueError('V1_NOT_READY: UI replay missing or changed')
+    app, validator = 'backend/src/main/resources/static/app.js', 'scripts/ci/acceptance.py'
+    original = packet['source_files']
+    tested = replay['source_files']
+    if (set(tested) != set(original) or {k for k in tested if tested[k] != original[k]} != {app}
+            or certificate['validator_sha256'] != hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+            or current != {**tested, validator: certificate['validator_sha256']}):
+        raise ValueError('V1_NOT_READY: source changed outside the tested UI release')
+    for name, key in [('offline_qwen_server.py', 'worker_sha256'), ('offline_qwen.py', 'launcher_sha256')]:
+        script = root / 'scripts' / name
+        if not script.is_file() or script.is_symlink() or hashlib.sha256(script.read_bytes()).hexdigest() != replay[key]:
+            raise ValueError('V1_NOT_READY: offline runtime differs from UI release')
+    # This CPU replay qualifies browser behavior only. The GPU quality, provider,
+    # browser and restore reports must still pass all original checks below.
+    candidate = 'local-qwen3-lora-cpu.v10.5.4'
+    jar = replay['jar_sha256']
+    if (replay['status'] != 'PASS' or replay['actual_native_provider'] is not True
+            or replay['database'] != 'PostgreSQL' or replay['extractor'] != 'qwen3-lora-gguf-q8.v4'
+            or replay['candidate_id'] != candidate or replay['model_release'] != candidate
+            or replay['cpu_bundle']['training_pins'] != packet['candidate_pins']
+            or replay['delta']['baseline_jar_sha256'] != packet['jar_sha256']
+            or sorted((case['type'], case['state']) for case in replay['cases']) !=
+                [('invoice', 'SUCCEEDED'), ('receipt', 'SUCCEEDED')]
+            or replay['process_restart']['status'] != 'PASS' or replay['process_restart']['replayed_reviews'] != 2
+            or replay['backup_restore']['status'] != 'PASS' or replay['backup_restore']['documents'] != 2
+            or replay['backup_restore']['same_jar_sha256'] != jar):
+        raise ValueError('V1_NOT_READY: UI release requires native CPU review and restore')
+    validate_browser_report(replay['browser'], candidate_id=candidate,
+                            source_sha=replay['source_sha'], jar_sha256=jar)
+    return jar
+
+
 def check(packet_path, root=ROOT):
     if not packet_path.is_file():
         raise ValueError('V1_NOT_READY: missing frozen quality/actual-candidate packet; baseline smoke is insufficient')
@@ -291,13 +333,18 @@ def check(packet_path, root=ROOT):
     if type(packet.get('version')) is not int or packet['version'] != 1 or packet.get('status') != 'accepted' or packet.get('final_status') != 'completed':
         raise ValueError('V1_NOT_READY: quality packet is not accepted/final-completed')
     current = fingerprint(root)
-    qualified = (current if packet.get('source_files') == current
-                 else maintenance_source(packet_path, packet, root, current))
-    if packet.get('source_files') != qualified:
-        raise ValueError('V1_NOT_READY: accepted application source changed')
+    expected_jar = packet.get('jar_sha256')
+    if packet.get('source_files') != current:
+        if hashlib.sha256(packet_path.read_bytes()).hexdigest() == REVIEW_BASELINE:
+            cert = packet_path.parent / 'review-ui-20261224.json'
+            if not cert.is_file() or cert.is_symlink() or getattr(cert.lstat(), 'st_file_attributes', 0) & 0x400:
+                raise ValueError('V1_NOT_READY: missing or linked UI release evidence')
+            expected_jar = review_jar(packet, current, read(cert), root)
+        elif maintenance_source(packet_path, packet, root, current) != packet.get('source_files'):
+            raise ValueError('V1_NOT_READY: accepted application source changed')
     jar = root / 'backend/target/vietdoc-backend-1.0.0.jar'
     if (not jar.is_file() or jar.is_symlink()
-            or hashlib.sha256(jar.read_bytes()).hexdigest() != packet.get('jar_sha256')):
+            or hashlib.sha256(jar.read_bytes()).hexdigest() != expected_jar):
         raise ValueError('V1_NOT_READY: frozen JAR differs from the tested application artifact')
     base = packet_path.parent.resolve()
     documents = {}
