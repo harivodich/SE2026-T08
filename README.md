@@ -96,19 +96,19 @@ Gói V1 gốc dùng bộ chuẩn hóa v5. Khi dùng mã trên `main` từ [PR #1
 
 ## Kết quả V1
 
-Bản **v10 chạy GPU đạt 10/10 ngưỡng** trên bộ R6. Nhóm dùng 200 chứng từ gốc tổng hợp thuộc bốn bố cục mới, mỗi chứng từ có bốn biến thể. Bản Windows dùng CPU và Q8_0 có [kết quả riêng trên hai ảnh thật](docs/offline-windows.md).
+Bản **v10 chạy GPU đạt 10/10 ngưỡng** trên bộ R10 sau khi hợp nhất PR #127. Nhóm dùng 200 chứng từ gốc tổng hợp thuộc bốn bố cục mới, mỗi chứng từ có bốn biến thể. Bản Windows dùng CPU và Q8_0 có [kết quả riêng trên hai ảnh thật](docs/offline-windows.md).
 
 | Chỉ số | Receipt | Invoice |
 |---|---:|---:|
 | JSON gốc đúng schema | 100,00% | 100,00% |
 | Trường đơn có nhãn hiện diện | 100,00% | 100,00% |
 | Tổng tiền có nhãn hiện diện | 100,00% | 100,00% |
-| Ô đúng trong các dòng ghép được | 98,81% | 98,91% |
-| Dòng đúng đủ năm ô | 88,88% | 90,76% |
+| Ô đúng trong các dòng ghép được | 98,89% | 98,77% |
+| Dòng đúng đủ năm ô | 90,22% | 90,98% |
 
-Trong mỗi loại, 260 ảnh có tổng tiền đọc được và cả 260 đều khớp. 140 ảnh còn lại bị che hoặc cắt mất giá trị này. Khi đối chiếu ảnh thật, hãy kiểm tra cả những dòng hàng bị bỏ sót và dấu tiếng Việt trước khi duyệt.
+Trong 800 ảnh, 560 ảnh có tổng tiền hiện rõ và cả 560 đều khớp. 240 ảnh còn lại bị che hoặc cắt mất giá trị này. Khi tính cả ô thuộc các dòng bị bỏ sót, tỷ lệ đúng là 93,87% với phiếu bán lẻ và 95,15% với hóa đơn. Khi đối chiếu ảnh thật, hãy kiểm tra số dòng hàng và dấu tiếng Việt trước khi duyệt.
 
-[Báo cáo R6 và mẫu số](docs/reviews/v10-final-r6-report.md) · [Hồ sơ nghiệm thu R6](docs/reviews/v1-acceptance/index.json) · [Bản V1 ban đầu trên R5](docs/reviews/v1-final-r5-report.md)
+[Kết quả và mẫu số R10](docs/reviews/v10-final-r10-report.md) · [Hồ sơ nghiệm thu hiện tại](docs/reviews/v1-acceptance/index.json) · [Mốc R6](docs/reviews/v10-final-r6-report.md) · [Mốc R5](docs/reviews/v1-final-r5-report.md)
 
 ## Bên trong VietDoc
 
