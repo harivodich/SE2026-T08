@@ -87,12 +87,12 @@ demo vẫn dùng fixture, chỉ runtime `http` có compute/model sẵn sàng m�
 
 1. **Tải chứng từ:** chọn đúng receipt/invoice và một file PNG/JPEG/PDF một trang. Giới hạn upload 20 MB, ảnh 20 triệu pixel; file lỗi hoặc PDF nhiều trang bị từ chối.
 2. **Chờ xử lý:** theo dõi job chờ/chạy/thành công hoặc lỗi. Model thật còn cần render/OCR/extraction; không có cam kết hoàn tất trong 5 giây. Xem mã lỗi trước khi thử lại.
-3. **Đối chiếu:** chọn một ô dữ liệu để tô vùng nguồn tương ứng trên ảnh bên phải; có thể bấm **Xem vùng nguồn** ở cảnh báo để tới ô đó. Không có geometry đã xác minh thì ứng dụng báo rõ, không vẽ tọa độ thay thế. Bấm xem nguồn không tự xác nhận đã đọc cảnh báo. Khung nguồn chỉ cho biết văn bản OCR được lấy ở đâu, không chứng minh chữ/dấu đã đọc đúng. Thiếu/mơ hồ giữ null và cảnh báo. Bảng bị cắt tiêu đề có thể giữ ô khớp OCR với cảnh báo vai trò cột do model suy luận; phải kiểm lại.
+3. **Đối chiếu:** chọn một ô để xem vùng nguồn trên ảnh bên phải. Nếu chưa xác minh được vị trí, ứng dụng sẽ báo rõ. Kiểm tra tên riêng, số tiền và vai trò từng cột, nhất là khi ảnh mất tiêu đề. Khung tô chỉ vị trí OCR đã đọc, không bảo đảm nội dung đúng.
 4. **Sửa và lưu:** chỉnh scalar/dòng hàng, nhập lý do khi cần; chờ báo tự lưu thành công trước khi chuyển tài liệu. Sửa tạo revision mới, không đổi prediction gốc. Tiền/số lượng lưu bằng decimal strings.
 5. **Xung đột:** nếu tài liệu đổi ở tab khác, tải lại bản hiện tại rồi áp dụng phần sửa cần giữ. HTTP 409 bảo vệ bản mới; bấm lặp không bỏ qua được.
 6. **Chạy lại:** rerun tạo candidate, giữ nguyên bản đang sửa. Chỉ nhận candidate sau khi đối chiếu; xem lịch sử revision ở chế độ chỉ đọc.
-7. **Duyệt:** bổ sung mọi trường bắt buộc, xác nhận đã review và đánh dấu cảnh báo đã đọc. Lỗi blocking chặn duyệt; xử lý model thành công không tự duyệt.
-8. **Xuất JSON:** xuất revision đã duyệt. Cùng revision/exporter version cho cùng bytes/checksum. Sửa tiếp tạo revision mới, cần duyệt lại để xuất bản mới. Đăng xuất khi xong.
+7. **Duyệt:** sửa các lỗi chặn và kiểm tra toàn bộ dữ liệu với ảnh. Tích **Tôi đã đối chiếu…** một lần để xác nhận cả các cảnh báo của bản đang xem, rồi bấm **Duyệt bản này**. Khi lưu thành bản mới phải xác nhận lại.
+8. **Xuất JSON:** xuất revision đã duyệt. Cùng revision/exporter version cho cùng bytes/checksum. Sửa tiếp tạo revision mới, cần duyệt lại để xuất bản mới. Nếu Chrome chưa lưu tệp, dùng **Tải lại JSON** ngay dưới nút xuất. Kiểm tra tệp trong danh sách tải xuống của trình duyệt trước khi đăng xuất.
 
 Trong workspace đối chiếu, nếu giá trị đang sửa chưa được lưu, chú thích vùng
 nguồn nói rõ vùng đó thuộc kết quả đã lưu. Hàng mới không mượn nguồn của hàng
