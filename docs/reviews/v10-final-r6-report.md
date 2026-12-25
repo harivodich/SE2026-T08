@@ -30,6 +30,6 @@ Trên Linux với RTX 3060, cấu hình `local-qwen3-lora-v10` dùng [OCR](v1-ac
 
 Sau khi khởi động lại Java, cả hai bản đối chiếu đọc lại được. Lần khôi phục trên cơ sở dữ liệu riêng dùng cùng JAR, kiểm tra hai chứng từ và 26 tệp lưu trữ. Kết quả này chỉ áp dụng cho khôi phục cùng phiên bản.
 
-[Hồ sơ R6](v1-acceptance/index.json) gắn với mã nguồn `09a1aa9`, [203 tệp](v1-acceptance/r6/source_inventory.json) và [bài chạy ứng dụng](v1-acceptance/r6/candidate_e2e.json). Lần [CI sau khi sửa tải Maven](https://github.com/harivodich/SE2026-T08/actions/runs/49090109013) cho cùng mã SHA-256 của JAR. Với đúng JAR tại `backend/target/vietdoc-backend-1.0.0.jar`, chạy `python -m scripts.ci.acceptance` từ gốc repo để kiểm tra hồ sơ.
+[Hồ sơ R6](v1-acceptance/index-r6.json) gắn với mã nguồn `09a1aa9`, [203 tệp](v1-acceptance/r6/source_inventory.json) và [bài chạy ứng dụng](v1-acceptance/r6/candidate_e2e.json). Lần [CI sau khi sửa tải Maven](https://github.com/harivodich/SE2026-T08/actions/runs/49090109013) cho cùng mã SHA-256 của JAR. Tại mã nguồn R6, với đúng JAR tại `backend/target/vietdoc-backend-1.0.0.jar`, chạy `python -m scripts.ci.acceptance` từ gốc repo để kiểm tra hồ sơ.
 
 Kết quả trên dữ liệu tổng hợp chưa cho biết độ chính xác trên hóa đơn chụp thực tế hay thời gian phản hồi ở phân vị 95. [Bản Windows Q8_0](../offline-windows.md) dùng cấu hình CPU khác và vẫn cần người dùng kiểm tra tên, dấu tiếng Việt và từng dòng hàng. Duyệt PR và kiểm tra phát hành trên GitHub là hai bước riêng.
